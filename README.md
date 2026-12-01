@@ -20,7 +20,7 @@ bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`
 `text` (Markdown-Datei im Paket), optional `tags`.
 
 Läufe: `POST /api/laeufe` (`{"szenarioId": "...", "name": "..."}`, optional `name` für Nachvollziehbarkeit) startet einen Lauf (`202`),
-`GET /api/laeufe/<id>` liefert Status, Fehlerklasse und Schritte, `GET /api/laeufe/<id>/ereignisse` ist der Live-Strom (SSE) bis zum Endstatus.
+`GET /api/laeufe/<id>` liefert Status, Fehlerklasse und Schritte, `GET /api/laeufe/<id>/ereignisse` ist der Live-Strom (SSE) bis zum Endstatus, `GET /api/laeufe/letzte` liefert je Szenario den letzten Lauf (Liste in der UI).
 Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manifest. Lauf-Status und Ereignisse liegen in `<basis.daten.pfad>/db.sqlite`
 (Default `/data`, Flyway-Migrationen beim Start), Ergebnisdateien in `<basis.daten.pfad>/runs/<lauf-id>/`. Schnittstelle zur Runtime: ADR 0001, Vertrag: `contract/`.
 
