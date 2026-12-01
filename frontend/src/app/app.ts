@@ -18,6 +18,14 @@ import { RunView } from './run-view';
 import { buildTree, REVERSIBILITY_TEXT, smokeScenarios, Scenario, PackageInfo } from './scenario';
 import { ScenarioService } from './scenario.service';
 
+/** Tab order of the main tab group; keep in sync with the `mat-tab` order in app.html. */
+const Tab = { Scenarios: 0, OpenUndo: 1, Queue: 2, History: 3, Notices: 4 } as const;
+
+/** Identifies a list of package notices; an acknowledgement is only valid for the list it was given for. */
+function fingerprintOf(warnings: string[]): string {
+  return JSON.stringify(warnings);
+}
+
 @Component({
   imports: [
     DatePipe,
@@ -51,7 +59,7 @@ export class App {
   protected readonly history = signal<Run[]>([]);
   protected readonly name = signal('');
   protected readonly statusText = STATUS_TEXT;
-  protected readonly tab = signal(0);
+  protected readonly tab = signal<number>(Tab.Scenarios);
   protected readonly reversibilityText = REVERSIBILITY_TEXT;
   protected readonly openUndo = signal<OpenUndo[]>([]);
   protected readonly discardFor = signal<string | undefined>(undefined);
@@ -66,13 +74,13 @@ export class App {
 
   /** The acknowledgement applies to exactly this list of notices; a changed list shows the bar again. */
   private readonly acknowledged = signal(readAcknowledged());
-  protected readonly warningKey = computed(() => JSON.stringify(this.packageWarnings()));
+  protected readonly warningsFingerprint = computed(() => fingerprintOf(this.packageWarnings()));
   protected readonly unacknowledged = computed(() =>
-    this.packageWarnings().length > 0 && this.acknowledged() !== this.warningKey() ? this.packageWarnings().length : 0,
+    this.packageWarnings().length > 0 && this.acknowledged() !== this.warningsFingerprint() ? this.packageWarnings().length : 0,
   );
 
   protected acknowledgeWarnings(): void {
-    const key = this.warningKey();
+    const key = this.warningsFingerprint();
     this.acknowledged.set(key);
     try {
       localStorage.setItem(App.ACK_KEY, key);
@@ -96,14 +104,11 @@ export class App {
   protected readonly titles = computed(
     () => new Map((this.state()?.scenarios ?? []).map((s) => [s.id, s.title] as const)),
   );
-  protected readonly busy = computed(() => {
-    const q = this.queue();
-    return q.current !== null || q.waiting.length > 0;
-  });
   protected readonly queueCount = computed(() => {
     const q = this.queue();
     return (q.current ? 1 : 0) + q.waiting.length;
   });
+  protected readonly busy = computed(() => this.queueCount() > 0);
 
   constructor() {
     this.loadRuns();
@@ -125,7 +130,7 @@ export class App {
   protected show(scenario: Scenario, run: Run): void {
     this.selected.set(scenario);
     this.activeRun.set(run);
-    this.tab.set(0);
+    this.tab.set(Tab.Scenarios);
   }
 
   protected undoStarted(undo: Run): void {
@@ -201,7 +206,7 @@ export class App {
 
   protected start(scenario: Scenario, dataMode = false): void {
     this.selected.set(scenario);
-    this.tab.set(0);
+    this.tab.set(Tab.Scenarios);
     this.startError.set(false);
     if (scenario.reversibility === 'none') {
       this.dialog

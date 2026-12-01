@@ -63,7 +63,7 @@
                 <p class="unavailable" role="status">Nicht verfügbar: {{ scenario.unavailableReason }}</p>
               }
               @if (runs()[scenario.id]; as last) {
-                <p class="run-info" [attr.data-status]="last.status">
+                <p class="run-info" [class]="'run-info status-' + last.status" [attr.data-status]="last.status">
                   {{ statusText[last.status] }}{{ last.dataMode ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ last.createdAt | date: 'dd.MM.yyyy HH:mm' }}
                 </p>
               } @else {

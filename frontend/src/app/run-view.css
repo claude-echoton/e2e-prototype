@@ -1,10 +1,10 @@
 :host { display: block; }
 .steps { list-style: none; padding: 0; margin: 0.5rem 0; }
 .steps li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--mat-sys-surface-container-high); }
-.steps li[data-status='ok'] mat-icon { color: #1e7d3a; }
+.steps li[data-status='ok'] mat-icon { color: var(--color-success); }
 .steps li[data-status='error'] mat-icon { color: var(--mat-sys-error); }
 .steps li[data-status='running'] mat-icon { color: var(--mat-sys-primary); }
-.undo { border: 1px solid #8a5100; border-radius: 0.75rem; padding: 0.5rem 1rem; margin: 1rem 0; background: #ffddb8; color: #2b1700; }
+.undo { border: 1px solid var(--color-warning); border-radius: 0.75rem; padding: 0.5rem 1rem; margin: 1rem 0; background: var(--color-warning-container); color: var(--color-on-warning-container); }
 .undo button { margin-right: 0.5rem; }
 .result[role='alert'] { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); border-radius: 0.75rem; padding: 0.5rem 1rem; }
 .report { border: 1px solid var(--mat-sys-outline-variant); border-radius: 0.75rem; padding: 0 1rem; }
@@ -12,7 +12,7 @@
 .log { white-space: pre-wrap; font-size: 0.85em; }
 .undo-status, .undo-message { margin-left: 0.35rem; }
 .objects li[data-status='failed'] { color: var(--mat-sys-error); }
-.objects li[data-status='skipped'] { color: #8a5100; }
-.objects li[data-status='reverted'] { color: #1e7d3a; }
+.objects li[data-status='skipped'] { color: var(--color-warning); }
+.objects li[data-status='reverted'] { color: var(--color-success); }
 .progress.status-failed { --mat-progress-bar-active-indicator-color: var(--mat-sys-error); }
-.progress.status-passed { --mat-progress-bar-active-indicator-color: #1e7d3a; }
+.progress.status-passed { --mat-progress-bar-active-indicator-color: var(--color-success); }

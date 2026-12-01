@@ -8,12 +8,12 @@ import { MatDialogModule } from '@angular/material/dialog';
   selector: 'app-confirm-start-dialog',
   template: `
     <h2 mat-dialog-title>Start bestätigen</h2>
-    <mat-dialog-content class="confirmation">
+    <mat-dialog-content>
       Dieses Szenario ist nicht rückbaubar: Die angelegten Daten bleiben nach dem Lauf in der Umgebung bestehen.
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button type="button" mat-button class="discard" [mat-dialog-close]="false">Nicht starten</button>
-      <button type="button" mat-flat-button class="confirm" [mat-dialog-close]="true">Trotzdem starten</button>
+      <button type="button" mat-button [mat-dialog-close]="false">Nicht starten</button>
+      <button type="button" mat-flat-button [mat-dialog-close]="true">Trotzdem starten</button>
     </mat-dialog-actions>
   `,
 })

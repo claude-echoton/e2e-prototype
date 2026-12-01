@@ -33,13 +33,15 @@ export function provideFakeEventSource() {
   return { provide: EVENT_SOURCE_FACTORY, useValue: (url: string) => new FakeEventSource(url) };
 }
 
-export function pick(fixture: ComponentFixture<unknown>, index = 0): void {
+/** Clicks the scenario button at `index` in the tree and re-renders. */
+export function selectScenarioAt(fixture: ComponentFixture<unknown>, index = 0): void {
   const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('button.scenario');
   (buttons[index] as HTMLButtonElement).click();
   fixture.detectChanges();
 }
 
-export async function openTab(fixture: ComponentFixture<unknown>, label: string): Promise<void> {
+/** Opens the tab whose label starts with `label` and waits until the view is stable. */
+export async function openTabByLabel(fixture: ComponentFixture<unknown>, label: string): Promise<void> {
   const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role=tab]')) as HTMLElement[];
   const tab = tabs.find((t) => t.textContent?.trim().startsWith(label));
   if (!tab) {

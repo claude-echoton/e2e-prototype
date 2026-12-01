@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
-import { FakeEventSource, openTab, pick, provideFakeEventSource } from './testing';
+import { FakeEventSource, openTabByLabel, selectScenarioAt, provideFakeEventSource } from './testing';
 
 const scenarios = [
   { id: 'a', title: 'Antrag anlegen', path: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.', dataMode: true, reversibility: 'full', available: true, unavailableReason: null, status: 'released', outdated: false },
@@ -58,7 +58,7 @@ describe('App', () => {
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
     expect(dom.querySelector('.badge.draft')?.textContent).toContain('Entwurf');
-    pick(fixture, 1);
+    selectScenarioAt(fixture, 1);
     expect(dom.querySelectorAll('.badge.outdated')).toHaveLength(1);
     expect(dom.querySelector('.badge.outdated')?.textContent).toContain('Code veraltet');
   });
@@ -68,7 +68,7 @@ describe('App', () => {
     http.expectOne('/api/scenarios').flush(scenarios);
     await fixture.whenStable();
     fixture.detectChanges();
-    pick(fixture, 0);
+    selectScenarioAt(fixture, 0);
     expect((fixture.nativeElement as HTMLElement).querySelector('.badge')).toBeNull();
   });
 
@@ -114,7 +114,7 @@ describe('App', () => {
       fixture.detectChanges();
       expect(dom.querySelector('.package-warning')).toBeNull();
       expect(tabLabels(dom)[4]).toBe('Hinweise');
-      await openTab(fixture, 'Hinweise');
+      await openTabByLabel(fixture, 'Hinweise');
       expect(dom.querySelector('.warning-list')?.textContent).toContain('Achtung');
       expect(dom.querySelector('.acknowledged')).not.toBeNull();
       fixture.destroy();
@@ -187,12 +187,12 @@ describe('App', () => {
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
 
-    pick(fixture, 1);
+    selectScenarioAt(fixture, 1);
     expect(dom.querySelector('.run-info')?.textContent).toContain('bestanden, letzter Lauf');
-    pick(fixture, 0);
+    selectScenarioAt(fixture, 0);
     expect(dom.querySelector('.run-info')?.textContent?.trim()).toBe('noch nicht gelaufen');
 
-    pick(fixture);
+    selectScenarioAt(fixture);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     const start = http.expectOne('/api/runs');
     expect(start.request.body).toEqual({ scenarioId: 'a' });
@@ -245,7 +245,7 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
-    pick(fixture);
+    selectScenarioAt(fixture);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     http.expectOne('/api/runs').flush({
       id: 'neu', scenarioId: 'a', packageVersion: '1', name: null, status: 'waiting', errorClass: null,
@@ -270,7 +270,7 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
-    pick(fixture);
+    selectScenarioAt(fixture);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     http
       .expectOne('/api/runs')
@@ -292,9 +292,9 @@ describe('App', () => {
     const dom = fixture.nativeElement as HTMLElement;
 
     expect(dom.querySelectorAll('button.data-start')).toHaveLength(0);
-    pick(fixture, 1);
+    selectScenarioAt(fixture, 1);
     expect(dom.querySelectorAll('button.data-start')).toHaveLength(0);
-    pick(fixture, 0);
+    selectScenarioAt(fixture, 0);
     const dataButtons = Array.from(dom.querySelectorAll('button.data-start')) as HTMLButtonElement[];
     expect(dataButtons).toHaveLength(1);
     expect(dataButtons[0].getAttribute('aria-label')).toBe('Szenario im Daten-Modus starten: Antrag anlegen');
@@ -333,7 +333,7 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
-    pick(fixture);
+    selectScenarioAt(fixture);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     http.expectOne('/api/runs').flush('x', { status: 409, statusText: 'Konflikt' });
     fixture.detectChanges();
@@ -359,18 +359,18 @@ describe('App', () => {
   it('allows further starts during a run and shows the queue', async () => {
     const fixture = await loaded();
     const dom = fixture.nativeElement as HTMLElement;
-    await openTab(fixture, 'Warteschlange');
+    await openTabByLabel(fixture, 'Warteschlange');
     expect(dom.querySelector('.queue .empty')).not.toBeNull();
-    await openTab(fixture, 'Szenarien');
+    await openTabByLabel(fixture, 'Szenarien');
 
-    pick(fixture);
+    selectScenarioAt(fixture);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     http.expectOne('/api/runs').flush(run('eins', 'a', 'waiting'));
     http.expectOne('/api/runs/queue').flush({ current: run('eins', 'a', 'running'), waiting: [] });
     fixture.detectChanges();
 
     expect((dom.querySelector('button.start') as HTMLButtonElement).disabled).toBe(false);
-    pick(fixture, 1);
+    selectScenarioAt(fixture, 1);
     expect((dom.querySelector('button.start') as HTMLButtonElement).disabled).toBe(false);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     http.expectOne('/api/runs').flush(run('zwei', 'b', 'waiting'));
@@ -378,7 +378,7 @@ describe('App', () => {
       .expectOne('/api/runs/queue')
       .flush({ current: run('eins', 'a', 'running'), waiting: [run('zwei', 'b', 'waiting')] });
     fixture.detectChanges();
-    await openTab(fixture, 'Warteschlange');
+    await openTabByLabel(fixture, 'Warteschlange');
     expect(dom.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Warteschlange 2');
 
     expect(dom.querySelector('.queue .current')?.textContent).toContain('Antrag anlegen');
@@ -390,13 +390,13 @@ describe('App', () => {
   it('aborts a run via button and reloads the queue', async () => {
     const fixture = await loaded();
     const dom = fixture.nativeElement as HTMLElement;
-    pick(fixture);
+    selectScenarioAt(fixture);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     http.expectOne('/api/runs').flush(run('eins', 'a', 'waiting'));
     http.expectOne('/api/runs/queue').flush({ current: run('eins', 'a', 'running'), waiting: [] });
     fixture.detectChanges();
 
-    await openTab(fixture, 'Warteschlange');
+    await openTabByLabel(fixture, 'Warteschlange');
     (dom.querySelector('.queue .abort') as HTMLButtonElement).click();
     const abortRequest = http.expectOne('/api/runs/eins/abort');
     expect(abortRequest.request.method).toBe('POST');
@@ -412,13 +412,13 @@ describe('App', () => {
   it('reports a failed abort', async () => {
     const fixture = await loaded();
     const dom = fixture.nativeElement as HTMLElement;
-    pick(fixture);
+    selectScenarioAt(fixture);
     (dom.querySelector('button.start') as HTMLButtonElement).click();
     http.expectOne('/api/runs').flush(run('eins', 'a', 'waiting'));
     http.expectOne('/api/runs/queue').flush({ current: run('eins', 'a', 'running'), waiting: [] });
     fixture.detectChanges();
 
-    await openTab(fixture, 'Warteschlange');
+    await openTabByLabel(fixture, 'Warteschlange');
     (dom.querySelector('.queue .abort') as HTMLButtonElement).click();
     http.expectOne('/api/runs/eins/abort').flush('x', { status: 409, statusText: 'Konflikt' });
     http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
@@ -444,7 +444,7 @@ describe('App', () => {
       await new Promise((r) => setTimeout(r));
       http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
       fixture.detectChanges();
-      await openTab(fixture, 'Offenes Undo');
+      await openTabByLabel(fixture, 'Offenes Undo');
       return fixture;
     }
 
@@ -587,7 +587,7 @@ describe('App', () => {
       const dom = fixture.nativeElement as HTMLElement;
 
       const texts = [0, 1, 2, 3].map((i) => {
-        pick(fixture, i);
+        selectScenarioAt(fixture, i);
         return dom.querySelector('.reversibility')?.textContent?.trim();
       });
       expect(texts).toEqual(['vollständig rückbaubar', 'teilweise rückbaubar', 'nicht rückbaubar', 'vollständig rückbaubar']);
@@ -597,14 +597,14 @@ describe('App', () => {
       const fixture = await withMore();
       const dom = fixture.nativeElement as HTMLElement;
 
-      await openTab(fixture, 'Hinweise');
+      await openTabByLabel(fixture, 'Hinweise');
       const recommendation = dom.querySelector('.smoke-recommendation') as HTMLElement;
       expect(recommendation.textContent).toContain('Empfohlener erster Lauf');
       expect(Array.from(recommendation.querySelectorAll('li')).map((l) => l.textContent?.replace('Starten', '').trim())).toEqual(['Antrag anlegen']);
-      await openTab(fixture, 'Szenarien');
-      pick(fixture, 0);
+      await openTabByLabel(fixture, 'Szenarien');
+      selectScenarioAt(fixture, 0);
       expect(dom.querySelector('article.details .smoke')?.textContent).toContain('Smoke-Lauf');
-      await openTab(fixture, 'Hinweise');
+      await openTabByLabel(fixture, 'Hinweise');
       (dom.querySelector('.smoke-recommendation button.smoke-start') as HTMLButtonElement).click();
       expect(http.expectOne('/api/runs').request.body).toEqual({ scenarioId: 'a' });
       fixture.detectChanges();
@@ -621,7 +621,7 @@ describe('App', () => {
       http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
       fixture.detectChanges();
 
-      await openTab(fixture, 'Hinweise');
+      await openTabByLabel(fixture, 'Hinweise');
       expect((fixture.nativeElement as HTMLElement).querySelector('.smoke-recommendation')).toBeNull();
     });
 
@@ -630,19 +630,21 @@ describe('App', () => {
       const dom = fixture.nativeElement as HTMLElement;
 
       expect(dom.querySelector('.unavailable')).toBeNull();
-      pick(fixture, 3);
+      selectScenarioAt(fixture, 3);
       expect(dom.querySelector('.unavailable')?.textContent).toContain('Kein Zugang zur Kunden-DB konfiguriert');
       expect((dom.querySelector('button.start') as HTMLButtonElement).disabled).toBe(true);
       expect((dom.querySelector('button.data-start') as HTMLButtonElement).disabled).toBe(true);
-      pick(fixture, 0);
+      selectScenarioAt(fixture, 0);
       expect((dom.querySelector('button.start') as HTMLButtonElement).disabled).toBe(false);
       expect((dom.querySelector('button.data-start') as HTMLButtonElement).disabled).toBe(false);
     });
 
     const dialog = () => document.querySelector('mat-dialog-container');
+    const dialogButton = (label: string) =>
+      Array.from(dialog()?.querySelectorAll('button') ?? []).find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
 
     async function startUnrevertible(fixture: ReturnType<typeof createApp>) {
-      pick(fixture, 2);
+      selectScenarioAt(fixture, 2);
       (fixture.nativeElement.querySelector('button.start') as HTMLButtonElement).click();
       fixture.detectChanges();
       await fixture.whenStable();
@@ -655,7 +657,7 @@ describe('App', () => {
       expect(dialog()?.getAttribute('role')).toBe('alertdialog');
       expect(dialog()?.textContent).toContain('nicht rückbaubar');
 
-      (dialog()?.querySelector('.confirm') as HTMLButtonElement).click();
+      (dialogButton('Trotzdem starten')).click();
       const start = await vi.waitFor(() => http.expectOne('/api/runs'));
       expect(start.request.body).toEqual({ scenarioId: 'u', confirmed: true });
       start.flush(run('eins', 'u', 'waiting'));
@@ -667,7 +669,7 @@ describe('App', () => {
     it('does not start when the confirmation is dismissed', async () => {
       const fixture = await withMore();
       await startUnrevertible(fixture);
-      (dialog()?.querySelector('.discard') as HTMLButtonElement).click();
+      (dialogButton('Nicht starten')).click();
       fixture.detectChanges();
       await vi.waitFor(() => expect(dialog()).toBeNull());
       http.expectNone('/api/runs');

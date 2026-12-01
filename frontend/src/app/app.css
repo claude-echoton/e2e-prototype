@@ -3,8 +3,8 @@
 .appbar h1 { font-size: 1.25rem; font-weight: 500; margin: 0; flex: 1; }
 .pkg { font-size: 0.8rem; }
 .package-warning {
-  display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 1.25rem; background: #ffddb8; color: #2b1700;
-  border-bottom: 1px solid #e6c28f;
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 1.25rem; background: var(--color-warning-container); color: var(--color-on-warning-container);
+  border-bottom: 1px solid var(--color-warning-border);
 }
 .package-warning .text { flex: 1; }
 .package-warning ul { margin: 0; padding-left: 1.25rem; }
@@ -18,10 +18,7 @@ h2 { font-weight: 500; margin: 0 0 0.5rem; }
 .description { white-space: pre-wrap; font: inherit; }
 .actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .start-name { min-width: 16rem; }
-.badge { margin: 0 0.25rem 0 0; padding: 0 0.5rem; border-radius: 0.5rem; font-size: 0.8rem; background: #ffddb8; color: #6a4b00; }
 .badge.outdated, .badge.unavailable-badge { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
-.run-info[data-status='passed'] { color: #1e7d3a; }
-.run-info[data-status='failed'] { color: var(--mat-sys-error); }
 .count { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-radius: 0.75rem; padding: 0 0.4rem; margin-left: 0.5rem; font-size: 0.75rem; }
 .page { padding: 1rem 1.75rem; }
 .open-undo ul, .smoke-recommendation ul { list-style: none; padding: 0; }

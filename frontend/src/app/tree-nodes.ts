@@ -1,4 +1,4 @@
-import { afterNextRender, Component, effect, input, output, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, input, output, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTree, MatTreeModule } from '@angular/material/tree';
 import { Run, STATUS_TEXT } from './run';
@@ -23,10 +23,10 @@ export class TreeNodes {
   protected readonly isGroup = (_: number, node: TreeNode): boolean => !node.scenario;
 
   constructor() {
-    afterNextRender(() => this.tree().expandAll());
-    effect(() => {
+    // Runs after rendering, once initially and whenever the nodes change, so that new groups start expanded.
+    afterRenderEffect(() => {
       this.nodes();
-      queueMicrotask(() => this.tree().expandAll());
+      this.tree().expandAll();
     });
   }
 }
