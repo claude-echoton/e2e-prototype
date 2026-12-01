@@ -4,3 +4,8 @@ nav > app-knoten > ul { padding-left: 0; }
 .szenario { background: none; border: 0; padding: 0.15rem 0; cursor: pointer; text-align: left; font: inherit; }
 .szenario[aria-current='true'] { font-weight: bold; }
 .beschreibung { white-space: pre-wrap; font: inherit; }
+.lauf-info { margin: 0 0.5rem; font-size: 0.85em; }
+.lauf-info[data-status='bestanden'], .lauf-status[data-status='bestanden'] { color: #0a6b2d; }
+.lauf-info[data-status='fehlgeschlagen'], .lauf-status[data-status='fehlgeschlagen'] { color: #b00020; }
+.schritte { padding-left: 1.5rem; }
+.log { white-space: pre-wrap; font-size: 0.85em; }

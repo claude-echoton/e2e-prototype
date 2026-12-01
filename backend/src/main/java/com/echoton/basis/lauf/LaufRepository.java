@@ -40,6 +40,22 @@ public class LaufRepository {
         }
     }
 
+    public List<Lauf> letzteJeSzenario() {
+        List<Lauf> laeufe = new ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement s = c.prepareStatement("SELECT " + SPALTEN + " FROM lauf l WHERE l.rowid = ("
+                        + "SELECT x.rowid FROM lauf x WHERE x.szenario_id = l.szenario_id "
+                        + "ORDER BY x.angelegt_am DESC, x.rowid DESC LIMIT 1) ORDER BY l.szenario_id");
+                ResultSet r = s.executeQuery()) {
+            while (r.next()) {
+                laeufe.add(lesen(r));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Läufe nicht lesbar: " + e.getMessage(), e);
+        }
+        return laeufe;
+    }
+
     public void alsLaufendMarkieren(String id, Instant zeit) {
         ausfuehren("UPDATE lauf SET status = ?, gestartet_am = ? WHERE id = ?", LaufStatus.LAEUFT.wert(),
                 zeit.toString(), id);

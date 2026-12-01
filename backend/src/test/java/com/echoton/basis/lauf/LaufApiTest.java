@@ -12,8 +12,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.Test;
 
 /** API-Seam-Test für Läufe: Der Kindprozess ist {@code fake-runner.mjs}, der das "Spec" des Szenarios abspielt. */
@@ -148,6 +152,21 @@ class LaufApiTest {
     }
 
     @Test
+    void letzterLaufJeSzenarioWirdGeliefert() {
+        starten("antrag-genehmigen");
+        String neuester = starten("antrag-genehmigen");
+        abwarten(neuester);
+
+        var antwort = auth().get("/api/laeufe/letzte").then().statusCode(200).extract().response();
+
+        java.util.List<java.util.Map<String, Object>> laeufe = antwort.path("findAll { it.szenarioId == 'antrag-genehmigen' }");
+        assertEquals(1, laeufe.size());
+        assertEquals(neuester, laeufe.get(0).get("id"));
+        assertEquals("fehlgeschlagen", laeufe.get(0).get("status"));
+        given().get("/api/laeufe/letzte").then().statusCode(401);
+    }
+
+    @Test
     void sseFuerUnbekanntenLaufIst404() {
         auth().accept("text/event-stream").get("/api/laeufe/gibt-es-nicht/ereignisse").then().statusCode(404);
     }
@@ -176,6 +195,16 @@ class LaufApiTest {
         assertTrue(sse.contains("BASIS_LAUF_ID=" + id), sse);
         assertTrue(sse.contains("BASIS_APP_URL=https://app.test.example/portal"), sse);
         assertTrue(sse.contains("BASIS_AUTH_PASSWORD=-"), sse);
+    }
+
+    @Test
+    void sessionsVerzeichnisIstNurFuerDenContainerBenutzerLesbar() throws Exception {
+        String id = starten("umgebung");
+        abwarten(id);
+
+        Path sessions = Path.of(ConfigProvider.getConfig().getValue("basis.daten.pfad", String.class), "sessions");
+
+        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(sessions)));
     }
 
     @Test

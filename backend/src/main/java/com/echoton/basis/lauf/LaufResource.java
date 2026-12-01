@@ -66,6 +66,14 @@ public class LaufResource {
         return Response.accepted(lauf).location(URI.create("/api/laeufe/" + lauf.id())).build();
     }
 
+    /** Je Szenario der letzte Lauf, für Status und Zeitpunkt in der Liste. */
+    @GET
+    @Path("letzte")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<Lauf> letzte() {
+        return repository.letzteJeSzenario();
+    }
+
     @GET
     @Path("{id}")
     @Produces(MediaType.APPLICATION_JSON)

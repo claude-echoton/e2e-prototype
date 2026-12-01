@@ -1,7 +1,8 @@
 export { RUNTIME_VERSION } from './version.js';
-export { loginPersona } from './persona.js';
-export type { PersonaLoginOptionen } from './persona.js';
-export { anmelden } from './anmelden.js';
+export { loginPersona, stelleSitzungSicher } from './persona.js';
+export type { PersonaLoginOptionen, Sitzung } from './persona.js';
+export { anmelden, personas } from './anmelden.js';
+export type { Personas } from './anmelden.js';
 export { schritt } from './schritt.js';
 export { laufKonfiguration } from './umgebung.js';
 export type { LaufKonfiguration, PersonaKonfig } from './umgebung.js';

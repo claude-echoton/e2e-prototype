@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ende, fuehreAus } from './support/lauf.js';
@@ -16,15 +16,20 @@ test.afterAll(async () => {
   await umgebung?.stop();
 });
 
-function laufEnv(passwort = 'geheim-antragsteller', appUrl = umgebung.appUrl): Record<string, string> {
+function laufEnv(
+  passwort = 'geheim-antragsteller',
+  appUrl = umgebung.appUrl,
+  sessionsPfad = mkdtempSync(join(tmpdir(), 'basis-sessions-')),
+): Record<string, string> {
   return {
     BASIS_LAUF_ID: 'lauf-test',
     BASIS_APP_URL: appUrl,
     BASIS_IDP_URL: 'http://idp.invalid',
-    BASIS_SESSIONS_PFAD: mkdtempSync(join(tmpdir(), 'basis-sessions-')),
+    BASIS_SESSIONS_PFAD: sessionsPfad,
     BASIS_LAUF_PFAD: mkdtempSync(join(tmpdir(), 'basis-lauf-')),
     BASIS_PERSONAS: JSON.stringify([
       { name: 'antragsteller', rolle: 'Antragsteller', benutzername: 'antragsteller', passwort },
+      { name: 'sachbearbeiter', rolle: 'Sachbearbeiter', benutzername: 'sachbearbeiter', passwort: 'geheim-sachbearbeiter' },
     ]),
   };
 }
@@ -87,4 +92,27 @@ test('Eine Datei ohne Test ist ein Tool-Fehler', async () => {
   const ergebnis = await fuehreAus('leer.spec.ts', laufEnv());
 
   expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+});
+
+test('Szenario wechselt nacheinander zwischen zwei Personas', async () => {
+  const sessionsPfad = mkdtempSync(join(tmpdir(), 'basis-sessions-'));
+  const ergebnis = await fuehreAus('personas-wechsel.spec.ts', laufEnv(undefined, undefined, sessionsPfad));
+
+  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+  expect(readdirSync(sessionsPfad).sort()).toEqual(['antragsteller.json', 'sachbearbeiter.json']);
+});
+
+test('Eine nicht deklarierte Persona ist ein Tool-Fehler', async () => {
+  const ergebnis = await fuehreAus('personas-nicht-deklariert.spec.ts', laufEnv());
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+});
+
+test('Die Sessions landen nicht im Lauf-Ergebnis', async () => {
+  const env = laufEnv();
+  const ergebnis = await fuehreAus('personas-wechsel.spec.ts', env);
+
+  const cookie = JSON.parse(readFileSync(join(env.BASIS_SESSIONS_PFAD, 'antragsteller.json'), 'utf8')).cookies[0].value;
+  expect(JSON.stringify(ergebnis.zeilen)).not.toContain(cookie);
+  expect(readdirSync(env.BASIS_LAUF_PFAD)).toEqual([]);
 });
