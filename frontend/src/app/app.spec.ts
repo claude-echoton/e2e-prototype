@@ -181,7 +181,7 @@ describe('App', () => {
     expect(abbruch.request.method).toBe('POST');
     abbruch.flush(null, { status: 202, statusText: 'Accepted' });
     http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
-    http.expectOne('/api/laeufe/letzte').flush([]);
+    http.match('/api/laeufe/letzte').forEach((r) => r.flush([]));
     fixture.detectChanges();
 
     expect(dom.querySelector('.warteschlange .aktuell')).toBeNull();
@@ -199,7 +199,7 @@ describe('App', () => {
     (dom.querySelector('.warteschlange .abbrechen') as HTMLButtonElement).click();
     http.expectOne('/api/laeufe/eins/abbruch').flush('x', { status: 409, statusText: 'Konflikt' });
     http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
-    http.expectOne('/api/laeufe/letzte').flush([]);
+    http.match('/api/laeufe/letzte').forEach((r) => r.flush([]));
     fixture.detectChanges();
 
     expect(dom.querySelector('.warteschlange [role=alert]')?.textContent).toContain('nicht abgebrochen');

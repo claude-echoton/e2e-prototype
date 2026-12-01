@@ -28,6 +28,11 @@ Fehlerklasse), ein Undo startet nicht. Zeitlimit je Szenario: `zeitlimitMinuten`
 Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manifest. Lauf-Status und Ereignisse liegen in `<basis.daten.pfad>/db.sqlite`
 (Default `/data`, Flyway-Migrationen beim Start), Ergebnisdateien in `<basis.daten.pfad>/runs/<lauf-id>/`. Schnittstelle zur Runtime: ADR 0001, Vertrag: `contract/`.
 
+Personas in Szenarien: `const p = await personas(browser, ['antragsteller', 'sachbearbeiter'])` deklariert die benötigten Personas
+(unbekannte scheitern sofort als Umgebungsfehler), `p.als('sachbearbeiter', async (seite) => ...)` öffnet je Aufruf einen eigenen
+Browser-Kontext. Der `storageState` je Persona liegt in `<basis.daten.pfad>/sessions/<persona>.json` und wird bis zum Ablauf
+weiterverwendet, danach folgt ein neuer Login. Beispiel: `runtime/fixtures/personas-wechsel.spec.ts`.
+
 Basis-Image: `docker build -t basis:dev .`. Veröffentlichung per Pipeline (`.github/workflows/basis-image.yml`, Tag `v<version>`),
 Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-paket-image.sh`, Betrieb beim Kunden: `docs/betrieb.md`.
 
@@ -49,4 +54,4 @@ Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-pake
   `frontend/src/app/app.spec.ts`.
 - **Seam gegen Dummy-App**: Persona-Login über die echte OIDC-Maske, Keycloak als Testcontainer.
   Beispiel: `runtime/tests/persona-login.spec.ts`.
-- Testnamen beschreiben das Verhalten auf Deutsch. Zielwert Coverage: 80 % je Teilprojekt, das Gate folgt in der CI.
+- Testnamen beschreiben das Verhalten auf Deutsch. Coverage: mindestens 80 % je Teilprojekt, erzwungen von der CI (`docs/coverage.md`).

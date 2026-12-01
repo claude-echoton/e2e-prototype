@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "c8 --reporter=text --reporter=html --include=src/** --src=src playwright test",
+    "test": "c8 --check-coverage --lines=80 --reporter=text --reporter=html --include=src/** --src=src playwright test",
     "verify": "npm run build && npm test"
   },
   "devDependencies": {
