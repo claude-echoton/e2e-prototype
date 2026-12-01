@@ -7,3 +7,4 @@ playwright-report/
 .angular/
 .DS_Store
 .quinoa/
+.idea
