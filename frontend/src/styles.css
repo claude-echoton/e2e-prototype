@@ -1,7 +1,7 @@
 /* You can add global styles to this file, and also import other style files */
 
-.undo-status, .undo-meldung { margin-left: 0.35rem; }
-.objekte li[data-status='failed'] { color: #b00020; }
-.objekte li[data-status='skipped'] { color: #8a5a00; }
-.objekte li[data-status='reverted'] { color: #0a6b2d; }
-.offene-undo, .undo { border: 1px solid #8a5a00; padding: 0.5rem 1rem; margin-bottom: 1rem; }
+.undo-status, .undo-message { margin-left: 0.35rem; }
+.objects li[data-status='failed'] { color: #b00020; }
+.objects li[data-status='skipped'] { color: #8a5a00; }
+.objects li[data-status='reverted'] { color: #0a6b2d; }
+.open-undo, .undo { border: 1px solid #8a5a00; padding: 0.5rem 1rem; margin-bottom: 1rem; }

@@ -1,0 +1,29 @@
+<h3>Historie</h3>
+@if (runs().length === 0) {
+  <p class="empty">Noch keine Läufe.</p>
+} @else {
+  <table class="history">
+    <thead>
+      <tr>
+        <th>Zeitpunkt</th>
+        <th>Szenario</th>
+        <th>Ergebnis</th>
+        <th>Name</th>
+        <th>Szenario-Version</th>
+        <th>Paketversion</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (run of runs(); track run.id) {
+        <tr>
+          <td>{{ run.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+          <td>{{ titleOf(run) }}</td>
+          <td class="result" [attr.data-status]="run.status">{{ statusText[run.status] }}</td>
+          <td>{{ run.name ?? '–' }}</td>
+          <td>{{ run.scenarioVersion ?? '–' }}</td>
+          <td>{{ run.packageVersion }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

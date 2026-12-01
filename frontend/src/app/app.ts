@@ -1,211 +1,211 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
-import { Historie } from './historie';
-import { Knoten } from './knoten';
-import { Lauf, OffenerUndo, Warteschlange } from './lauf';
-import { LaufService } from './lauf.service';
-import { Laufansicht } from './laufansicht';
-import { baueBaum, REVERSIBILITAET_TEXT, smokeSzenarien, Szenario } from './szenario';
-import { SzenarioService } from './szenario.service';
+import { RunHistory } from './history';
+import { TreeNodes } from './tree-nodes';
+import { Run, OpenUndo, RunQueue } from './run';
+import { RunService } from './run.service';
+import { RunView } from './run-view';
+import { buildTree, REVERSIBILITY_TEXT, smokeScenarios, Scenario } from './scenario';
+import { ScenarioService } from './scenario.service';
 
 @Component({
-  imports: [Historie, Knoten, Laufansicht],
+  imports: [RunHistory, TreeNodes, RunView],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
-  private readonly service = inject(SzenarioService);
-  private readonly laufService = inject(LaufService);
+  private readonly service = inject(ScenarioService);
+  private readonly runService = inject(RunService);
 
-  protected readonly gewaehlt = signal<Szenario | undefined>(undefined);
-  protected readonly laeufe = signal<Record<string, Lauf>>({});
-  protected readonly aktiverLauf = signal<Lauf | undefined>(undefined);
-  protected readonly startFehler = signal(false);
-  protected readonly warteschlange = signal<Warteschlange>({ current: null, waiting: [] });
-  protected readonly abbruchFehler = signal(false);
-  protected readonly historie = signal<Lauf[]>([]);
+  protected readonly selected = signal<Scenario | undefined>(undefined);
+  protected readonly runs = signal<Record<string, Run>>({});
+  protected readonly activeRun = signal<Run | undefined>(undefined);
+  protected readonly startError = signal(false);
+  protected readonly queue = signal<RunQueue>({ current: null, waiting: [] });
+  protected readonly abortError = signal(false);
+  protected readonly history = signal<Run[]>([]);
   protected readonly name = signal('');
-  protected readonly bestaetigung = signal<{ szenario: Szenario; datenModus: boolean } | undefined>(undefined);
-  protected readonly reversibilitaetText = REVERSIBILITAET_TEXT;
-  protected readonly offeneUndo = signal<OffenerUndo[]>([]);
-  protected readonly verwerfenFuer = signal<string | undefined>(undefined);
-  protected readonly verwerfenFehler = signal(false);
+  protected readonly confirmation = signal<{ scenario: Scenario; dataMode: boolean } | undefined>(undefined);
+  protected readonly reversibilityText = REVERSIBILITY_TEXT;
+  protected readonly openUndo = signal<OpenUndo[]>([]);
+  protected readonly discardFor = signal<string | undefined>(undefined);
+  protected readonly discardError = signal(false);
 
-  /** Hinweise zum Paket-Update, z. B. ein fehlender Undo-Handler; schlägt der Abruf fehl, bleibt die Liste leer. */
-  protected readonly paketWarnungen = toSignal(
-    this.service.paket().pipe(
-      map((paket) => paket.warnings),
+  /** Notices about the package update, e.g. a missing undo handler; if the request fails, the list stays empty. */
+  protected readonly packageWarnings = toSignal(
+    this.service.packageInfo().pipe(
+      map((packageInfo) => packageInfo.warnings),
       catchError(() => of([] as string[])),
     ),
     { initialValue: [] as string[] },
   );
 
-  private readonly zustand = toSignal(
-    this.service.laden().pipe(
-      map((szenarien) => ({ szenarien, fehler: false })),
-      catchError(() => of({ szenarien: [] as Szenario[], fehler: true })),
+  private readonly state = toSignal(
+    this.service.load().pipe(
+      map((scenarios) => ({ scenarios, error: false })),
+      catchError(() => of({ scenarios: [] as Scenario[], error: true })),
       startWith(undefined),
     ),
   );
 
-  protected readonly laedt = computed(() => this.zustand() === undefined);
-  protected readonly fehler = computed(() => this.zustand()?.fehler ?? false);
-  protected readonly baum = computed(() => baueBaum(this.zustand()?.szenarien ?? []));
-  protected readonly smoke = computed(() => smokeSzenarien(this.zustand()?.szenarien ?? []).filter((s) => s.available));
-  protected readonly titel = computed(
-    () => new Map((this.zustand()?.szenarien ?? []).map((s) => [s.id, s.title] as const)),
+  protected readonly loading = computed(() => this.state() === undefined);
+  protected readonly error = computed(() => this.state()?.error ?? false);
+  protected readonly tree = computed(() => buildTree(this.state()?.scenarios ?? []));
+  protected readonly smoke = computed(() => smokeScenarios(this.state()?.scenarios ?? []).filter((s) => s.available));
+  protected readonly titles = computed(
+    () => new Map((this.state()?.scenarios ?? []).map((s) => [s.id, s.title] as const)),
   );
-  protected readonly ausgelastet = computed(() => {
-    const q = this.warteschlange();
+  protected readonly busy = computed(() => {
+    const q = this.queue();
     return q.current !== null || q.waiting.length > 0;
   });
 
   constructor() {
-    this.laeufeLaden();
-    this.historieLaden();
-    this.offeneUndoLaden();
+    this.loadRuns();
+    this.loadHistory();
+    this.loadOpenUndo();
     timer(0, 3000)
       .pipe(
-        switchMap(() => this.laufService.warteschlange().pipe(catchError(() => of(undefined)))),
+        switchMap(() => this.runService.queue().pipe(catchError(() => of(undefined)))),
         takeUntilDestroyed(),
       )
-      .subscribe((q) => q && this.warteschlangeUebernehmen(q));
+      .subscribe((q) => q && this.applyQueue(q));
   }
 
-  protected szenarioVon(lauf: Lauf): Szenario | undefined {
-    return this.zustand()?.szenarien.find((s) => s.id === lauf.scenarioId);
+  protected scenarioOf(run: Run): Scenario | undefined {
+    return this.state()?.scenarios.find((s) => s.id === run.scenarioId);
   }
 
-  /** Zeigt einen früheren Lauf, damit sich sein Undo dort starten lässt. */
-  protected anzeigen(szenario: Szenario, lauf: Lauf): void {
-    this.gewaehlt.set(szenario);
-    this.aktiverLauf.set(lauf);
+  /** Shows an earlier run so that its undo can be started there. */
+  protected show(scenario: Scenario, run: Run): void {
+    this.selected.set(scenario);
+    this.activeRun.set(run);
   }
 
-  protected undoGestartet(undo: Lauf): void {
-    this.aktiverLauf.set(undo);
-    this.warteschlangeLaden();
+  protected undoStarted(undo: Run): void {
+    this.activeRun.set(undo);
+    this.loadQueue();
   }
 
-  protected verwerfen(lauf: Lauf): void {
-    this.verwerfenFuer.set(undefined);
-    this.verwerfenFehler.set(false);
-    this.laufService.undoVerwerfen(lauf.id).subscribe({
-      next: () => this.offeneUndoLaden(),
+  protected discard(run: Run): void {
+    this.discardFor.set(undefined);
+    this.discardError.set(false);
+    this.runService.discardUndo(run.id).subscribe({
+      next: () => this.loadOpenUndo(),
       error: () => {
-        this.verwerfenFehler.set(true);
-        this.offeneUndoLaden();
+        this.discardError.set(true);
+        this.loadOpenUndo();
       },
     });
   }
 
-  protected offeneUndoLaden(): void {
-    this.laufService.offeneUndo().subscribe({
-      next: (liste) => this.offeneUndo.set(liste),
+  protected loadOpenUndo(): void {
+    this.runService.openUndo().subscribe({
+      next: (list) => this.openUndo.set(list),
       error: () => undefined,
     });
   }
 
-  protected titelVon(lauf: Lauf): string {
-    return this.titel().get(lauf.scenarioId) ?? lauf.scenarioId;
+  protected titleOf(run: Run): string {
+    return this.titles().get(run.scenarioId) ?? run.scenarioId;
   }
 
-  protected abbrechen(lauf: Lauf): void {
-    this.abbruchFehler.set(false);
-    this.laufService.abbrechen(lauf.id).subscribe({
-      next: () => this.aktualisieren(),
+  protected abort(run: Run): void {
+    this.abortError.set(false);
+    this.runService.abort(run.id).subscribe({
+      next: () => this.refresh(),
       error: () => {
-        this.abbruchFehler.set(true);
-        this.aktualisieren();
+        this.abortError.set(true);
+        this.refresh();
       },
     });
   }
 
-  private aktualisieren(): void {
-    this.warteschlangeLaden();
-    this.laeufeLaden();
-    this.historieLaden();
-    this.offeneUndoLaden();
+  private refresh(): void {
+    this.loadQueue();
+    this.loadRuns();
+    this.loadHistory();
+    this.loadOpenUndo();
   }
 
-  private historieLaden(): void {
-    this.laufService.historie().subscribe({
-      next: (liste) => this.historie.set(liste),
+  private loadHistory(): void {
+    this.runService.history().subscribe({
+      next: (list) => this.history.set(list),
       error: () => undefined,
     });
   }
 
-  protected warteschlangeLaden(): void {
-    this.laufService.warteschlange().subscribe({
-      next: (q) => this.warteschlangeUebernehmen(q),
+  protected loadQueue(): void {
+    this.runService.queue().subscribe({
+      next: (q) => this.applyQueue(q),
       error: () => undefined,
     });
   }
 
-  /** Verschwindet ein Lauf aus der Warteschlange, hat er geendet: die Statusliste im Baum nachziehen. */
-  private warteschlangeUebernehmen(q: Warteschlange): void {
-    const ids = (w: Warteschlange) => [w.current, ...w.waiting].flatMap((l) => (l ? [l.id] : []));
-    const neu = new Set(ids(q));
-    if (ids(this.warteschlange()).some((id) => !neu.has(id))) {
-      this.laeufeLaden();
-      this.historieLaden();
+  /** A run that disappears from the queue has finished, so the tree's status list is refreshed. */
+  private applyQueue(q: RunQueue): void {
+    const ids = (snapshot: RunQueue) => [snapshot.current, ...snapshot.waiting].flatMap((r) => (r ? [r.id] : []));
+    const incomingIds = new Set(ids(q));
+    if (ids(this.queue()).some((id) => !incomingIds.has(id))) {
+      this.loadRuns();
+      this.loadHistory();
     }
-    this.warteschlange.set(q);
+    this.queue.set(q);
   }
 
-  protected starten(szenario: Szenario, datenModus = false): void {
-    this.gewaehlt.set(szenario);
-    this.startFehler.set(false);
-    if (szenario.reversibility === 'none') {
-      this.bestaetigung.set({ szenario, datenModus });
+  protected start(scenario: Scenario, dataMode = false): void {
+    this.selected.set(scenario);
+    this.startError.set(false);
+    if (scenario.reversibility === 'none') {
+      this.confirmation.set({ scenario, dataMode });
       return;
     }
-    this.bestaetigung.set(undefined);
-    this.losstarten(szenario, datenModus, false);
+    this.confirmation.set(undefined);
+    this.launch(scenario, dataMode, false);
   }
 
-  protected bestaetigen(): void {
-    const offen = this.bestaetigung();
-    if (offen) {
-      this.bestaetigung.set(undefined);
-      this.losstarten(offen.szenario, offen.datenModus, true);
+  protected confirm(): void {
+    const pending = this.confirmation();
+    if (pending) {
+      this.confirmation.set(undefined);
+      this.launch(pending.scenario, pending.dataMode, true);
     }
   }
 
-  protected bestaetigungVerwerfen(): void {
-    this.bestaetigung.set(undefined);
+  protected dismissConfirmation(): void {
+    this.confirmation.set(undefined);
   }
 
-  private losstarten(szenario: Szenario, datenModus: boolean, bestaetigt: boolean): void {
-    this.laufService.starten(szenario.id, this.name(), datenModus, bestaetigt).subscribe({
-      next: (lauf) => {
-        this.historieLaden();
-        this.aktiverLauf.set(lauf);
-        this.laeufe.update((l) => ({ ...l, [lauf.scenarioId]: lauf }));
-        this.warteschlangeLaden();
+  private launch(scenario: Scenario, dataMode: boolean, confirmed: boolean): void {
+    this.runService.start(scenario.id, this.name(), dataMode, confirmed).subscribe({
+      next: (run) => {
+        this.loadHistory();
+        this.activeRun.set(run);
+        this.runs.update((l) => ({ ...l, [run.scenarioId]: run }));
+        this.loadQueue();
       },
-      error: () => this.startFehler.set(true),
+      error: () => this.startError.set(true),
     });
   }
 
-  protected laufEnde(): void {
-    this.aktualisieren();
+  protected runFinished(): void {
+    this.refresh();
   }
 
-  protected laeufeLaden(): void {
-    this.laufService.letzte().subscribe({
-      next: (liste) =>
-        this.laeufe.update((aktuell) => {
-          const neu = { ...aktuell };
-          for (const lauf of liste) {
-            const vorhanden = neu[lauf.scenarioId];
-            if (!vorhanden || vorhanden.createdAt <= lauf.createdAt) {
-              neu[lauf.scenarioId] = lauf;
+  protected loadRuns(): void {
+    this.runService.latest().subscribe({
+      next: (list) =>
+        this.runs.update((current) => {
+          const updated = { ...current };
+          for (const run of list) {
+            const existing = updated[run.scenarioId];
+            if (!existing || existing.createdAt <= run.createdAt) {
+              updated[run.scenarioId] = run;
             }
           }
-          return neu;
+          return updated;
         }),
       error: () => undefined,
     });

@@ -2,9 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
-import { FakeEventSource, fakeEventSourceBereitstellen } from './testen';
+import { FakeEventSource, provideFakeEventSource } from './testing';
 
-const szenarien = [
+const scenarios = [
   { id: 'a', title: 'Antrag anlegen', path: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.', dataMode: true, reversibility: 'full', available: true, unavailableReason: null, status: 'released', outdated: false },
   { id: 'b', title: 'Antrag genehmigen', path: ['Anträge', 'Bearbeitung', 'Antrag genehmigen'], tags: [], text: 'Der Sachbearbeiter genehmigt.', dataMode: false, reversibility: 'partial', available: true, unavailableReason: null, status: 'released', outdated: false },
 ];
@@ -15,105 +15,105 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting(), fakeEventSourceBereitstellen()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeEventSource()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
 
-  function starten() {
+  function createApp() {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     return fixture;
   }
 
-  it('zeigt die Überschrift der Basis', async () => {
-    const fixture = starten();
+  it('shows the heading of the basis', async () => {
+    const fixture = createApp();
     http.expectOne('/api/scenarios').flush([]);
     await fixture.whenStable();
     const dom = fixture.nativeElement as HTMLElement;
     expect(dom.querySelector('h1')?.textContent).toContain('Basis für fachliche Tests');
   });
 
-  it('zeigt Bereich, Feature und Szenario als Baum', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('shows area, feature and scenario as a tree', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
     const summaries = Array.from(dom.querySelectorAll('summary')).map((s) => s.textContent?.trim());
     expect(summaries).toEqual(['Anträge', 'Erfassung', 'Bearbeitung']);
-    const buttons = Array.from(dom.querySelectorAll('button.szenario')).map((b) => b.textContent?.trim());
+    const buttons = Array.from(dom.querySelectorAll('button.scenario')).map((b) => b.textContent?.trim());
     expect(buttons).toEqual(['Antrag anlegen', 'Antrag genehmigen']);
   });
 
-  it('kennzeichnet Entwürfe und veralteten Code', async () => {
-    const fixture = starten();
+  it('marks drafts and outdated code', async () => {
+    const fixture = createApp();
     http.expectOne('/api/scenarios').flush([
-      { ...szenarien[0], status: 'draft' },
-      { ...szenarien[1], outdated: true },
+      { ...scenarios[0], status: 'draft' },
+      { ...scenarios[1], outdated: true },
     ]);
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
-    expect(dom.querySelector('.markierung.draft')?.textContent).toContain('Entwurf');
-    expect(dom.querySelectorAll('.markierung.veraltet')).toHaveLength(1);
-    expect(dom.querySelector('.markierung.veraltet')?.textContent).toContain('Code veraltet');
+    expect(dom.querySelector('.badge.draft')?.textContent).toContain('Entwurf');
+    expect(dom.querySelectorAll('.badge.outdated')).toHaveLength(1);
+    expect(dom.querySelector('.badge.outdated')?.textContent).toContain('Code veraltet');
   });
 
-  it('zeigt keine Markierung für freigegebenen, aktuellen Code', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('shows no badge for released, current code', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     await fixture.whenStable();
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.markierung')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.badge')).toBeNull();
   });
 
-  it('warnt vor einem fehlenden Undo-Handler', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('warns about a missing undo handler', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     http.expectOne('/api/package').flush({
       name: 'p', version: '1.0.0', runtime: '>=0.1.0', runtimeVersion: '0.1.0',
       warnings: ["Undo-Handler 'undo/alt.ts' fehlt im Paket, 1 offener Eintrag in 1 Lauf lassen sich nicht zurückbauen"],
     });
     await fixture.whenStable();
     fixture.detectChanges();
-    const warnung = (fixture.nativeElement as HTMLElement).querySelector('.paket-warnung');
-    expect(warnung?.textContent).toContain("Undo-Handler 'undo/alt.ts' fehlt im Paket");
+    const warning = (fixture.nativeElement as HTMLElement).querySelector('.package-warning');
+    expect(warning?.textContent).toContain("Undo-Handler 'undo/alt.ts' fehlt im Paket");
   });
 
-  it('zeigt keine Paketwarnung ohne Hinweise oder bei Fehler des Abrufs', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('shows no package warning without notices or when the request fails', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     http.expectOne('/api/package').flush('kaputt', { status: 500, statusText: 'Fehler' });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.paket-warnung')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.package-warning')).toBeNull();
   });
 
-  it('zeigt den Szenariotext als Beschreibung nach Auswahl', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('shows the scenario text as description after selection', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
-    (dom.querySelector('button.szenario') as HTMLButtonElement).click();
+    (dom.querySelector('button.scenario') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(dom.querySelector('h2')?.textContent).toContain('Antrag anlegen');
-    expect(dom.querySelector('.beschreibung')?.textContent).toContain('Der Antragsteller legt an.');
+    expect(dom.querySelector('.description')?.textContent).toContain('Der Antragsteller legt an.');
     expect(dom.querySelector('.tags')?.textContent).toContain('smoke');
   });
 
-  it('meldet einen Ladefehler', async () => {
-    const fixture = starten();
+  it('reports a load error', async () => {
+    const fixture = createApp();
     http.expectOne('/api/scenarios').flush('x', { status: 500, statusText: 'Fehler' });
     await fixture.whenStable();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent).toContain('nicht geladen');
   });
 
-  it('Smoke: lädt die Liste, startet einen Lauf und zeigt Schritte, Ergebnis und Fehlerklasse', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('smoke: loads the list, starts a run and shows steps, result and error class', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     http.expectOne('/api/runs/latest').flush([
       {
         id: 'alt', scenarioId: 'b', packageVersion: '1', name: null, status: 'passed', errorClass: null,
@@ -124,7 +124,7 @@ describe('App', () => {
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
 
-    const infos = Array.from(dom.querySelectorAll('.lauf-info')).map((i) => i.textContent?.trim());
+    const infos = Array.from(dom.querySelectorAll('.run-info')).map((i) => i.textContent?.trim());
     expect(infos[0]).toBe('noch nicht gelaufen');
     expect(infos[1]).toContain('bestanden, letzter Lauf');
 
@@ -139,30 +139,30 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const quelle = FakeEventSource.alle[0];
-    expect(quelle.url).toBe('/api/runs/neu/events');
-    quelle.senden('status', { status: 'running' });
-    quelle.senden('step', { name: 'Antrag anlegen', status: 'started' });
+    const source = FakeEventSource.instances[0];
+    expect(source.url).toBe('/api/runs/neu/events');
+    source.emit('status', { status: 'running' });
+    source.emit('step', { name: 'Antrag anlegen', status: 'started' });
     fixture.detectChanges();
-    expect(dom.querySelector('.lauf-status')?.textContent).toBe('läuft');
-    expect(dom.querySelector('.schritte li')?.textContent).toContain('läuft');
+    expect(dom.querySelector('.run-status')?.textContent).toBe('läuft');
+    expect(dom.querySelector('.steps li')?.textContent).toContain('läuft');
 
-    quelle.senden('undo', { nr: 1, objectType: 'antrag', id: '4711', handler: 'undo/antrag.ts', params: {} });
+    source.emit('undo', { nr: 1, objectType: 'antrag', id: '4711', handler: 'undo/antrag.ts', params: {} });
     fixture.detectChanges();
-    expect(dom.querySelector('.objekte li')?.textContent?.trim()).toBe('antrag 4711');
+    expect(dom.querySelector('.objects li')?.textContent?.trim()).toBe('antrag 4711');
 
-    quelle.senden('step', { name: 'Antrag anlegen', status: 'error', durationMs: 3 });
-    quelle.senden('status', { status: 'failed', errorClass: 'assertion', errorMessage: 'Status weicht ab' });
+    source.emit('step', { name: 'Antrag anlegen', status: 'error', durationMs: 3 });
+    source.emit('status', { status: 'failed', errorClass: 'assertion', errorMessage: 'Status weicht ab' });
     fixture.detectChanges();
-    expect(dom.querySelector('.schritte li')?.textContent).toContain('Fehler');
-    expect(dom.querySelector('.fehlerklasse')?.textContent).toContain('Fachlicher Fehler');
-    expect(dom.querySelector('.fehlermeldung')?.textContent).toBe('Status weicht ab');
-    expect(quelle.geschlossen).toBe(true);
+    expect(dom.querySelector('.steps li')?.textContent).toContain('Fehler');
+    expect(dom.querySelector('.error-class')?.textContent).toContain('Fachlicher Fehler');
+    expect(dom.querySelector('.error-message')?.textContent).toBe('Status weicht ab');
+    expect(source.closed).toBe(true);
 
     http.expectOne('/api/config').flush({ supportEmail: 'support@echoton.example' });
     fixture.detectChanges();
-    expect(dom.querySelector('.report-hinweis')?.textContent).toContain('Session-Cookies und Tokens');
-    expect(dom.querySelector('.report-hinweis')?.textContent).toContain('fachliche Daten');
+    expect(dom.querySelector('.report-notice')?.textContent).toContain('Session-Cookies und Tokens');
+    expect(dom.querySelector('.report-notice')?.textContent).toContain('fachliche Daten');
     const download = dom.querySelector('a.report-download') as HTMLAnchorElement;
     expect(download.getAttribute('href')).toBe('/api/runs/neu/report');
     expect(download.hasAttribute('download')).toBe(true);
@@ -173,9 +173,9 @@ describe('App', () => {
     http.expectOne('/api/runs/latest').flush([]);
   });
 
-  it('zeigt die Fehlerklasse Abbruch in der Laufansicht', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('shows the error class abort in the run view', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     http.expectOne('/api/runs/latest').flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -189,17 +189,17 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    FakeEventSource.alle[0].senden('status', { status: 'failed', errorClass: 'abort', errorMessage: 'Vom Nutzer abgebrochen' });
+    FakeEventSource.instances[0].emit('status', { status: 'failed', errorClass: 'abort', errorMessage: 'Vom Nutzer abgebrochen' });
     fixture.detectChanges();
 
-    expect(dom.querySelector('.fehlerklasse')?.textContent).toContain('Abbruch');
+    expect(dom.querySelector('.error-class')?.textContent).toContain('Abbruch');
     http.expectOne('/api/config').flush({ supportEmail: null });
     http.expectOne('/api/runs/latest').flush([]);
   });
 
-  it('bietet bei einem bestandenen Lauf keinen Report an', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('offers no report for a passed run', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     http.expectOne('/api/runs/latest').flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -213,51 +213,51 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    FakeEventSource.alle[0].senden('status', { status: 'passed' });
+    FakeEventSource.instances[0].emit('status', { status: 'passed' });
     fixture.detectChanges();
 
     expect(dom.querySelector('.report')).toBeNull();
     http.expectOne('/api/runs/latest').flush([]);
   });
 
-  it('bietet den Daten-Modus nur bei Szenarien mit Unterstützung an und startet damit', async () => {
-    const fixture = await geladen();
+  it('offers data mode only for scenarios that support it and starts with it', async () => {
+    const fixture = await loaded();
     const dom = fixture.nativeElement as HTMLElement;
 
-    const daten = Array.from(dom.querySelectorAll('button.daten-start')) as HTMLButtonElement[];
-    expect(daten).toHaveLength(1);
-    expect(daten[0].getAttribute('aria-label')).toBe('Szenario im Daten-Modus starten: Antrag anlegen');
-    daten[0].click();
+    const dataButtons = Array.from(dom.querySelectorAll('button.data-start')) as HTMLButtonElement[];
+    expect(dataButtons).toHaveLength(1);
+    expect(dataButtons[0].getAttribute('aria-label')).toBe('Szenario im Daten-Modus starten: Antrag anlegen');
+    dataButtons[0].click();
     const start = http.expectOne('/api/runs');
     expect(start.request.body).toEqual({ scenarioId: 'a', dataMode: true });
-    start.flush({ ...lauf('daten', 'a', 'waiting'), dataMode: true });
+    start.flush({ ...run('daten', 'a', 'waiting'), dataMode: true });
     http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const quelle = FakeEventSource.alle[0];
-    quelle.senden('result', { kind: 'id', name: 'Antrag', value: '4711' });
-    quelle.senden('result', { kind: 'login', name: 'Antragsteller', value: 'a.muster' });
-    quelle.senden('result', { kind: 'link', name: 'Antrag öffnen', value: 'https://app.example/antraege/4711' });
-    quelle.senden('result', { kind: 'link', name: 'Unsicher', value: 'javascript:alert(1)' });
+    const source = FakeEventSource.instances[0];
+    source.emit('result', { kind: 'id', name: 'Antrag', value: '4711' });
+    source.emit('result', { kind: 'login', name: 'Antragsteller', value: 'a.muster' });
+    source.emit('result', { kind: 'link', name: 'Antrag öffnen', value: 'https://app.example/antraege/4711' });
+    source.emit('result', { kind: 'link', name: 'Unsicher', value: 'javascript:alert(1)' });
     fixture.detectChanges();
 
-    const zeilen = Array.from(dom.querySelectorAll('.ergebnisse li'));
-    expect(zeilen.map((z) => z.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+    const rows = Array.from(dom.querySelectorAll('.results li'));
+    expect(rows.map((z) => z.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Antrag: 4711',
       'Antragsteller: a.muster',
       'Antrag öffnen: https://app.example/antraege/4711',
       'Unsicher: javascript:alert(1)',
     ]);
-    const links = Array.from(dom.querySelectorAll('.ergebnisse a')) as HTMLAnchorElement[];
+    const links = Array.from(dom.querySelectorAll('.results a')) as HTMLAnchorElement[];
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://app.example/antraege/4711']);
     expect(links[0].getAttribute('rel')).toContain('noopener');
   });
 
-  it('meldet einen fehlgeschlagenen Start', async () => {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  it('reports a failed start', async () => {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     http.expectOne('/api/runs/latest').flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -268,14 +268,14 @@ describe('App', () => {
     expect(dom.querySelector('[role=alert]')?.textContent).toContain('nicht gestartet');
   });
 
-  const lauf = (id: string, scenarioId: string, status: string) => ({
+  const run = (id: string, scenarioId: string, status: string) => ({
     id, scenarioId, packageVersion: '1', name: null, status, errorClass: null, errorMessage: null,
     createdAt: '2026-12-01T09:00:00Z', startedAt: null, finishedAt: null,
   });
 
-  async function geladen() {
-    const fixture = starten();
-    http.expectOne('/api/scenarios').flush(szenarien);
+  async function loaded() {
+    const fixture = createApp();
+    http.expectOne('/api/scenarios').flush(scenarios);
     http.expectOne('/api/runs/latest').flush([]);
     await fixture.whenStable();
     await new Promise((r) => setTimeout(r));
@@ -284,80 +284,80 @@ describe('App', () => {
     return fixture;
   }
 
-  it('lässt weitere Starts während eines Laufs zu und zeigt die Warteschlange', async () => {
-    const fixture = await geladen();
+  it('allows further starts during a run and shows the queue', async () => {
+    const fixture = await loaded();
     const dom = fixture.nativeElement as HTMLElement;
-    expect(dom.querySelector('.warteschlange .leer')).not.toBeNull();
+    expect(dom.querySelector('.queue .empty')).not.toBeNull();
 
     (dom.querySelector('button.start') as HTMLButtonElement).click();
-    http.expectOne('/api/runs').flush(lauf('eins', 'a', 'waiting'));
-    http.expectOne('/api/runs/queue').flush({ current: lauf('eins', 'a', 'running'), waiting: [] });
+    http.expectOne('/api/runs').flush(run('eins', 'a', 'waiting'));
+    http.expectOne('/api/runs/queue').flush({ current: run('eins', 'a', 'running'), waiting: [] });
     fixture.detectChanges();
 
     const buttons = Array.from(dom.querySelectorAll('button.start')) as HTMLButtonElement[];
     expect(buttons.every((b) => !b.disabled)).toBe(true);
     buttons[1].click();
-    http.expectOne('/api/runs').flush(lauf('zwei', 'b', 'waiting'));
+    http.expectOne('/api/runs').flush(run('zwei', 'b', 'waiting'));
     http
       .expectOne('/api/runs/queue')
-      .flush({ current: lauf('eins', 'a', 'running'), waiting: [lauf('zwei', 'b', 'waiting')] });
+      .flush({ current: run('eins', 'a', 'running'), waiting: [run('zwei', 'b', 'waiting')] });
     fixture.detectChanges();
 
-    expect(dom.querySelector('.warteschlange .aktuell')?.textContent).toContain('Antrag anlegen');
-    const wartend = Array.from(dom.querySelectorAll('.warteschlange .wartend li')).map((l) => l.textContent);
-    expect(wartend).toHaveLength(1);
-    expect(wartend[0]).toContain('Antrag genehmigen');
+    expect(dom.querySelector('.queue .current')?.textContent).toContain('Antrag anlegen');
+    const waiting = Array.from(dom.querySelectorAll('.queue .waiting li')).map((l) => l.textContent);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toContain('Antrag genehmigen');
   });
 
-  it('bricht einen Lauf per Button ab und lädt die Warteschlange neu', async () => {
-    const fixture = await geladen();
+  it('aborts a run via button and reloads the queue', async () => {
+    const fixture = await loaded();
     const dom = fixture.nativeElement as HTMLElement;
     (dom.querySelector('button.start') as HTMLButtonElement).click();
-    http.expectOne('/api/runs').flush(lauf('eins', 'a', 'waiting'));
-    http.expectOne('/api/runs/queue').flush({ current: lauf('eins', 'a', 'running'), waiting: [] });
+    http.expectOne('/api/runs').flush(run('eins', 'a', 'waiting'));
+    http.expectOne('/api/runs/queue').flush({ current: run('eins', 'a', 'running'), waiting: [] });
     fixture.detectChanges();
 
-    (dom.querySelector('.warteschlange .abbrechen') as HTMLButtonElement).click();
-    const abbruch = http.expectOne('/api/runs/eins/abort');
-    expect(abbruch.request.method).toBe('POST');
-    abbruch.flush(null, { status: 202, statusText: 'Accepted' });
+    (dom.querySelector('.queue .abort') as HTMLButtonElement).click();
+    const abortRequest = http.expectOne('/api/runs/eins/abort');
+    expect(abortRequest.request.method).toBe('POST');
+    abortRequest.flush(null, { status: 202, statusText: 'Accepted' });
     http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
     http.match('/api/runs/latest').forEach((r) => r.flush([]));
     fixture.detectChanges();
 
-    expect(dom.querySelector('.warteschlange .aktuell')).toBeNull();
-    expect(dom.querySelector('.warteschlange .leer')).not.toBeNull();
+    expect(dom.querySelector('.queue .current')).toBeNull();
+    expect(dom.querySelector('.queue .empty')).not.toBeNull();
   });
 
-  it('meldet einen fehlgeschlagenen Abbruch', async () => {
-    const fixture = await geladen();
+  it('reports a failed abort', async () => {
+    const fixture = await loaded();
     const dom = fixture.nativeElement as HTMLElement;
     (dom.querySelector('button.start') as HTMLButtonElement).click();
-    http.expectOne('/api/runs').flush(lauf('eins', 'a', 'waiting'));
-    http.expectOne('/api/runs/queue').flush({ current: lauf('eins', 'a', 'running'), waiting: [] });
+    http.expectOne('/api/runs').flush(run('eins', 'a', 'waiting'));
+    http.expectOne('/api/runs/queue').flush({ current: run('eins', 'a', 'running'), waiting: [] });
     fixture.detectChanges();
 
-    (dom.querySelector('.warteschlange .abbrechen') as HTMLButtonElement).click();
+    (dom.querySelector('.queue .abort') as HTMLButtonElement).click();
     http.expectOne('/api/runs/eins/abort').flush('x', { status: 409, statusText: 'Konflikt' });
     http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
     http.match('/api/runs/latest').forEach((r) => r.flush([]));
     fixture.detectChanges();
 
-    expect(dom.querySelector('.warteschlange [role=alert]')?.textContent).toContain('nicht abgebrochen');
+    expect(dom.querySelector('.queue [role=alert]')?.textContent).toContain('nicht abgebrochen');
   });
 
-  describe('Undo', () => {
-    const beendet = { ...lauf('alt', 'a', 'failed'), mode: 'run', undoOf: null };
-    const protokoll = (status: string) => [
+  describe('undo', () => {
+    const finishedRun = { ...run('alt', 'a', 'failed'), mode: 'run', undoOf: null };
+    const runLogOf = (status: string) => [
       { nr: 1, objectType: 'antrag', id: '4711', status, message: null },
       { nr: 2, objectType: 'dokument', id: 'd-1', status: 'reverted', message: null },
     ];
 
-    async function mitOffenemUndo() {
-      const fixture = starten();
-      http.expectOne('/api/scenarios').flush(szenarien);
+    async function withOpenUndo() {
+      const fixture = createApp();
+      http.expectOne('/api/scenarios').flush(scenarios);
       http.expectOne('/api/runs/latest').flush([]);
-      http.expectOne('/api/runs/open-undo').flush([{ run: beendet, open: 1 }]);
+      http.expectOne('/api/runs/open-undo').flush([{ run: finishedRun, open: 1 }]);
       await fixture.whenStable();
       await new Promise((r) => setTimeout(r));
       http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
@@ -365,77 +365,77 @@ describe('App', () => {
       return fixture;
     }
 
-    /** Öffnet den Lauf über den Hinweis und spielt dessen Ereignisse ab. */
-    function anzeigen(fixture: ReturnType<typeof starten>, status = 'open') {
+    /** Opens the run via the notice and replays its events. */
+    function showRun(fixture: ReturnType<typeof createApp>, status = 'open') {
       const dom = fixture.nativeElement as HTMLElement;
-      (dom.querySelector('.offene-undo .anzeigen') as HTMLButtonElement).click();
+      (dom.querySelector('.open-undo .show') as HTMLButtonElement).click();
       fixture.detectChanges();
-      const quelle = FakeEventSource.alle[FakeEventSource.alle.length - 1];
-      expect(quelle.url).toBe('/api/runs/alt/events');
-      quelle.senden('status', { status: 'failed' });
-      http.expectOne('/api/runs/alt/run-log').flush(protokoll(status));
+      const source = FakeEventSource.instances[FakeEventSource.instances.length - 1];
+      expect(source.url).toBe('/api/runs/alt/events');
+      source.emit('status', { status: 'failed' });
+      http.expectOne('/api/runs/alt/run-log').flush(runLogOf(status));
       http.match('/api/runs/latest').forEach((r) => r.flush([]));
-      http.match('/api/runs/open-undo').forEach((r) => r.flush([{ run: beendet, open: 1 }]));
+      http.match('/api/runs/open-undo').forEach((r) => r.flush([{ run: finishedRun, open: 1 }]));
       http.match('/api/runs/queue').forEach((r) => r.flush({ current: null, waiting: [] }));
       fixture.detectChanges();
       return dom;
     }
 
-    it('zeigt offene Undo-Einträge als Hinweis und verwirft sie erst nach Bestätigung', async () => {
-      const fixture = await mitOffenemUndo();
+    it('shows open undo entries as notice and discards them only after confirmation', async () => {
+      const fixture = await withOpenUndo();
       const dom = fixture.nativeElement as HTMLElement;
 
-      expect(dom.querySelector('.offene-undo')?.textContent).toContain('Antrag anlegen: 1 Objekt nicht zurückgebaut');
-      (dom.querySelector('.offene-undo .verwerfen') as HTMLButtonElement).click();
+      expect(dom.querySelector('.open-undo')?.textContent).toContain('Antrag anlegen: 1 Objekt nicht zurückgebaut');
+      (dom.querySelector('.open-undo .discard') as HTMLButtonElement).click();
       fixture.detectChanges();
       http.expectNone('/api/runs/alt/undo/discard');
-      (dom.querySelector('.offene-undo .verwerfen-zurueck') as HTMLButtonElement).click();
+      (dom.querySelector('.open-undo .discard-back') as HTMLButtonElement).click();
       fixture.detectChanges();
-      (dom.querySelector('.offene-undo .verwerfen') as HTMLButtonElement).click();
+      (dom.querySelector('.open-undo .discard') as HTMLButtonElement).click();
       fixture.detectChanges();
-      (dom.querySelector('.offene-undo .verwerfen-bestaetigen') as HTMLButtonElement).click();
+      (dom.querySelector('.open-undo .discard-confirm') as HTMLButtonElement).click();
       http.expectOne('/api/runs/alt/undo/discard').flush({ discarded: 1 });
       http.expectOne('/api/runs/open-undo').flush([]);
       fixture.detectChanges();
 
-      expect(dom.querySelector('.offene-undo')).toBeNull();
+      expect(dom.querySelector('.open-undo')).toBeNull();
     });
 
-    it('meldet ein fehlgeschlagenes Verwerfen', async () => {
-      const fixture = await mitOffenemUndo();
+    it('reports a failed discard', async () => {
+      const fixture = await withOpenUndo();
       const dom = fixture.nativeElement as HTMLElement;
-      (dom.querySelector('.offene-undo .verwerfen') as HTMLButtonElement).click();
+      (dom.querySelector('.open-undo .discard') as HTMLButtonElement).click();
       fixture.detectChanges();
-      (dom.querySelector('.offene-undo .verwerfen-bestaetigen') as HTMLButtonElement).click();
+      (dom.querySelector('.open-undo .discard-confirm') as HTMLButtonElement).click();
       http.expectOne('/api/runs/alt/undo/discard').flush('x', { status: 409, statusText: 'Konflikt' });
-      http.expectOne('/api/runs/open-undo').flush([{ run: beendet, open: 1 }]);
+      http.expectOne('/api/runs/open-undo').flush([{ run: finishedRun, open: 1 }]);
       fixture.detectChanges();
 
-      expect(dom.querySelector('.offene-undo [role=alert]')?.textContent).toContain('nicht verworfen');
+      expect(dom.querySelector('.open-undo [role=alert]')?.textContent).toContain('nicht verworfen');
     });
 
-    it('startet den Undo am Lauf und zeigt das Ergebnis je Objekt', async () => {
-      const fixture = await mitOffenemUndo();
-      const dom = anzeigen(fixture);
+    it('starts the undo on the run and shows the result per object', async () => {
+      const fixture = await withOpenUndo();
+      const dom = showRun(fixture);
 
-      expect(Array.from(dom.querySelectorAll('.objekte li')).map((l) => l.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      expect(Array.from(dom.querySelectorAll('.objects li')).map((l) => l.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
         'antrag 4711 (offen)',
         'dokument d-1 (zurückgebaut)',
       ]);
-      expect(dom.querySelector('.undo-hinweis')?.textContent).toContain('1 Objekt ist noch nicht zurückgebaut');
-      (dom.querySelector('.undo-starten') as HTMLButtonElement).click();
-      http.expectOne('/api/runs/alt/undo').flush({ ...lauf('undo-1', 'a', 'waiting'), mode: 'undo', undoOf: 'alt' });
+      expect(dom.querySelector('.undo-notice')?.textContent).toContain('1 Objekt ist noch nicht zurückgebaut');
+      (dom.querySelector('.undo-start') as HTMLButtonElement).click();
+      http.expectOne('/api/runs/alt/undo').flush({ ...run('undo-1', 'a', 'waiting'), mode: 'undo', undoOf: 'alt' });
       http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
       fixture.detectChanges();
 
-      const quelle = FakeEventSource.alle[FakeEventSource.alle.length - 1];
-      expect(quelle.url).toBe('/api/runs/undo-1/events');
-      quelle.senden('undo-result', { nr: 1, objectType: 'antrag', id: '4711', status: 'skipped', message: 'Status weicht ab' });
+      const source = FakeEventSource.instances[FakeEventSource.instances.length - 1];
+      expect(source.url).toBe('/api/runs/undo-1/events');
+      source.emit('undo-result', { nr: 1, objectType: 'antrag', id: '4711', status: 'skipped', message: 'Status weicht ab' });
       fixture.detectChanges();
       expect(dom.querySelector('h4')?.textContent).toBe('Zurückgebaute Objekte');
-      expect(dom.querySelector('.objekte li .undo-status')?.textContent).toBe('(übersprungen mit Warnung)');
-      expect(dom.querySelector('.objekte li .undo-meldung')?.textContent).toBe('– Status weicht ab');
-      quelle.senden('status', { status: 'passed' });
+      expect(dom.querySelector('.objects li .undo-status')?.textContent).toBe('(übersprungen mit Warnung)');
+      expect(dom.querySelector('.objects li .undo-message')?.textContent).toBe('– Status weicht ab');
+      source.emit('status', { status: 'passed' });
       fixture.detectChanges();
       expect(dom.querySelector('.undo')).toBeNull();
       http.match('/api/runs/latest').forEach((r) => r.flush([]));
@@ -443,54 +443,54 @@ describe('App', () => {
       http.match('/api/runs/queue').forEach((r) => r.flush({ current: null, waiting: [] }));
     });
 
-    it('meldet einen fehlgeschlagenen Undo-Start und verwirft am Lauf', async () => {
-      const fixture = await mitOffenemUndo();
-      const dom = anzeigen(fixture);
+    it('reports a failed undo start and discards on the run', async () => {
+      const fixture = await withOpenUndo();
+      const dom = showRun(fixture);
 
-      (dom.querySelector('.undo-starten') as HTMLButtonElement).click();
+      (dom.querySelector('.undo-start') as HTMLButtonElement).click();
       http.expectOne('/api/runs/alt/undo').flush('x', { status: 409, statusText: 'Konflikt' });
       fixture.detectChanges();
-      expect(dom.querySelector('.undo-fehler')?.textContent).toContain('nicht gestartet');
+      expect(dom.querySelector('.undo-error')?.textContent).toContain('nicht gestartet');
 
-      (dom.querySelector('.undo .verwerfen') as HTMLButtonElement).click();
+      (dom.querySelector('.undo .discard') as HTMLButtonElement).click();
       fixture.detectChanges();
-      (dom.querySelector('.undo .verwerfen-bestaetigen') as HTMLButtonElement).click();
+      (dom.querySelector('.undo .discard-confirm') as HTMLButtonElement).click();
       http.expectOne('/api/runs/alt/undo/discard').flush({ discarded: 1 });
-      http.expectOne('/api/runs/alt/run-log').flush(protokoll('discarded'));
+      http.expectOne('/api/runs/alt/run-log').flush(runLogOf('discarded'));
       http.match('/api/runs/open-undo').forEach((r) => r.flush([]));
       fixture.detectChanges();
 
       expect(dom.querySelector('.undo')).toBeNull();
-      expect(dom.querySelector('.objekte li')?.textContent).toContain('(verworfen)');
+      expect(dom.querySelector('.objects li')?.textContent).toContain('(verworfen)');
     });
 
-    it('meldet ein fehlgeschlagenes Verwerfen am Lauf', async () => {
-      const fixture = await mitOffenemUndo();
-      const dom = anzeigen(fixture);
-      (dom.querySelector('.undo .verwerfen') as HTMLButtonElement).click();
+    it('reports a failed discard on the run', async () => {
+      const fixture = await withOpenUndo();
+      const dom = showRun(fixture);
+      (dom.querySelector('.undo .discard') as HTMLButtonElement).click();
       fixture.detectChanges();
-      (dom.querySelector('.undo .verwerfen-bestaetigen') as HTMLButtonElement).click();
+      (dom.querySelector('.undo .discard-confirm') as HTMLButtonElement).click();
       http.expectOne('/api/runs/alt/undo/discard').flush('x', { status: 409, statusText: 'Konflikt' });
       fixture.detectChanges();
-      expect(dom.querySelector('.undo-fehler')?.textContent).toContain('nicht verworfen');
+      expect(dom.querySelector('.undo-error')?.textContent).toContain('nicht verworfen');
     });
 
-    it('bietet keinen Undo, wenn alle Objekte erledigt sind', async () => {
-      const fertig = await mitOffenemUndo();
-      const dom2 = anzeigen(fertig, 'reverted');
-      expect(dom2.querySelector('.undo-starten')).toBeNull();
+    it('offers no undo when all objects are resolved', async () => {
+      const finishedFixture = await withOpenUndo();
+      const dom = showRun(finishedFixture, 'reverted');
+      expect(dom.querySelector('.undo-start')).toBeNull();
     });
   });
 
-  describe('Reversibilität, Smoke-Empfehlung und Verfügbarkeit', () => {
-    const weitere = [
-      { ...szenarien[0], id: 'u', title: 'Unwiderruflich', tags: [], path: ['Technik', 'Unwiderruflich'], reversibility: 'none' },
-      { ...szenarien[0], id: 'db', title: 'Mit DB', tags: ['smoke'], path: ['Technik', 'Mit DB'], available: false, unavailableReason: 'Kein Zugang zur Kunden-DB konfiguriert' },
+  describe('reversibility, smoke recommendation and availability', () => {
+    const more = [
+      { ...scenarios[0], id: 'u', title: 'Unwiderruflich', tags: [], path: ['Technik', 'Unwiderruflich'], reversibility: 'none' },
+      { ...scenarios[0], id: 'db', title: 'Mit DB', tags: ['smoke'], path: ['Technik', 'Mit DB'], available: false, unavailableReason: 'Kein Zugang zur Kunden-DB konfiguriert' },
     ];
 
-    async function mitWeiteren() {
-      const fixture = starten();
-      http.expectOne('/api/scenarios').flush([...szenarien, ...weitere]);
+    async function withMore() {
+      const fixture = createApp();
+      http.expectOne('/api/scenarios').flush([...scenarios, ...more]);
       http.expectOne('/api/runs/latest').flush([]);
       await fixture.whenStable();
       await new Promise((r) => setTimeout(r));
@@ -499,97 +499,97 @@ describe('App', () => {
       return fixture;
     }
 
-    it('zeigt die Reversibilität jedes Szenarios', async () => {
-      const dom = (await mitWeiteren()).nativeElement as HTMLElement;
+    it('shows the reversibility of each scenario', async () => {
+      const dom = (await withMore()).nativeElement as HTMLElement;
 
-      const texte = Array.from(dom.querySelectorAll('.reversibilitaet')).map((e) => e.textContent?.trim());
-      expect(texte).toEqual(['vollständig rückbaubar', 'teilweise rückbaubar', 'nicht rückbaubar', 'vollständig rückbaubar']);
+      const texts = Array.from(dom.querySelectorAll('.reversibility')).map((e) => e.textContent?.trim());
+      expect(texts).toEqual(['vollständig rückbaubar', 'teilweise rückbaubar', 'nicht rückbaubar', 'vollständig rückbaubar']);
     });
 
-    it('empfiehlt verfügbare Smoke-Szenarien als ersten Lauf und startet sie', async () => {
-      const fixture = await mitWeiteren();
+    it('recommends available smoke scenarios as first run and starts them', async () => {
+      const fixture = await withMore();
       const dom = fixture.nativeElement as HTMLElement;
 
-      const empfehlung = dom.querySelector('.smoke-empfehlung') as HTMLElement;
-      expect(empfehlung.textContent).toContain('Empfohlener erster Lauf');
-      expect(Array.from(empfehlung.querySelectorAll('li')).map((l) => l.textContent?.replace('Starten', '').trim())).toEqual(['Antrag anlegen']);
-      expect(dom.querySelector('button.szenario + .reversibilitaet + .smoke')?.textContent).toContain('Smoke-Lauf');
-      (empfehlung.querySelector('button.smoke-start') as HTMLButtonElement).click();
+      const recommendation = dom.querySelector('.smoke-recommendation') as HTMLElement;
+      expect(recommendation.textContent).toContain('Empfohlener erster Lauf');
+      expect(Array.from(recommendation.querySelectorAll('li')).map((l) => l.textContent?.replace('Starten', '').trim())).toEqual(['Antrag anlegen']);
+      expect(dom.querySelector('button.scenario + .reversibility + .smoke')?.textContent).toContain('Smoke-Lauf');
+      (recommendation.querySelector('button.smoke-start') as HTMLButtonElement).click();
       expect(http.expectOne('/api/runs').request.body).toEqual({ scenarioId: 'a' });
       http.match('/api/runs/queue');
     });
 
-    it('zeigt keine Smoke-Empfehlung, wenn kein Smoke-Szenario verfügbar ist', async () => {
-      const fixture = starten();
-      http.expectOne('/api/scenarios').flush([weitere[1]]);
+    it('shows no smoke recommendation when no smoke scenario is available', async () => {
+      const fixture = createApp();
+      http.expectOne('/api/scenarios').flush([more[1]]);
       http.expectOne('/api/runs/latest').flush([]);
       await fixture.whenStable();
       await new Promise((r) => setTimeout(r));
       http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
       fixture.detectChanges();
 
-      expect((fixture.nativeElement as HTMLElement).querySelector('.smoke-empfehlung')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.smoke-recommendation')).toBeNull();
     });
 
-    it('markiert nicht verfügbare Szenarien und sperrt ihre Start-Buttons', async () => {
-      const fixture = await mitWeiteren();
+    it('marks unavailable scenarios and disables their start buttons', async () => {
+      const fixture = await withMore();
       const dom = fixture.nativeElement as HTMLElement;
 
-      expect(dom.querySelector('.nicht-verfuegbar')?.textContent).toContain('Kein Zugang zur Kunden-DB konfiguriert');
+      expect(dom.querySelector('.unavailable')?.textContent).toContain('Kein Zugang zur Kunden-DB konfiguriert');
       const start = Array.from(dom.querySelectorAll('button.start')) as HTMLButtonElement[];
       expect(start.map((b) => b.disabled)).toEqual([false, false, false, true]);
-      const daten = Array.from(dom.querySelectorAll('button.daten-start')) as HTMLButtonElement[];
-      expect(daten.map((b) => b.disabled)).toEqual([false, false, true]);
-      (dom.querySelectorAll('button.szenario')[3] as HTMLButtonElement).click();
+      const dataButtons = Array.from(dom.querySelectorAll('button.data-start')) as HTMLButtonElement[];
+      expect(dataButtons.map((b) => b.disabled)).toEqual([false, false, true]);
+      (dom.querySelectorAll('button.scenario')[3] as HTMLButtonElement).click();
       fixture.detectChanges();
-      expect(dom.querySelector('section[aria-live=polite] .nicht-verfuegbar')?.textContent).toContain('Nicht verfügbar');
+      expect(dom.querySelector('section[aria-live=polite] .unavailable')?.textContent).toContain('Nicht verfügbar');
     });
 
-    it('verlangt bei nicht möglichem Undo eine Bestätigung vor dem Start', async () => {
-      const fixture = await mitWeiteren();
+    it('requires confirmation before the start when undo is not possible', async () => {
+      const fixture = await withMore();
       const dom = fixture.nativeElement as HTMLElement;
 
       (dom.querySelectorAll('button.start')[2] as HTMLButtonElement).click();
       fixture.detectChanges();
       http.expectNone('/api/runs');
-      expect(dom.querySelector('.bestaetigung')?.textContent).toContain('nicht rückbaubar');
+      expect(dom.querySelector('.confirmation')?.textContent).toContain('nicht rückbaubar');
 
-      (dom.querySelector('.bestaetigung .bestaetigen') as HTMLButtonElement).click();
+      (dom.querySelector('.confirmation .confirm') as HTMLButtonElement).click();
       const start = http.expectOne('/api/runs');
       expect(start.request.body).toEqual({ scenarioId: 'u', confirmed: true });
-      start.flush(lauf('eins', 'u', 'waiting'));
+      start.flush(run('eins', 'u', 'waiting'));
       http.match('/api/runs/queue');
       fixture.detectChanges();
-      expect(dom.querySelector('.bestaetigung')).toBeNull();
+      expect(dom.querySelector('.confirmation')).toBeNull();
     });
 
-    it('zeigt die Bestätigung nur beim betroffenen Szenario', async () => {
-      const fixture = await mitWeiteren();
+    it('shows the confirmation only for the affected scenario', async () => {
+      const fixture = await withMore();
       const dom = fixture.nativeElement as HTMLElement;
 
       (dom.querySelectorAll('button.start')[2] as HTMLButtonElement).click();
-      (dom.querySelectorAll('button.szenario')[0] as HTMLButtonElement).click();
+      (dom.querySelectorAll('button.scenario')[0] as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      expect(dom.querySelector('.bestaetigung')).toBeNull();
+      expect(dom.querySelector('.confirmation')).toBeNull();
     });
 
-    it('startet nicht, wenn die Bestätigung verworfen wird', async () => {
-      const fixture = await mitWeiteren();
+    it('does not start when the confirmation is dismissed', async () => {
+      const fixture = await withMore();
       const dom = fixture.nativeElement as HTMLElement;
 
       (dom.querySelectorAll('button.start')[2] as HTMLButtonElement).click();
       fixture.detectChanges();
-      (dom.querySelector('.bestaetigung .verwerfen') as HTMLButtonElement).click();
+      (dom.querySelector('.confirmation .discard') as HTMLButtonElement).click();
       fixture.detectChanges();
 
       http.expectNone('/api/runs');
-      expect(dom.querySelector('.bestaetigung')).toBeNull();
+      expect(dom.querySelector('.confirmation')).toBeNull();
     });
 
-    it('ignoriert eine Bestätigung, wenn nichts offen ist', async () => {
-      const fixture = await mitWeiteren();
-      (fixture.componentInstance as unknown as { bestaetigen(): void }).bestaetigen();
+    it('ignores a confirmation when nothing is pending', async () => {
+      const fixture = await withMore();
+      (fixture.componentInstance as unknown as { confirm(): void }).confirm();
 
       http.expectNone('/api/runs');
     });

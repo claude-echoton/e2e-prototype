@@ -1,18 +1,18 @@
-.inhalt { display: flex; gap: 2rem; align-items: flex-start; }
+.content { display: flex; gap: 2rem; align-items: flex-start; }
 nav ul { list-style: none; padding-left: 1rem; margin: 0; }
-nav > app-knoten > ul { padding-left: 0; }
-.szenario { background: none; border: 0; padding: 0.15rem 0; cursor: pointer; text-align: left; font: inherit; }
-.szenario[aria-current='true'] { font-weight: bold; }
-.beschreibung { white-space: pre-wrap; font: inherit; }
-.lauf-info { margin: 0 0.5rem; font-size: 0.85em; }
-.lauf-info[data-status='passed'], .lauf-status[data-status='passed'] { color: #0a6b2d; }
-.lauf-info[data-status='failed'], .lauf-status[data-status='failed'] { color: #b00020; }
-.schritte { padding-left: 1.5rem; }
+nav > app-tree-nodes > ul { padding-left: 0; }
+.scenario { background: none; border: 0; padding: 0.15rem 0; cursor: pointer; text-align: left; font: inherit; }
+.scenario[aria-current='true'] { font-weight: bold; }
+.description { white-space: pre-wrap; font: inherit; }
+.run-info { margin: 0 0.5rem; font-size: 0.85em; }
+.run-info[data-status='passed'], .run-status[data-status='passed'] { color: #0a6b2d; }
+.run-info[data-status='failed'], .run-status[data-status='failed'] { color: #b00020; }
+.steps { padding-left: 1.5rem; }
 .log { white-space: pre-wrap; font-size: 0.85em; }
-.warteschlange { min-width: 14rem; }
-.warteschlange ol { padding-left: 1.5rem; }
+.queue { min-width: 14rem; }
+.queue ol { padding-left: 1.5rem; }
 .report-download { margin-right: 1rem; }
-.markierung { margin: 0 0.25rem; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: 0.25rem; font-size: 0.8em; }
-.markierung.draft { color: #6a4b00; }
-.markierung.veraltet { color: #b00020; }
-.paket-warnung { border: 1px solid #b00020; padding: 0 1rem; margin-bottom: 1rem; }
+.badge { margin: 0 0.25rem; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: 0.25rem; font-size: 0.8em; }
+.badge.draft { color: #6a4b00; }
+.badge.outdated { color: #b00020; }
+.package-warning { border: 1px solid #b00020; padding: 0 1rem; margin-bottom: 1rem; }
