@@ -320,6 +320,49 @@ class LaufApiTest {
     }
 
     @Test
+    void undoEintraegeStehenImProtokollUndImLiveStrom() {
+        String id = starten("undo");
+
+        abwarten(id).then().body("lauf.status", equalTo("bestanden"));
+
+        auth().get("/api/laeufe/" + id + "/protokoll").then().statusCode(200)
+                .body("size()", equalTo(2))
+                .body("[0].nr", equalTo(1))
+                .body("[0].typ", equalTo("antrag"))
+                .body("[0].id", equalTo("4711"))
+                .body("[0].handler", equalTo("undo/antrag.ts"))
+                .body("[0].params.antragId", equalTo("4711"))
+                .body("[1].typ", equalTo("dokument"))
+                .body("[1].params.size()", equalTo(0));
+        String sse = ereignisse(id);
+        assertTrue(sse.contains("event:undo") || sse.contains("event: undo"), sse);
+        assertTrue(sse.contains("\"handler\":\"undo/dokument.ts\""), sse);
+        given().get("/api/laeufe/" + id + "/protokoll").then().statusCode(401);
+        auth().get("/api/laeufe/gibt-es-nicht/protokoll").then().statusCode(404);
+    }
+
+    @Test
+    void undoEndpunktVerlangtTokenUndBegrenztDenBody() {
+        String id = starten("langsam");
+        String body = "{\"basis\":1,\"typ\":\"t\",\"id\":\"1\",\"handler\":\"h\"}";
+        given().contentType(ContentType.JSON).body(body).post("/intern/laeufe/" + id + "/undo").then().statusCode(401);
+        given().contentType(ContentType.JSON).header("Authorization", "Bearer x").body(body)
+                .post("/intern/laeufe/" + id + "/undo").then().statusCode(401);
+        abwarten(id);
+        assertEquals(0, ((java.util.List<?>) auth().get("/api/laeufe/" + id + "/protokoll").path("$")).size());
+
+        String gross = "{\"basis\":1,\"typ\":\"t\",\"id\":\"1\",\"handler\":\"h\",\"params\":{\"x\":\""
+                + "x".repeat(1_200_000) + "\"}}";
+        // Der Server weist den Body vor dem Lesen ab und trennt, der Client sieht je nach Timing 413 oder einen Abbruch.
+        try {
+            given().contentType(ContentType.JSON).body(gross).post("/intern/laeufe/" + id + "/undo").then()
+                    .statusCode(413);
+        } catch (Exception e) {
+            assertTrue(e instanceof java.net.SocketException || e.getCause() instanceof java.net.SocketException, e.toString());
+        }
+    }
+
+    @Test
     void loopbackOhneOderMitUnbekanntemTokenIstAbgelehnt() {
         String body = "{\"basis\":1,\"typ\":\"start\"}";
         given().contentType(ContentType.JSON).body(body).post("/intern/laeufe/unbekannt/ereignisse")

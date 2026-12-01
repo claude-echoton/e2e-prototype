@@ -1,13 +1,13 @@
 // Ersatz für Playwright Test in Backend-Tests: gibt den Inhalt der "Spec-Datei" aus und führt Direktiven aus.
-// Direktiven: #sleep <ms>, #exit <n>, #env <NAME>, #loopback <json>, #loopback-falsches-token <json>
+// Direktiven: #sleep <ms>, #exit <n>, #env <NAME>, #loopback <json>, #loopback-falsches-token <json>, #undo <json>, #undo-ablehnung <json> (erwartet 400)
 import { readFileSync } from 'node:fs';
 
 // Das Backend übergibt den Pfad als verankerten Regex (/pfad\.spec\.ts$)
 const spec = process.argv[process.argv.length - 1].replace(/^\//, '').replace(/\$$/, '').replace(/\\(.)/g, '$1');
 const zeilen = readFileSync(spec, 'utf8').split('\n');
 
-const post = (body, token) =>
-  fetch(`${process.env.BASIS_LOOPBACK_URL}/intern/laeufe/${process.env.BASIS_LAUF_ID}/ereignisse`, {
+const post = (body, token, ziel = 'ereignisse') =>
+  fetch(`${process.env.BASIS_LOOPBACK_URL}/intern/laeufe/${process.env.BASIS_LAUF_ID}/${ziel}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body,
@@ -25,6 +25,18 @@ for (const zeile of zeilen) {
     const antwort = await post(zeile.slice(10), process.env.BASIS_LAUF_TOKEN);
     if (antwort.status !== 204) {
       console.error(`Loopback lieferte ${antwort.status}`);
+      process.exit(9);
+    }
+  } else if (zeile.startsWith('#undo ')) {
+    const antwort = await post(zeile.slice(6), process.env.BASIS_LAUF_TOKEN, 'undo');
+    if (antwort.status !== 204) {
+      console.error(`Undo lieferte ${antwort.status}`);
+      process.exit(9);
+    }
+  } else if (zeile.startsWith('#undo-ablehnung ')) {
+    const antwort = await post(zeile.slice(16), process.env.BASIS_LAUF_TOKEN, 'undo');
+    if (antwort.status !== 400) {
+      console.error(`Ungültiger Undo-Eintrag lieferte ${antwort.status}`);
       process.exit(9);
     }
   } else if (zeile.startsWith('#loopback-falsches-token ')) {

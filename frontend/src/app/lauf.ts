@@ -30,12 +30,20 @@ export interface SchrittAnsicht {
   dauerMs?: number;
 }
 
+/** Ein vom Lauf angelegtes Objekt aus dem Lauf-Protokoll. */
+export interface ObjektAnsicht {
+  nr: number;
+  typ: string;
+  id: string;
+}
+
 export interface LaufVerlauf {
   status: LaufStatus;
   fehlerklasse: Fehlerklasse | null;
   fehlermeldung: string | null;
   schritte: SchrittAnsicht[];
   log: string[];
+  objekte: ObjektAnsicht[];
 }
 
 export const START_VERLAUF: LaufVerlauf = {
@@ -44,6 +52,7 @@ export const START_VERLAUF: LaufVerlauf = {
   fehlermeldung: null,
   schritte: [],
   log: [],
+  objekte: [],
 };
 
 export function istBeendet(status: LaufStatus): boolean {
@@ -76,6 +85,13 @@ export function wendeAn(verlauf: LaufVerlauf, ereignis: LaufEreignis): LaufVerla
     }
     case 'log':
       return { ...verlauf, log: [...verlauf.log, String(d['text'])] };
+    case 'undo': {
+      const nr = Number(d['nr']);
+      if (verlauf.objekte.some((o) => o.nr === nr)) {
+        return verlauf;
+      }
+      return { ...verlauf, objekte: [...verlauf.objekte, { nr, typ: String(d['objektTyp']), id: String(d['id']) }] };
+    }
     default:
       return verlauf;
   }

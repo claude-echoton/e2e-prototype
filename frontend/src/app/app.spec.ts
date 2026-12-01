@@ -103,6 +103,10 @@ describe('App', () => {
     expect(dom.querySelector('.lauf-status')?.textContent).toBe('läuft');
     expect(dom.querySelector('.schritte li')?.textContent).toContain('läuft');
 
+    quelle.senden('undo', { nr: 1, objektTyp: 'antrag', id: '4711', handler: 'undo/antrag.ts', params: {} });
+    fixture.detectChanges();
+    expect(dom.querySelector('.objekte li')?.textContent).toBe('antrag 4711');
+
     quelle.senden('schritt', { name: 'Antrag anlegen', status: 'fehler', dauerMs: 3 });
     quelle.senden('status', { status: 'fehlgeschlagen', fehlerklasse: 'assertion', fehlermeldung: 'Status weicht ab' });
     fixture.detectChanges();

@@ -87,31 +87,42 @@ public class LaufRepository {
         return ids;
     }
 
+    /** Gemeinsamer Monitor für alle Schreiber, die laufende Nummern vergeben. */
+    static final Object NUMMERN_LOCK = new Object();
+
     /** Hängt ein Ereignis an und liefert dessen laufende Nummer (ab 1). */
-    public synchronized int ereignisAnhaengen(String laufId, Instant zeit, String typ, String daten) {
-        try (Connection c = dataSource.getConnection()) {
-            int nr;
-            try (PreparedStatement s = c.prepareStatement(
-                    "SELECT COALESCE(MAX(nr), 0) + 1 FROM lauf_ereignis WHERE lauf_id = ?")) {
-                s.setString(1, laufId);
-                try (ResultSet r = s.executeQuery()) {
-                    r.next();
-                    nr = r.getInt(1);
-                }
+    public int ereignisAnhaengen(String laufId, Instant zeit, String typ, String daten) {
+        synchronized (NUMMERN_LOCK) {
+            try (Connection c = dataSource.getConnection()) {
+                return ereignisEinfuegen(c, laufId, zeit, typ, daten);
+            } catch (SQLException e) {
+                throw new IllegalStateException("Ereignis nicht speicherbar: " + e.getMessage(), e);
             }
-            try (PreparedStatement s = c.prepareStatement(
-                    "INSERT INTO lauf_ereignis (lauf_id, nr, zeit, typ, daten) VALUES (?,?,?,?,?)")) {
-                s.setString(1, laufId);
-                s.setInt(2, nr);
-                s.setString(3, zeit.toString());
-                s.setString(4, typ);
-                s.setString(5, daten);
-                s.executeUpdate();
-            }
-            return nr;
-        } catch (SQLException e) {
-            throw new IllegalStateException("Ereignis nicht speicherbar: " + e.getMessage(), e);
         }
+    }
+
+    /** Ohne eigenen Monitor: Der Aufrufer hält {@link #NUMMERN_LOCK}. */
+    static int ereignisEinfuegen(Connection c, String laufId, Instant zeit, String typ, String daten)
+            throws SQLException {
+        int nr;
+        try (PreparedStatement s = c.prepareStatement(
+                "SELECT COALESCE(MAX(nr), 0) + 1 FROM lauf_ereignis WHERE lauf_id = ?")) {
+            s.setString(1, laufId);
+            try (ResultSet r = s.executeQuery()) {
+                r.next();
+                nr = r.getInt(1);
+            }
+        }
+        try (PreparedStatement s = c.prepareStatement(
+                "INSERT INTO lauf_ereignis (lauf_id, nr, zeit, typ, daten) VALUES (?,?,?,?,?)")) {
+            s.setString(1, laufId);
+            s.setInt(2, nr);
+            s.setString(3, zeit.toString());
+            s.setString(4, typ);
+            s.setString(5, daten);
+            s.executeUpdate();
+        }
+        return nr;
     }
 
     public List<LaufEreignis> ereignisseNach(String laufId, int nr) {

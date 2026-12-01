@@ -22,4 +22,14 @@ describe('wendeAn', () => {
     v = wendeAn(v, { typ: 'sonstiges', daten: {} });
     expect(v.log).toEqual(['Zeile']);
   });
+
+  it('sammelt die angelegten Objekte aus dem Protokoll und ignoriert Wiederholungen', () => {
+    let v = wendeAn(START_VERLAUF, { typ: 'undo', daten: { nr: 1, objektTyp: 'antrag', id: '4711', handler: 'h', params: {} } });
+    v = wendeAn(v, { typ: 'undo', daten: { nr: 2, objektTyp: 'dokument', id: 'd-1', handler: 'h', params: {} } });
+    v = wendeAn(v, { typ: 'undo', daten: { nr: 2, objektTyp: 'dokument', id: 'd-1', handler: 'h', params: {} } });
+    expect(v.objekte).toEqual([
+      { nr: 1, typ: 'antrag', id: '4711' },
+      { nr: 2, typ: 'dokument', id: 'd-1' },
+    ]);
+  });
 });

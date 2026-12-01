@@ -47,4 +47,5 @@ Festgelegt mit Ticket #5, getestet über `contract/v1/` (beide Seiten lesen dies
   Umgebung (nur eine Allowlist der Basis-Umgebung plus): `BASIS_LAUF_ID`, `BASIS_LAUF_TOKEN`, `BASIS_LOOPBACK_URL`, `BASIS_APP_URL`, `BASIS_IDP_URL`, `BASIS_PERSONAS` (JSON, enthält Passwörter), `BASIS_SESSIONS_PFAD`, `BASIS_LAUF_PFAD`.
 - **Loopback-Endpunkt:** `POST /intern/laeufe/<lauf-id>/ereignisse` mit `Authorization: Bearer <token>` und einem Ereignis als Body, Antwort `204`.
   Er umgeht Basic Auth, nimmt nur Aufrufer von Loopback an und nur das Token des gerade laufenden Laufs (zufällig je Lauf, nur im Speicher, nach dem Lauf ungültig). `ende` nimmt er nicht an.
+- **Undo-Endpunkt:** `POST /intern/laeufe/<lauf-id>/undo` mit gleichem Schutz. Body `{basis, typ, id, handler, params}`, Antwort `204` erst nach dem Commit in `lauf_undo` (SQLite). Bodys sind auf 1 MB begrenzt (`413`).
 - **Warteschlange und Zeitlimit:** Ein Lauf zugleich, weitere warten in Eingangsreihenfolge. Das Zeitlimit (`zeitlimitMinuten` des Szenarios, sonst `szenarioZeitlimitMinuten`) gilt als `--timeout` des Tests, das Backend beendet den Prozessbaum 15 Sekunden später.

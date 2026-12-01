@@ -9,7 +9,7 @@ export const EVENT_SOURCE_FACTORY = new InjectionToken<(url: string) => EventSou
   factory: () => (url) => new EventSource(url),
 });
 
-const EREIGNIS_TYPEN = ['status', 'schritt', 'log'];
+const EREIGNIS_TYPEN = ['status', 'schritt', 'log', 'undo'];
 
 @Injectable({ providedIn: 'root' })
 export class LaufService {

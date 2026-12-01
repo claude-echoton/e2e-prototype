@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { meldeAnBackend, type Ereignis } from '../src/index.js';
+import { meldeAnBackend, registerUndo, type Ereignis } from '../src/index.js';
 import { fuehreAus } from './support/lauf.js';
 
 // Vertragstest: Dieselben Dateien unter contract/v1/ prüft das Backend (EreignisAuswertungTest, LaufApiTest).
@@ -71,4 +71,76 @@ test('Loopback ohne Konfiguration oder mit abgelehntem Token wirft', async () =>
   } finally {
     server.close();
   }
+});
+
+async function fakeBackend(status = 204) {
+  const empfangen: { url?: string; auth?: string; body?: string }[] = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      empfangen.push({ url: req.url, auth: req.headers.authorization, body });
+      res.writeHead(status).end();
+    });
+  });
+  await new Promise<void>((fertig) => server.listen(0, '127.0.0.1', fertig));
+  const port = (server.address() as { port: number }).port;
+  const env = { BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`, BASIS_LAUF_ID: 'lauf-1', BASIS_LAUF_TOKEN: 'geheim-token' };
+  return { empfangen, env, stop: () => server.close() };
+}
+
+test('registerUndo sendet den Eintrag wie im Vertrag und kehrt nach der Antwort zurück', async () => {
+  const backend = await fakeBackend();
+  const eintrag = JSON.parse(VERTRAG('loopback-undo.json')) as { typ: string; id: string; handler: string; params: Record<string, unknown> };
+  try {
+    await registerUndo(eintrag, backend.env);
+  } finally {
+    backend.stop();
+  }
+
+  expect(backend.empfangen).toEqual([
+    {
+      url: '/intern/laeufe/lauf-1/undo',
+      auth: 'Bearer geheim-token',
+      body: JSON.stringify({ basis: 1, ...eintrag }),
+    },
+  ]);
+  expect(JSON.parse(backend.empfangen[0].body!)).toEqual(JSON.parse(VERTRAG('loopback-undo.json')));
+});
+
+test('registerUndo ohne params sendet ein leeres Objekt', async () => {
+  const backend = await fakeBackend();
+  try {
+    await registerUndo({ typ: 'antrag', id: '1', handler: 'undo/antrag.ts' }, backend.env);
+  } finally {
+    backend.stop();
+  }
+
+  expect(JSON.parse(backend.empfangen[0].body!).params).toEqual({});
+});
+
+test('registerUndo wirft bei ungültigem Eintrag, ohne das Backend aufzurufen', async () => {
+  const backend = await fakeBackend();
+  try {
+    await expect(registerUndo({ typ: '', id: '1', handler: 'h' }, backend.env)).rejects.toThrow("'typ'");
+    await expect(registerUndo({ typ: 't', id: 1 as unknown as string, handler: 'h' }, backend.env)).rejects.toThrow("'id'");
+    await expect(registerUndo({ typ: 't', id: '1', handler: ' ' }, backend.env)).rejects.toThrow("'handler'");
+    await expect(
+      registerUndo({ typ: 't', id: '1', handler: 'h', params: [1] as unknown as Record<string, unknown> }, backend.env),
+    ).rejects.toThrow("'params'");
+  } finally {
+    backend.stop();
+  }
+
+  expect(backend.empfangen).toEqual([]);
+});
+
+test('registerUndo wirft, wenn das Backend nicht mit 204 antwortet oder der Loopback fehlt', async () => {
+  const backend = await fakeBackend(500);
+  try {
+    await expect(registerUndo({ typ: 't', id: '1', handler: 'h' }, backend.env)).rejects.toThrow('HTTP 500');
+  } finally {
+    backend.stop();
+  }
+  await expect(registerUndo({ typ: 't', id: '1', handler: 'h' }, {})).rejects.toThrow('Loopback nicht verfügbar');
 });
