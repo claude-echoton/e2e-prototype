@@ -90,7 +90,7 @@ Die Basis ist projektneutral und wiederverwendbar. Projektspezifisches kommt als
 
 ### Fehler und Reports
 
-- Fehlerklassen: Assertion fehlgeschlagen (App-Verhalten weicht ab), Umgebungsfehler (App oder IdP nicht erreichbar, Login fehlgeschlagen, Timeout), Tool-/Testfehler (Selektor, Exception im Szenariocode).
+- Fehlerklassen: Assertion fehlgeschlagen (App-Verhalten weicht ab), Umgebungsfehler (App oder IdP nicht erreichbar, Login fehlgeschlagen, Timeout), Tool-/Testfehler (Selektor, Exception im Szenariocode), Abbruch (vom Nutzer beendet).
 - Report-Inhalt: Szenario-ID und -Version, Paketversion, Schrittverlauf, Fehlermeldung und -klasse, Logs, Screenshots, Playwright-Trace, Umgebungsinfo.
 - Maskiert werden bekannte Secrets (konfigurierte Passwörter, Basic-Auth-Zugang) in Logs und Trace-Texten. Fachliche Daten werden nicht automatisch maskiert. Screenshots und Traces sind per Config abschaltbar.
 - Der Login in die App läuft in einem eigenen Kontext ohne Tracing und liefert nur den `storageState`. Passwörter landen so nicht im Trace.

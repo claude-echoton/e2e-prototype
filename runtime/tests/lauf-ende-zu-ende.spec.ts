@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ende, fuehreAus } from './support/lauf.js';
@@ -68,6 +68,31 @@ test('Unbekannte Persona ist ein Umgebungsfehler (Voraussetzung)', async () => {
   const e = ende(ergebnis);
   expect(e).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
   expect(JSON.stringify(e)).toContain('Voraussetzung nicht erfüllt');
+});
+
+test('Eine Persona außerhalb der Manifest-Deklaration endet als Umgebungsfehler vor dem Login', async () => {
+  const env = laufEnv();
+  const ergebnis = await fuehreAus('login.spec.ts', { ...env, BASIS_PERSONAS_DEKLARIERT: JSON.stringify(['sachbearbeiter']) });
+
+  expect(ende(ergebnis)).toMatchObject({
+    status: 'fehlgeschlagen',
+    fehler: { klasse: 'umgebung', nachricht: expect.stringContaining('Voraussetzung nicht erfüllt: Persona antragsteller nicht im Manifest deklariert') },
+  });
+  expect(existsSync(join(env.BASIS_SESSIONS_PFAD, 'antragsteller.json'))).toBe(false);
+});
+
+test('Auch personas() prüft die Manifest-Deklaration, bevor eine Persona eingeloggt wird', async () => {
+  const env = laufEnv();
+  const ergebnis = await fuehreAus('personas-wechsel.spec.ts', { ...env, BASIS_PERSONAS_DEKLARIERT: '[]' });
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(existsSync(join(env.BASIS_SESSIONS_PFAD, 'antragsteller.json'))).toBe(false);
+});
+
+test('Eine im Manifest deklarierte Persona meldet sich an', async () => {
+  const ergebnis = await fuehreAus('login.spec.ts', { ...laufEnv(), BASIS_PERSONAS_DEKLARIERT: JSON.stringify(['antragsteller']) });
+
+  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
 });
 
 test('Exception im Szenariocode ist ein Tool-Fehler', async () => {

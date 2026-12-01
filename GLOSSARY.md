@@ -55,7 +55,7 @@ Ein Lauf, der nur die Testdaten eines Szenarios anlegt und danach erfolgreich en
 _Avoid_: Seed-Modus, Setup-Modus
 
 **Fehlerklasse**:
-Die grobe Einordnung eines fehlgeschlagenen Laufs: Assertion fehlgeschlagen, Umgebungsfehler oder Tool-/Testfehler.
+Die grobe Einordnung eines fehlgeschlagenen oder abgebrochenen Laufs: Assertion fehlgeschlagen, Umgebungsfehler, Tool-/Testfehler oder Abbruch (vom Nutzer beendet).
 _Avoid_: Fehlertyp, Fehlerkategorie
 
 **Voraussetzung**:

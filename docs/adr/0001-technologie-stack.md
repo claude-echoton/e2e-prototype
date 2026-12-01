@@ -43,9 +43,9 @@ Festgelegt mit Ticket #5, getestet über `contract/v1/` (beide Seiten lesen dies
   Das Backend ergänzt `status`-Ereignisse (`wartend|laeuft|bestanden|fehlgeschlagen`) und stempelt die Zeit selbst.
 - **Reporter:** `@basis/runtime/reporter` schreibt je Ereignis eine JSON-Zeile auf stdout. Zeilen ohne `basis` (freie Ausgaben) und stderr werden als `log` gespeichert.
   Eine andere `basis`-Version oder ein unbekannter Typ verletzt die Schnittstelle: Der Lauf endet als Tool-/Testfehler.
-- **Fehlerklasse:** Die Runtime klassifiziert (`klassifiziereFehler`). Fehlt das `ende`-Ereignis, entscheidet das Backend: Zeitlimit ist ein Umgebungsfehler, ein Prozessende ohne Ergebnis ein Tool-/Testfehler.
+- **Fehlerklasse:** Die Runtime klassifiziert (`klassifiziereFehler`). Fehlt das `ende`-Ereignis, entscheidet das Backend: Zeitlimit ist ein Umgebungsfehler, ein Prozessende ohne Ergebnis ein Tool-/Testfehler. Ein Abbruch durch den Nutzer ist die eigene Klasse `abbruch`; sie entsteht nur im Backend.
 - **Kindprozess:** `basis.runner.befehl` (Default: Playwright-CLI mit dem Reporter), angehängt werden `--workers=1`, `--timeout`, `--output` und der `spec`-Pfad aus dem Manifest, Arbeitsverzeichnis ist das Paket.
-  Umgebung (nur eine Allowlist der Basis-Umgebung plus): `BASIS_LAUF_ID`, `BASIS_LAUF_TOKEN`, `BASIS_LOOPBACK_URL`, `BASIS_APP_URL`, `BASIS_IDP_URL`, `BASIS_PERSONAS` (JSON, enthält Passwörter), `BASIS_SESSIONS_PFAD`, `BASIS_LAUF_PFAD`.
+  Umgebung (nur eine Allowlist der Basis-Umgebung plus): `BASIS_LAUF_ID`, `BASIS_LAUF_TOKEN`, `BASIS_LOOPBACK_URL`, `BASIS_APP_URL`, `BASIS_IDP_URL`, `BASIS_PERSONAS` (JSON, enthält Passwörter), `BASIS_PERSONAS_DEKLARIERT` (JSON-Liste der Manifest-Personas, nur bei Szenario-Läufen), `BASIS_SESSIONS_PFAD`, `BASIS_LAUF_PFAD`.
 - **Loopback-Endpunkt:** `POST /intern/laeufe/<lauf-id>/ereignisse` mit `Authorization: Bearer <token>` und einem Ereignis als Body, Antwort `204`.
   Er umgeht Basic Auth, nimmt nur Aufrufer von Loopback an und nur das Token des gerade laufenden Laufs (zufällig je Lauf, nur im Speicher, nach dem Lauf ungültig). `ende` nimmt er nicht an.
 - **Undo-Endpunkt:** `POST /intern/laeufe/<lauf-id>/undo` mit gleichem Schutz. Body `{basis, typ, id, handler, params}`, Antwort `204` erst nach dem Commit in `lauf_undo` (SQLite). Bodys sind auf 1 MB begrenzt (`413`).

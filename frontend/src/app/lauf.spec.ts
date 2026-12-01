@@ -105,6 +105,13 @@ describe('mailtoLink', () => {
     expect(text).toContain('Fehlermeldung: Status & Co weicht ab');
   });
 
+  it('nennt einen abgebrochenen Lauf im Text', () => {
+    const { text } = teile(mailtoLink(null, { ...daten, fehlerklasse: 'abbruch', fehlermeldung: 'Vom Nutzer abgebrochen' }));
+
+    expect(text).toContain('ein Lauf wurde abgebrochen.');
+    expect(text).toContain('Fehlerklasse: Abbruch');
+  });
+
   it('lässt den Empfänger ohne Support-Adresse leer und kürzt lange Meldungen', () => {
     const { kopf, text } = teile(mailtoLink(null, { ...daten, fehlermeldung: 'x'.repeat(2000) }));
 

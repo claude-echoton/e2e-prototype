@@ -1,5 +1,5 @@
 export type LaufStatus = 'wartend' | 'laeuft' | 'bestanden' | 'fehlgeschlagen';
-export type Fehlerklasse = 'assertion' | 'umgebung' | 'tool';
+export type Fehlerklasse = 'assertion' | 'umgebung' | 'tool' | 'abbruch';
 
 export type LaufModus = 'lauf' | 'undo';
 export type UndoStatus = 'offen' | 'zurueckgebaut' | 'uebersprungen' | 'fehlgeschlagen' | 'verworfen';
@@ -183,6 +183,7 @@ export const FEHLERKLASSE_TEXT: Record<Fehlerklasse, string> = {
   assertion: 'Fachlicher Fehler (Erwartung nicht erfüllt)',
   umgebung: 'Umgebungsfehler (z. B. Zeitlimit, App nicht erreichbar)',
   tool: 'Fehler im Test-Tool',
+  abbruch: 'Abbruch (vom Nutzer beendet)',
 };
 
 export const REPORT_HINWEIS =
@@ -211,7 +212,7 @@ export function mailtoLink(empfaenger: string | null, daten: MailDaten): string 
   const text = [
     'Guten Tag,',
     '',
-    'ein Lauf ist fehlgeschlagen.',
+    daten.fehlerklasse === 'abbruch' ? 'ein Lauf wurde abgebrochen.' : 'ein Lauf ist fehlgeschlagen.',
     '',
     `Szenario: ${daten.szenarioId}`,
     `Lauf: ${daten.laufId}`,

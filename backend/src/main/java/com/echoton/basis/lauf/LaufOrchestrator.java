@@ -268,7 +268,7 @@ public class LaufOrchestrator {
 
             ProcessBuilder pb = new ProcessBuilder(befehl(szenario, laufPfad, limit));
             pb.directory(Path.of(paketVerzeichnis).toAbsolutePath().toFile());
-            umgebung(pb.environment(), id, token, laufPfad, lauf.datenModus());
+            umgebung(pb.environment(), id, token, laufPfad, lauf.datenModus(), szenario);
             if (undoProtokoll != null) {
                 pb.environment().put("BASIS_UNDO_PROTOKOLL", undoProtokoll.toAbsolutePath().toString());
             }
@@ -349,8 +349,8 @@ public class LaufOrchestrator {
         return befehl;
     }
 
-    private void umgebung(Map<String, String> env, String laufId, String token, Path laufPfad, boolean datenModus)
-            throws IOException {
+    private void umgebung(Map<String, String> env, String laufId, String token, Path laufPfad, boolean datenModus,
+            Szenario szenario) throws IOException {
         Map<String, String> eigene = System.getenv();
         env.clear();
         eigene.forEach((k, v) -> {
@@ -372,6 +372,10 @@ public class LaufOrchestrator {
         env.put("BASIS_APP_URL", konfiguration.appUrl().toString());
         env.put("BASIS_IDP_URL", konfiguration.idpUrl().toString());
         env.put("BASIS_PERSONAS", json.writeValueAsString(personas));
+        if (szenario != null) {
+            // Ein Undo-Lauf hat kein Szenario und damit keine Deklaration: Die Runtime prüft dann nicht
+            env.put("BASIS_PERSONAS_DEKLARIERT", json.writeValueAsString(szenario.voraussetzungen().personas()));
+        }
         if (datenModus) {
             env.put("BASIS_DATEN_MODUS", "1");
         }
@@ -389,7 +393,7 @@ public class LaufOrchestrator {
     }
 
     private static final EreignisAuswertung.Ergebnis ABBRUCH = new EreignisAuswertung.Ergebnis(
-            LaufStatus.FEHLGESCHLAGEN, null, "Vom Nutzer abgebrochen");
+            LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.ABBRUCH, "Vom Nutzer abgebrochen");
 
     private static void beenden(Process p) {
         p.descendants().forEach(ProcessHandle::destroyForcibly);

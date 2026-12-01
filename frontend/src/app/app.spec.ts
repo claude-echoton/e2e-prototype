@@ -173,6 +173,30 @@ describe('App', () => {
     http.expectOne('/api/laeufe/letzte').flush([]);
   });
 
+  it('zeigt die Fehlerklasse Abbruch in der Laufansicht', async () => {
+    const fixture = starten();
+    http.expectOne('/api/szenarien').flush(szenarien);
+    http.expectOne('/api/laeufe/letzte').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dom = fixture.nativeElement as HTMLElement;
+    (dom.querySelector('button.start') as HTMLButtonElement).click();
+    http.expectOne('/api/laeufe').flush({
+      id: 'neu', szenarioId: 'a', paketVersion: '1', name: null, status: 'wartend', fehlerklasse: null,
+      fehlermeldung: null, angelegtAm: '2026-12-01T09:00:00Z', gestartetAm: null, beendetAm: null,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    FakeEventSource.alle[0].senden('status', { status: 'fehlgeschlagen', fehlerklasse: 'abbruch', fehlermeldung: 'Vom Nutzer abgebrochen' });
+    fixture.detectChanges();
+
+    expect(dom.querySelector('.fehlerklasse')?.textContent).toContain('Abbruch');
+    http.expectOne('/api/konfiguration').flush({ supportEmail: null });
+    http.expectOne('/api/laeufe/letzte').flush([]);
+  });
+
   it('bietet bei einem bestandenen Lauf keinen Report an', async () => {
     const fixture = starten();
     http.expectOne('/api/szenarien').flush(szenarien);

@@ -22,6 +22,8 @@ szenarien:
     titel: Umgebung prüfen
     reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Umgebung prüfen]
+    voraussetzungen:
+      personas: [antragsteller]
     text: texte/antrag-anlegen.md
     spec: specs/umgebung.spec.ts
   - id: absturz

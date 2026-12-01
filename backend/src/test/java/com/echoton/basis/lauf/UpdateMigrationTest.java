@@ -60,6 +60,29 @@ class UpdateMigrationTest {
     }
 
     @Test
+    void abgebrochenerLaufAusAltemStandBekommtDieFehlerklasseAbbruch() throws Exception {
+        String url = "jdbc:sqlite:" + verzeichnis.resolve("db3.sqlite");
+        flyway(url, "5").migrate();
+        try (Connection c = DriverManager.getConnection(url); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO lauf (id, szenario_id, paket_version, status, fehlermeldung, angelegt_am) VALUES "
+                    + "('abgebrochen', 'a', '1.0.0', 'fehlgeschlagen', 'Vom Nutzer abgebrochen', '2026-01-01T00:00:00Z'), "
+                    + "('kaputt', 'a', '1.0.0', 'fehlgeschlagen', 'Zeitlimit überschritten', '2026-01-01T00:00:00Z')");
+        }
+
+        flyway(url, "latest").migrate();
+
+        try (Connection c = DriverManager.getConnection(url);
+                Statement s = c.createStatement();
+                ResultSet r = s.executeQuery("SELECT id, fehlerklasse FROM lauf ORDER BY id")) {
+            assertTrue(r.next());
+            assertEquals("abgebrochen", r.getString(1));
+            assertEquals("abbruch", r.getString(2));
+            assertTrue(r.next());
+            assertEquals(null, r.getString(2));
+        }
+    }
+
+    @Test
     void erneutesMigrierenAendertNichts() {
         String url = "jdbc:sqlite:" + verzeichnis.resolve("db2.sqlite");
         flyway(url, "latest").migrate();

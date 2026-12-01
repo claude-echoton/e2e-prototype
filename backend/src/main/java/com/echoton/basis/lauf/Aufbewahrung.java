@@ -75,7 +75,7 @@ public class Aufbewahrung {
                     geloescht++;
                 }
             } catch (IOException | RuntimeException e) {
-                LOG.warnf(e, "Lauf %s nicht aufgeräumt, nächster Versuch beim nächsten Durchlauf", id);
+                LOG.warnf(e, "Lauf %s nicht gelöscht, nächster Versuch bei der nächsten Bereinigung", id);
             }
         }
         return geloescht;

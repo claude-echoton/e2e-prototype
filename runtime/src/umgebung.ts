@@ -13,6 +13,8 @@ export interface LaufKonfiguration {
   appUrl: string;
   idpUrl: string;
   personas: PersonaKonfig[];
+  /** Im Manifest unter `voraussetzungen.personas` deklarierte Namen, `undefined` ohne Angabe (Undo-Lauf, kein Szenario). */
+  deklariertePersonas?: string[];
   sessionsPfad: string;
   laufPfad: string;
 }
@@ -29,12 +31,16 @@ export function laufKonfiguration(env: NodeJS.ProcessEnv = process.env): LaufKon
     appUrl: pflicht(env, 'BASIS_APP_URL'),
     idpUrl: pflicht(env, 'BASIS_IDP_URL'),
     personas: JSON.parse(env.BASIS_PERSONAS ?? '[]') as PersonaKonfig[],
+    deklariertePersonas: env.BASIS_PERSONAS_DEKLARIERT ? (JSON.parse(env.BASIS_PERSONAS_DEKLARIERT) as string[]) : undefined,
     sessionsPfad: pflicht(env, 'BASIS_SESSIONS_PFAD'),
     laufPfad: pflicht(env, 'BASIS_LAUF_PFAD'),
   };
 }
 
 export function persona(konfig: LaufKonfiguration, name: string): PersonaKonfig {
+  if (konfig.deklariertePersonas && !konfig.deklariertePersonas.includes(name)) {
+    throw new UmgebungsFehler(`Voraussetzung nicht erfüllt: Persona ${name} nicht im Manifest deklariert`);
+  }
   const gefunden = konfig.personas.find((p) => p.name === name);
   if (!gefunden) {
     throw new UmgebungsFehler(`Voraussetzung nicht erfüllt: Persona '${name}' ist nicht konfiguriert`);

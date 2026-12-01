@@ -2,11 +2,12 @@ package com.echoton.basis.lauf;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 
-/** Grobe Einordnung eines fehlgeschlagenen Laufs, siehe GLOSSARY "Fehlerklasse". */
+/** Grobe Einordnung eines fehlgeschlagenen oder abgebrochenen Laufs, siehe GLOSSARY "Fehlerklasse". */
 public enum Fehlerklasse {
     ASSERTION("assertion"),
     UMGEBUNG("umgebung"),
-    TOOL("tool");
+    TOOL("tool"),
+    ABBRUCH("abbruch");
 
     private final String wert;
 

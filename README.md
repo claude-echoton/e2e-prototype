@@ -35,8 +35,7 @@ Szenario-Version (die ersten 12 Hex-Zeichen des SHA-256 des Szenariotexts zum St
 Die Aufbewahrung (`retentionTage`) löscht beim Start und alle 6 Stunden beendete Läufe samt `runs/<id>/` nach Ablauf. Läufe mit Undo-Einträgen bleiben erhalten.
 Pro Instanz läuft ein Lauf, weitere Starts warten: `GET /api/laeufe/warteschlange` liefert `aktuell` und `wartend`.
 `POST /api/laeufe/<id>/abbruch` bricht einen wartenden oder laufenden Lauf ab (`202`, bereits beendet: `409`). Ein Abbruch
-beendet den Kindprozess, das Protokoll bleibt, der Lauf zählt als fehlgeschlagen (Meldung "Vom Nutzer abgebrochen", ohne
-Fehlerklasse), ein Undo startet nicht. Zeitlimit je Szenario: `zeitlimitMinuten` im Manifest, sonst `szenarioZeitlimitMinuten` (Default 10).
+beendet den Kindprozess, das Protokoll bleibt, der Lauf zählt als fehlgeschlagen (Meldung "Vom Nutzer abgebrochen", Fehlerklasse `abbruch`), ein Undo startet nicht. Zeitlimit je Szenario: `zeitlimitMinuten` im Manifest, sonst `szenarioZeitlimitMinuten` (Default 10).
 Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manifest. Lauf-Status und Ereignisse liegen in `<basis.daten.pfad>/db.sqlite`
 (Default `/data`, Flyway-Migrationen beim Start), Ergebnisdateien in `<basis.daten.pfad>/runs/<lauf-id>/`. Schnittstelle zur Runtime: ADR 0001, Vertrag: `contract/`.
 

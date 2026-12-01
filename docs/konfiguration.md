@@ -27,6 +27,11 @@ stammdaten: [kundenstamm]                      # optional: Stammdaten der Umgebu
 datenbankZugang: false                         # Default false: Szenarien mit DB-Voraussetzung sind sonst nicht verfügbar
 ```
 
+Personas, die ein Szenario im Code anfordert (`personas(browser, [...])`, `anmelden(...)`), müssen im Manifest unter
+`voraussetzungen.personas` stehen. Fordert ein Szenario eine nicht deklarierte Persona an, endet der Lauf vor dem Login als
+Umgebungsfehler "Voraussetzung nicht erfüllt: Persona <name> nicht im Manifest deklariert". Das Backend gibt der Runtime die
+deklarierten Namen in `BASIS_PERSONAS_DEKLARIERT`; ohne diese Variable (Undo-Lauf) entfällt die Prüfung. Ein Szenario ohne `voraussetzungen.personas` darf daher keine Persona anfordern.
+
 Die Allowlist-Einträge vergleichen Schema, Host und Port. Ein Eintrag mit Pfad erlaubt nur diesen Pfad und darunterliegende.
 `appUrl` und `idpUrl` müssen darin liegen, sonst startet das Tool nicht. Alle Verstöße stehen gesammelt in der Fehlermeldung
 beim Start (stdout). URLs dürfen keine Zugangsdaten, Query, Fragment oder `..`/kodierte Pfadsegmente enthalten. Healthcheck: `/q/health`. Nicht-geheime Sicht: `GET /api/konfiguration`.

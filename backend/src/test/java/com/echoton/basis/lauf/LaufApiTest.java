@@ -269,12 +269,13 @@ class LaufApiTest {
         Response r = abwarten(id);
         r.then().body("lauf.status", equalTo("fehlgeschlagen"))
                 .body("lauf.fehlermeldung", equalTo("Vom Nutzer abgebrochen"))
-                .body("lauf.fehlerklasse", nullValue())
+                .body("lauf.fehlerklasse", equalTo("abbruch"))
                 .body("lauf.gestartetAm", notNullValue())
                 .body("schritte.name", hasItem("Hängt"));
         String sse = ereignisse(id);
         assertTrue(sse.contains("\"status\":\"wartend\"") && sse.contains("\"status\":\"laeuft\""), sse);
         assertTrue(sse.contains("Vom Nutzer abgebrochen"), sse);
+        assertTrue(sse.contains("\"fehlerklasse\":\"abbruch\""), sse);
     }
 
     @Test
@@ -287,6 +288,7 @@ class LaufApiTest {
 
         auth().get("/api/laeufe/" + zweiter).then().body("lauf.status", equalTo("fehlgeschlagen"))
                 .body("lauf.fehlermeldung", equalTo("Vom Nutzer abgebrochen"))
+                .body("lauf.fehlerklasse", equalTo("abbruch"))
                 .body("lauf.gestartetAm", nullValue());
         auth().get("/api/laeufe/warteschlange").then().body("wartend", hasSize(0));
         auth().post("/api/laeufe/" + erster + "/abbruch").then().statusCode(202);
@@ -463,6 +465,27 @@ class LaufApiTest {
                 .post("/intern/laeufe/unbekannt/ereignisse").then().statusCode(401);
         given().contentType(ContentType.JSON).header("Authorization", "Basic dGVzdGVyOmdlaGVpbS1iYXNpYw==")
                 .body(body).post("/intern/laeufe/unbekannt/ereignisse").then().statusCode(401);
+    }
+
+    @Test
+    void unterInternLiegenNurTokenGeschuetzteLoopbackEndpunkte() {
+        String body = "{\"basis\":1,\"typ\":\"start\"}";
+        for (String pfad : new String[] {"/intern/laeufe/x/ereignisse", "/intern/laeufe/x/undo"}) {
+            given().contentType(ContentType.JSON).body(body).post(pfad).then().statusCode(401);
+        }
+        for (String pfad : new String[] {"/intern", "/intern/laeufe/x", "/intern/laeufe/x/ereignisse",
+                "/intern/laeufe/x/undo", "/intern/status", "/intern/konfiguration"}) {
+            int status = given().get(pfad).then().extract().statusCode();
+            assertTrue(status == 404 || status == 405, pfad + " lieferte " + status);
+        }
+    }
+
+    @Test
+    void personasDesManifestsGehenAnDieRuntime() {
+        String id = starten("umgebung");
+        abwarten(id);
+
+        assertTrue(ereignisse(id).contains("BASIS_PERSONAS_DEKLARIERT=[\\\"antragsteller\\\"]"), ereignisse(id));
     }
 
     @Test
