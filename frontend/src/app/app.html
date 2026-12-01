@@ -40,13 +40,13 @@
               <p class="path">{{ scenario.path.slice(0, -1).join(' › ') }}</p>
               <p class="chips">
                 @if (scenario.status === 'draft') {
-                  <span class="badge draft">Entwurf</span>
+                  <mat-chip class="badge draft">Entwurf</mat-chip>
                 }
                 @if (scenario.outdated) {
-                  <span class="badge outdated" title="Der Szenariotext hat sich seit der Erstellung des Codes geändert">Code veraltet</span>
+                  <mat-chip class="badge outdated" title="Der Szenariotext hat sich seit der Erstellung des Codes geändert">Code veraltet</mat-chip>
                 }
                 @if (!scenario.available) {
-                  <span class="badge unavailable-badge">nicht verfügbar</span>
+                  <mat-chip class="badge unavailable-badge unavailable" role="status">nicht verfügbar: {{ scenario.unavailableReason }}</mat-chip>
                 }
                 @if (scenario.tags.includes('smoke')) {
                   <span class="smoke">Smoke-Lauf, empfohlen als erster Lauf</span>
@@ -59,9 +59,6 @@
               <p class="reversibility-detail">
                 Rückbau: <span class="reversibility" [attr.data-reversibility]="scenario.reversibility">{{ reversibilityText[scenario.reversibility] }}</span>
               </p>
-              @if (!scenario.available) {
-                <p class="unavailable" role="status">Nicht verfügbar: {{ scenario.unavailableReason }}</p>
-              }
               @if (runs()[scenario.id]; as last) {
                 <p class="run-info" [class]="'run-info status-' + last.status" [attr.data-status]="last.status">
                   {{ statusText[last.status] }}{{ last.dataMode ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ last.createdAt | date: 'dd.MM.yyyy HH:mm' }}
@@ -140,9 +137,15 @@
               <li>
                 <span class="text">
                   {{ titleOf(pending.run) }}: {{ pending.open }} {{ pending.open === 1 ? 'Objekt' : 'Objekte' }} nicht zurückgebaut
+                  <span class="open-objects">
+                    @for (object of openObjectsOf(pending.run); track object.nr) {
+                      <span class="open-object">{{ object.objectType }} {{ object.id }}</span>
+                    }
+                  </span>
                 </span>
                 @if (scenarioOf(pending.run); as scenario) {
-                  <button type="button" mat-button class="show" (click)="show(scenario, pending.run)">Anzeigen</button>
+                  <button type="button" mat-flat-button class="open-undo-start" (click)="startUndo(scenario, pending.run)">Undo starten</button>
+                  <button type="button" mat-button class="show" (click)="show(scenario, pending.run)">Lauf anzeigen</button>
                 }
                 @if (discardFor() === pending.run.id) {
                   <button type="button" mat-flat-button class="discard-confirm" (click)="discard(pending.run)">Wirklich verwerfen</button>
@@ -153,6 +156,9 @@
               </li>
             }
           </ul>
+          @if (undoStartError()) {
+            <p role="alert">Der Undo konnte nicht gestartet werden.</p>
+          }
           @if (discardError()) {
             <p role="alert">Die Einträge konnten nicht verworfen werden, möglicherweise läuft ein Undo.</p>
           }

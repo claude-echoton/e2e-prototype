@@ -18,11 +18,11 @@ h2 { font-weight: 500; margin: 0 0 0.5rem; }
 .description { white-space: pre-wrap; font: inherit; }
 .actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .start-name { min-width: 16rem; }
-.badge.outdated, .badge.unavailable-badge { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
 .count { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-radius: 0.75rem; padding: 0 0.4rem; margin-left: 0.5rem; font-size: 0.75rem; }
 .page { padding: 1rem 1.75rem; }
 .open-undo ul, .smoke-recommendation ul { list-style: none; padding: 0; }
 .open-undo li, .smoke-recommendation li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; }
 .open-undo .text { flex: 1; }
+.open-objects { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; color: var(--mat-sys-on-surface-variant); font-size: 0.85rem; }
 .queue ol { padding-left: 1.5rem; }
 .smoke-recommendation { background: var(--mat-sys-secondary-container); border-radius: 0.75rem; padding: 0 1rem 0.5rem; margin-top: 1rem; }

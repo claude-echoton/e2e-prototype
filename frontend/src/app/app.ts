@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,7 +13,7 @@ import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
 import { ConfirmStartDialog } from './confirm-start-dialog';
 import { RunHistory } from './history';
 import { TreeNodes } from './tree-nodes';
-import { Run, OpenUndo, RunQueue, STATUS_TEXT } from './run';
+import { fromRunLog, ObjectView, openObjects, Run, OpenUndo, RunQueue, STATUS_TEXT } from './run';
 import { RunService } from './run.service';
 import { RunView } from './run-view';
 import { buildTree, REVERSIBILITY_TEXT, smokeScenarios, Scenario, PackageInfo } from './scenario';
@@ -30,6 +31,7 @@ function fingerprintOf(warnings: string[]): string {
   imports: [
     DatePipe,
     MatButtonModule,
+    MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -64,6 +66,9 @@ export class App {
   protected readonly openUndo = signal<OpenUndo[]>([]);
   protected readonly discardFor = signal<string | undefined>(undefined);
   protected readonly discardError = signal(false);
+  protected readonly undoStartError = signal(false);
+  /** Open objects per run ID, taken from the run logs of the open undo entries. */
+  private readonly openObjectsByRun = signal<Record<string, ObjectView[]>>({});
 
   /** If the request fails, the notices stay empty. */
   protected readonly packageInfo = toSignal(
@@ -133,6 +138,23 @@ export class App {
     this.tab.set(Tab.Scenarios);
   }
 
+  protected openObjectsOf(run: Run): ObjectView[] {
+    return this.openObjectsByRun()[run.id] ?? [];
+  }
+
+  /** Starts the undo for an earlier run and shows the new undo run. */
+  protected startUndo(scenario: Scenario, run: Run): void {
+    this.undoStartError.set(false);
+    this.runService.startUndo(run.id).subscribe({
+      next: (undo) => {
+        this.selected.set(scenario);
+        this.tab.set(Tab.Scenarios);
+        this.undoStarted(undo);
+      },
+      error: () => this.undoStartError.set(true),
+    });
+  }
+
   protected undoStarted(undo: Run): void {
     this.activeRun.set(undo);
     this.loadQueue();
@@ -152,9 +174,21 @@ export class App {
 
   protected loadOpenUndo(): void {
     this.runService.openUndo().subscribe({
-      next: (list) => this.openUndo.set(list),
+      next: (list) => {
+        this.openUndo.set(list);
+        this.loadOpenObjects(list);
+      },
       error: () => undefined,
     });
+  }
+
+  private loadOpenObjects(list: OpenUndo[]): void {
+    for (const { run } of list) {
+      this.runService.runLog(run.id).subscribe({
+        next: (entries) => this.openObjectsByRun.update((m) => ({ ...m, [run.id]: openObjects(fromRunLog(entries)) })),
+        error: () => undefined,
+      });
+    }
   }
 
   protected titleOf(run: Run): string {

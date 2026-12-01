@@ -30,7 +30,10 @@
           <mat-icon class="material-symbols-outlined smoke" aria-label="Smoke-Lauf, empfohlen als erster Lauf">star</mat-icon>
         }
         @if (scenario.status === 'draft') {
-          <span class="badge draft">Entwurf</span>
+          <mat-chip class="badge draft">Entwurf</mat-chip>
+        }
+        @if (!scenario.available) {
+          <mat-chip class="badge unavailable-badge" [attr.title]="scenario.unavailableReason">nicht verfügbar: {{ scenario.unavailableReason }}</mat-chip>
         }
       </button>
     }

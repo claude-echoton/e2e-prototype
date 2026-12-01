@@ -38,7 +38,18 @@ mat-icon.material-symbols-outlined {
 .status-waiting { --status-color: var(--color-warning); }
 .status-passed, .status-failed, .status-running, .status-waiting { color: var(--status-color); }
 
-.badge { margin: 0 0.25rem 0 0; padding: 0 0.5rem; border-radius: 0.5rem; font-size: 0.8rem; background: var(--color-warning-container); color: var(--color-on-warning-badge); }
+/* Status chips (mat-chip); the colours are defined once here. */
+.badge {
+  margin: 0 0.25rem 0 0;
+  --mat-chip-container-height: 1.5rem;
+  --mat-chip-label-text-size: 0.8rem;
+  --mat-chip-elevated-container-color: var(--color-warning-container);
+  --mat-chip-label-text-color: var(--color-on-warning-badge);
+}
+.badge.outdated, .badge.unavailable-badge {
+  --mat-chip-elevated-container-color: var(--mat-sys-error-container);
+  --mat-chip-label-text-color: var(--mat-sys-on-error-container);
+}
 
 .mat-mdc-tab-group { flex: 1; min-height: 0; }
 .mat-mdc-tab-body-wrapper { flex: 1; min-height: 0; }

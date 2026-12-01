@@ -57,7 +57,7 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
-    expect(dom.querySelector('.badge.draft')?.textContent).toContain('Entwurf');
+    expect(dom.querySelector('mat-chip.badge.draft')?.textContent).toContain('Entwurf');
     selectScenarioAt(fixture, 1);
     expect(dom.querySelectorAll('.badge.outdated')).toHaveLength(1);
     expect(dom.querySelector('.badge.outdated')?.textContent).toContain('Code veraltet');
@@ -440,6 +440,7 @@ describe('App', () => {
       http.expectOne('/api/scenarios').flush(scenarios);
       http.expectOne('/api/runs/latest').flush([]);
       http.expectOne('/api/runs/open-undo').flush([{ run: finishedRun, open: 1 }]);
+      http.expectOne('/api/runs/alt/run-log').flush(runLogOf('open'));
       await fixture.whenStable();
       await new Promise((r) => setTimeout(r));
       http.expectOne('/api/runs/queue').flush({ current: null, waiting: [] });
@@ -459,6 +460,7 @@ describe('App', () => {
       http.expectOne('/api/runs/alt/run-log').flush(runLogOf(status));
       http.match('/api/runs/latest').forEach((r) => r.flush([]));
       http.match('/api/runs/open-undo').forEach((r) => r.flush([{ run: finishedRun, open: 1 }]));
+      http.match('/api/runs/alt/run-log').forEach((r) => r.flush(runLogOf(status)));
       http.match('/api/runs/queue').forEach((r) => r.flush({ current: null, waiting: [] }));
       fixture.detectChanges();
       return dom;
@@ -482,6 +484,31 @@ describe('App', () => {
       fixture.detectChanges();
 
       expect(dom.querySelector('.open-undo')).toBeNull();
+    });
+
+    it('lists the open objects per run and offers show and undo start', async () => {
+      const fixture = await withOpenUndo();
+      const dom = fixture.nativeElement as HTMLElement;
+
+      expect(Array.from(dom.querySelectorAll('.open-undo .open-object')).map((o) => o.textContent?.trim())).toEqual(['antrag 4711']);
+      expect(dom.querySelector('.open-undo .show')?.textContent?.trim()).toBe('Lauf anzeigen');
+      (dom.querySelector('.open-undo .open-undo-start') as HTMLButtonElement).click();
+      http.expectOne('/api/runs/alt/undo').flush({ ...run('undo-1', 'a', 'waiting'), mode: 'undo', undoOf: 'alt' });
+      http.match('/api/runs/queue').forEach((r) => r.flush({ current: null, waiting: [] }));
+      fixture.detectChanges();
+
+      expect(FakeEventSource.instances[FakeEventSource.instances.length - 1].url).toBe('/api/runs/undo-1/events');
+      expect(dom.querySelector('article.details h2')?.textContent).toContain('Antrag anlegen');
+    });
+
+    it('reports a failed undo start in the tab', async () => {
+      const fixture = await withOpenUndo();
+      const dom = fixture.nativeElement as HTMLElement;
+      (dom.querySelector('.open-undo .open-undo-start') as HTMLButtonElement).click();
+      http.expectOne('/api/runs/alt/undo').flush('x', { status: 409, statusText: 'Konflikt' });
+      fixture.detectChanges();
+
+      expect(dom.querySelector('.open-undo [role=alert]')?.textContent).toContain('nicht gestartet');
     });
 
     it('reports a failed discard', async () => {
@@ -630,8 +657,9 @@ describe('App', () => {
       const dom = fixture.nativeElement as HTMLElement;
 
       expect(dom.querySelector('.unavailable')).toBeNull();
+      expect(dom.querySelector('button.unavailable-scenario mat-chip')?.textContent).toContain('Kein Zugang zur Kunden-DB konfiguriert');
       selectScenarioAt(fixture, 3);
-      expect(dom.querySelector('.unavailable')?.textContent).toContain('Kein Zugang zur Kunden-DB konfiguriert');
+      expect(dom.querySelector('mat-chip.unavailable')?.textContent).toContain('Kein Zugang zur Kunden-DB konfiguriert');
       expect((dom.querySelector('button.start') as HTMLButtonElement).disabled).toBe(true);
       expect((dom.querySelector('button.data-start') as HTMLButtonElement).disabled).toBe(true);
       selectScenarioAt(fixture, 0);

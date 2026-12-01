@@ -1,11 +1,12 @@
 import { afterRenderEffect, Component, input, output, viewChild } from '@angular/core';
+import { MatChipsModule } from "@angular/material/chips";
 import { MatIconModule } from '@angular/material/icon';
 import { MatTree, MatTreeModule } from '@angular/material/tree';
 import { Run, STATUS_TEXT } from './run';
 import { TreeNode, Scenario } from './scenario';
 
 @Component({
-  imports: [MatTreeModule, MatIconModule],
+  imports: [MatChipsModule, MatTreeModule, MatIconModule],
   selector: 'app-tree-nodes',
   styleUrl: './tree-nodes.css',
   templateUrl: './tree-nodes.html',
