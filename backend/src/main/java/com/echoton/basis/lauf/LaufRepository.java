@@ -16,25 +16,25 @@ import javax.sql.DataSource;
 @ApplicationScoped
 public class LaufRepository {
 
-    private static final String SPALTEN = "id, szenario_id, szenario_version, paket_version, name, daten_modus, "
-            + "status, fehlerklasse, fehlermeldung, angelegt_am, gestartet_am, beendet_am, modus, undo_von";
+    private static final String SPALTEN = "id, scenario_id, scenario_version, package_version, name, data_mode, "
+            + "status, error_class, error_message, created_at, started_at, finished_at, mode, undo_of";
 
     @Inject
     DataSource dataSource;
 
     public void anlegen(Lauf lauf) {
-        ausfuehren("INSERT INTO lauf (id, szenario_id, szenario_version, paket_version, name, daten_modus, status, "
-                + "angelegt_am, modus, undo_von) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                lauf.id(), lauf.szenarioId(), lauf.szenarioVersion(), lauf.paketVersion(), lauf.name(),
-                lauf.datenModus() ? 1 : 0, lauf.status().wert(), lauf.angelegtAm().toString(), lauf.modus().wert(),
-                lauf.undoVon());
+        ausfuehren("INSERT INTO run (id, scenario_id, scenario_version, package_version, name, data_mode, status, "
+                + "created_at, mode, undo_of) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                lauf.id(), lauf.scenarioId(), lauf.scenarioVersion(), lauf.packageVersion(), lauf.name(),
+                lauf.dataMode() ? 1 : 0, lauf.status().wert(), lauf.createdAt().toString(), lauf.mode().wert(),
+                lauf.undoOf());
     }
 
     public List<Lauf> historie(int limit) {
         List<Lauf> laeufe = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
                 PreparedStatement s = c.prepareStatement(
-                        "SELECT " + SPALTEN + " FROM lauf ORDER BY angelegt_am DESC, rowid DESC LIMIT ?")) {
+                        "SELECT " + SPALTEN + " FROM run ORDER BY created_at DESC, rowid DESC LIMIT ?")) {
             s.setInt(1, limit);
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
@@ -51,9 +51,9 @@ public class LaufRepository {
     public List<String> abgelaufeneOhneProtokoll(Instant grenze) {
         List<String> ids = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT id FROM lauf WHERE beendet_am IS NOT NULL "
-                        + "AND beendet_am < ? AND NOT EXISTS (SELECT 1 FROM lauf_undo u WHERE u.lauf_id = lauf.id "
-                        + "AND u.status IN ('offen', 'fehlgeschlagen'))")) {
+                PreparedStatement s = c.prepareStatement("SELECT id FROM run WHERE finished_at IS NOT NULL "
+                        + "AND finished_at < ? AND NOT EXISTS (SELECT 1 FROM run_log u WHERE u.run_id = run.id "
+                        + "AND u.status IN ('open', 'failed'))")) {
             s.setString(1, grenze.toString());
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
@@ -76,7 +76,7 @@ public class LaufRepository {
                 c.setAutoCommit(false);
                 try {
                     try (PreparedStatement s = c.prepareStatement(
-                            "SELECT 1 FROM lauf_undo WHERE lauf_id = ? AND status IN ('offen', 'fehlgeschlagen') LIMIT 1")) {
+                            "SELECT 1 FROM run_log WHERE run_id = ? AND status IN ('open', 'failed') LIMIT 1")) {
                         s.setString(1, id);
                         try (ResultSet r = s.executeQuery()) {
                             if (r.next()) {
@@ -85,15 +85,15 @@ public class LaufRepository {
                             }
                         }
                     }
-                    try (PreparedStatement s = c.prepareStatement("DELETE FROM lauf_undo WHERE lauf_id = ?")) {
+                    try (PreparedStatement s = c.prepareStatement("DELETE FROM run_log WHERE run_id = ?")) {
                         s.setString(1, id);
                         s.executeUpdate();
                     }
-                    try (PreparedStatement s = c.prepareStatement("DELETE FROM lauf_ereignis WHERE lauf_id = ?")) {
+                    try (PreparedStatement s = c.prepareStatement("DELETE FROM run_event WHERE run_id = ?")) {
                         s.setString(1, id);
                         s.executeUpdate();
                     }
-                    try (PreparedStatement s = c.prepareStatement("DELETE FROM lauf WHERE id = ?")) {
+                    try (PreparedStatement s = c.prepareStatement("DELETE FROM run WHERE id = ?")) {
                         s.setString(1, id);
                         s.executeUpdate();
                     }
@@ -111,7 +111,7 @@ public class LaufRepository {
 
     public Optional<Lauf> laden(String id) {
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT " + SPALTEN + " FROM lauf WHERE id = ?")) {
+                PreparedStatement s = c.prepareStatement("SELECT " + SPALTEN + " FROM run WHERE id = ?")) {
             s.setString(1, id);
             try (ResultSet r = s.executeQuery()) {
                 return r.next() ? Optional.of(lesen(r)) : Optional.empty();
@@ -124,9 +124,9 @@ public class LaufRepository {
     public List<Lauf> letzteJeSzenario() {
         List<Lauf> laeufe = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT " + SPALTEN + " FROM lauf l WHERE l.rowid = ("
-                        + "SELECT x.rowid FROM lauf x WHERE x.szenario_id = l.szenario_id AND x.modus = 'lauf' "
-                        + "ORDER BY x.angelegt_am DESC, x.rowid DESC LIMIT 1) AND l.modus = 'lauf' ORDER BY l.szenario_id");
+                PreparedStatement s = c.prepareStatement("SELECT " + SPALTEN + " FROM run l WHERE l.rowid = ("
+                        + "SELECT x.rowid FROM run x WHERE x.scenario_id = l.scenario_id AND x.mode = 'run' "
+                        + "ORDER BY x.created_at DESC, x.rowid DESC LIMIT 1) AND l.mode = 'run' ORDER BY l.scenario_id");
                 ResultSet r = s.executeQuery()) {
             while (r.next()) {
                 laeufe.add(lesen(r));
@@ -138,12 +138,12 @@ public class LaufRepository {
     }
 
     public void alsLaufendMarkieren(String id, Instant zeit) {
-        ausfuehren("UPDATE lauf SET status = ?, gestartet_am = ? WHERE id = ?", LaufStatus.LAEUFT.wert(),
+        ausfuehren("UPDATE run SET status = ?, started_at = ? WHERE id = ?", LaufStatus.LAEUFT.wert(),
                 zeit.toString(), id);
     }
 
     public void abschliessen(String id, LaufStatus status, Fehlerklasse klasse, String meldung, Instant zeit) {
-        ausfuehren("UPDATE lauf SET status = ?, fehlerklasse = ?, fehlermeldung = ?, beendet_am = ? WHERE id = ?",
+        ausfuehren("UPDATE run SET status = ?, error_class = ?, error_message = ?, finished_at = ? WHERE id = ?",
                 status.wert(), klasse == null ? null : klasse.wert(), meldung, zeit.toString(), id);
     }
 
@@ -151,7 +151,7 @@ public class LaufRepository {
     public List<String> unterbrocheneAbschliessen(String meldung, Instant zeit) {
         List<String> ids = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT id FROM lauf WHERE status IN (?, ?)")) {
+                PreparedStatement s = c.prepareStatement("SELECT id FROM run WHERE status IN (?, ?)")) {
             s.setString(1, LaufStatus.WARTEND.wert());
             s.setString(2, LaufStatus.LAEUFT.wert());
             try (ResultSet r = s.executeQuery()) {
@@ -187,7 +187,7 @@ public class LaufRepository {
             throws SQLException {
         int nr;
         try (PreparedStatement s = c.prepareStatement(
-                "SELECT COALESCE(MAX(nr), 0) + 1 FROM lauf_ereignis WHERE lauf_id = ?")) {
+                "SELECT COALESCE(MAX(nr), 0) + 1 FROM run_event WHERE run_id = ?")) {
             s.setString(1, laufId);
             try (ResultSet r = s.executeQuery()) {
                 r.next();
@@ -195,7 +195,7 @@ public class LaufRepository {
             }
         }
         try (PreparedStatement s = c.prepareStatement(
-                "INSERT INTO lauf_ereignis (lauf_id, nr, zeit, typ, daten) VALUES (?,?,?,?,?)")) {
+                "INSERT INTO run_event (run_id, nr, time, type, data) VALUES (?,?,?,?,?)")) {
             s.setString(1, laufId);
             s.setInt(2, nr);
             s.setString(3, zeit.toString());
@@ -210,7 +210,7 @@ public class LaufRepository {
         List<LaufEreignis> liste = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
                 PreparedStatement s = c.prepareStatement(
-                        "SELECT nr, zeit, typ, daten FROM lauf_ereignis WHERE lauf_id = ? AND nr > ? ORDER BY nr")) {
+                        "SELECT nr, time, type, data FROM run_event WHERE run_id = ? AND nr > ? ORDER BY nr")) {
             s.setString(1, laufId);
             s.setInt(2, nr);
             try (ResultSet r = s.executeQuery()) {
@@ -237,22 +237,22 @@ public class LaufRepository {
     }
 
     private static Lauf lesen(ResultSet r) throws SQLException {
-        String klasse = r.getString("fehlerklasse");
+        String klasse = r.getString("error_class");
         return new Lauf(
                 r.getString("id"),
-                r.getString("szenario_id"),
-                r.getString("szenario_version"),
-                r.getString("paket_version"),
+                r.getString("scenario_id"),
+                r.getString("scenario_version"),
+                r.getString("package_version"),
                 r.getString("name"),
-                r.getInt("daten_modus") != 0,
+                r.getInt("data_mode") != 0,
                 LaufStatus.von(r.getString("status")),
                 klasse == null ? null : Fehlerklasse.von(klasse),
-                r.getString("fehlermeldung"),
-                Instant.parse(r.getString("angelegt_am")),
-                zeit(r.getString("gestartet_am")),
-                zeit(r.getString("beendet_am")),
-                LaufModus.von(r.getString("modus")),
-                r.getString("undo_von"));
+                r.getString("error_message"),
+                Instant.parse(r.getString("created_at")),
+                zeit(r.getString("started_at")),
+                zeit(r.getString("finished_at")),
+                LaufModus.von(r.getString("mode")),
+                r.getString("undo_of"));
     }
 
     private static Instant zeit(String wert) {

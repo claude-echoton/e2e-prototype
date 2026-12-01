@@ -23,7 +23,7 @@ public class PaketHolder {
 
     private static final Logger LOG = Logger.getLogger(PaketHolder.class);
 
-    @ConfigProperty(name = "basis.paket.verzeichnis")
+    @ConfigProperty(name = "basis.package.directory")
     String verzeichnis;
 
     /** package.json der Runtime-Bibliothek, einzige Quelle der Runtime-Version. */
@@ -78,13 +78,13 @@ public class PaketHolder {
         return runtimeVersion;
     }
 
-    /** Szenarien, die die UI zeigt: released, und draft nur bei {@code draftSichtbar}. */
+    /** Szenarien, die die UI zeigt: released, und draft nur bei {@code draftVisible}. */
     public List<Szenario> sichtbareSzenarien() {
         return paket.szenarien().stream().filter(this::sichtbar).toList();
     }
 
     public boolean sichtbar(Szenario szenario) {
-        return szenario.status() == Freigabe.RELEASED || konfiguration.draftSichtbar();
+        return szenario.status() == Freigabe.RELEASED || konfiguration.draftVisible();
     }
 
     /** Warnungen zu Undo-Handlern, die offene Protokolle brauchen, das Paket aber nicht mehr enthält. */

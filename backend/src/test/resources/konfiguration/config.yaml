@@ -4,15 +4,15 @@ allowlist:
   - https://app.test.example
   - https://idp.test.example/realms/kunde
 basicAuth:
-  benutzerRef: secret:basic-benutzer
-  passwortRef: secret:basic-passwort
+  userRef: secret:basic-user
+  passwordRef: secret:basic-password
 personas:
   - name: antragsteller
-    rolle: Antragsteller
-    benutzername: a.muster
-    passwortRef: secret:persona-antragsteller
-retentionTage: 14
-draftSichtbar: true
+    role: Antragsteller
+    username: a.muster
+    passwordRef: secret:persona-antragsteller
+retentionDays: 14
+draftVisible: true
 supportEmail: support@echoton.example
-stammdaten:
+masterData:
   - kundenstamm

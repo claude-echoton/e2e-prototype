@@ -29,7 +29,7 @@ export class Laufansicht {
   readonly szenarioId = input.required<string>();
   readonly paketVersion = input.required<string>();
   /** Beim Undo-Lauf kommen die Ergebnisse über den Live-Strom, nicht aus dem Protokoll des Laufs. */
-  readonly modus = input<LaufModus>('lauf');
+  readonly modus = input<LaufModus>('run');
   readonly beendet = output<void>();
   readonly undoGestartet = output<Lauf>();
   readonly undoVerworfen = output<void>();
@@ -62,7 +62,7 @@ export class Laufansicht {
 
   protected readonly offene = computed(() => offeneObjekte(this.verlauf().objekte));
   protected readonly undoMoeglich = computed(
-    () => this.modus() === 'lauf' && istBeendet(this.verlauf().status) && this.offene().length > 0,
+    () => this.modus() === 'run' && istBeendet(this.verlauf().status) && this.offene().length > 0,
   );
 
   protected undoStarten(): void {
@@ -112,10 +112,10 @@ export class Laufansicht {
         next: (ereignis) => {
           this.verlauf.update((v) => wendeAn(v, ereignis));
           if (ereignis.typ === 'status' && istBeendet(this.verlauf().status)) {
-            if (this.verlauf().status === 'fehlgeschlagen') {
+            if (this.verlauf().status === 'failed') {
               this.service.supportEmail().subscribe({ next: (m) => this.supportEmail.set(m), error: () => undefined });
             }
-            if (this.modus() === 'lauf') {
+            if (this.modus() === 'run') {
               this.protokollLaden();
             }
             this.beendet.emit();

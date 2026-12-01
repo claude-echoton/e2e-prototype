@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 /** Ob das Undo eines Szenarios vollständig, teilweise oder nicht möglich ist, siehe GLOSSARY "Reversibilität". */
 public enum Reversibilitaet {
-    VOLLSTAENDIG("vollstaendig"),
-    TEILWEISE("teilweise"),
-    NICHT_MOEGLICH("nicht-moeglich");
+    VOLLSTAENDIG("full"),
+    TEILWEISE("partial"),
+    NICHT_MOEGLICH("none");
 
     private final String wert;
 

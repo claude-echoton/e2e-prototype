@@ -29,11 +29,11 @@ class PaketLoaderTest {
         Files.writeString(datei, inhalt);
     }
 
-    private static final String KOPF = "paket:\n  name: p\n  version: 1.0.0\nruntime: \">=0.1.0 <1.0.0\"\n";
+    private static final String KOPF = "package:\n  name: p\n  version: 1.0.0\nruntime: \">=0.1.0 <1.0.0\"\n";
     private static final String RUNTIME = "0.1.0";
 
     private String szenario(String zeilen) {
-        return KOPF + "szenarien:\n  - id: s1\n" + zeilen;
+        return KOPF + "scenarios:\n  - id: s1\n" + zeilen;
     }
 
     private void fehlerMit(String erwartet) {
@@ -45,13 +45,13 @@ class PaketLoaderTest {
     @Test
     void ladetSzenarienMitPfadTagsUndText() throws IOException {
         manifest(szenario("""
-                    titel: Erster
-                    pfad: [A, B, C]
+                    title: Erster
+                    path: [A, B, C]
                     tags: [smoke]
-                    text: texte/s1.md
+                    text: texts/s1.md
                     spec: specs/s1.spec.ts
                 """));
-        text("texte/s1.md", "Beschreibung");
+        text("texts/s1.md", "Beschreibung");
         text("specs/s1.spec.ts", "// code");
 
         Testpaket geladen = loader.laden(paket, RUNTIME);
@@ -66,28 +66,28 @@ class PaketLoaderTest {
 
     @Test
     void specIstOptional() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n"));
         text("t.md", "x");
         assertEquals(null, loader.laden(paket, RUNTIME).szenarien().get(0).spec());
     }
 
     @Test
     void fehlendeSpecDateiWirdGemeldet() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    spec: weg.spec.ts\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    spec: weg.spec.ts\n"));
         text("t.md", "x");
         fehlerMit("Code-Datei 'weg.spec.ts' nicht gefunden");
     }
 
     @Test
     void specAusserhalbDesPaketsWirdAbgelehnt() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    spec: ../x.spec.ts\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    spec: ../x.spec.ts\n"));
         text("t.md", "x");
         fehlerMit("außerhalb des Pakets");
     }
 
     @Test
     void leereSzenarienlisteIstGueltig() throws IOException {
-        manifest(KOPF + "szenarien: []\n");
+        manifest(KOPF + "scenarios: []\n");
         assertTrue(loader.laden(paket, RUNTIME).szenarien().isEmpty());
     }
 
@@ -98,117 +98,117 @@ class PaketLoaderTest {
 
     @Test
     void kaputtesYamlWirdGemeldet() throws IOException {
-        manifest("paket: [unklar\n");
+        manifest("package: [unklar\n");
         fehlerMit("Manifest ungültig");
     }
 
     @Test
     void fehlenderPaketnameWirdGemeldet() throws IOException {
-        manifest("paket:\n  version: 1\nszenarien: []\n");
-        fehlerMit("paket.name");
+        manifest("package:\n  version: 1\nscenarios: []\n");
+        fehlerMit("package.name");
     }
 
     @Test
     void fehlendeSzenarienlisteWirdGemeldet() throws IOException {
         manifest(KOPF);
-        fehlerMit("'szenarien' muss eine Liste sein");
+        fehlerMit("'scenarios' muss eine Liste sein");
     }
 
     @Test
     void fehlenderTitelWirdMitSzenarioIdGemeldet() throws IOException {
-        manifest(szenario("    pfad: [A]\n    text: t.md\n"));
-        fehlerMit("Szenario 's1': titel");
+        manifest(szenario("    path: [A]\n    text: t.md\n"));
+        fehlerMit("Szenario 's1': title");
     }
 
     @Test
     void leererTitelAlsNullWirdGemeldet() throws IOException {
-        manifest(szenario("    titel: null\n    pfad: [A]\n    text: t.md\n"));
-        fehlerMit("Szenario 's1': titel");
+        manifest(szenario("    title: null\n    path: [A]\n    text: t.md\n"));
+        fehlerMit("Szenario 's1': title");
     }
 
     @Test
     void fehlenderPfadWirdGemeldet() throws IOException {
-        manifest(szenario("    titel: T\n    text: t.md\n"));
-        fehlerMit("Szenario 's1': pfad");
+        manifest(szenario("    title: T\n    text: t.md\n"));
+        fehlerMit("Szenario 's1': path");
     }
 
     @Test
     void leererPfadWirdGemeldet() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: []\n    text: t.md\n"));
+        manifest(szenario("    title: T\n    path: []\n    text: t.md\n"));
         fehlerMit("darf nicht leer sein");
     }
 
     @Test
     void fehlendeTextdateiWirdGemeldet() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: weg.md\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: weg.md\n"));
         fehlerMit("Textdatei 'weg.md' nicht gefunden");
     }
 
     @Test
     void textdateiAusserhalbDesPaketsWirdAbgelehnt() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: ../geheim.md\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: ../geheim.md\n"));
         fehlerMit("außerhalb des Pakets");
     }
 
     @Test
     void zeitlimitMinutenWirdAusDemManifestGelesen() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    zeitlimitMinuten: 25\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    timeLimitMinutes: 25\n"));
         text("t.md", "x");
-        assertEquals(25, loader.laden(paket, RUNTIME).szenarien().get(0).zeitlimitMinuten());
+        assertEquals(25, loader.laden(paket, RUNTIME).szenarien().get(0).timeLimitMinutes());
     }
 
     @Test
     void zeitlimitMinutenIstOptional() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n"));
         text("t.md", "x");
-        assertEquals(null, loader.laden(paket, RUNTIME).szenarien().get(0).zeitlimitMinuten());
+        assertEquals(null, loader.laden(paket, RUNTIME).szenarien().get(0).timeLimitMinutes());
     }
 
     @Test
     void ungueltigesZeitlimitWirdGemeldet() throws IOException {
         text("t.md", "x");
         for (String wert : new String[] {"0", "-3", "zehn", "1.5"}) {
-            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    zeitlimitMinuten: " + wert + "\n"));
-            fehlerMit("Szenario 's1': zeitlimitMinuten");
+            manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    timeLimitMinutes: " + wert + "\n"));
+            fehlerMit("Szenario 's1': timeLimitMinutes");
         }
     }
 
     @Test
     void datenModusIstStandardmaessigAngeboten() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n"));
         text("t.md", "x");
-        assertEquals(true, loader.laden(paket, RUNTIME).szenarien().get(0).datenModus());
+        assertEquals(true, loader.laden(paket, RUNTIME).szenarien().get(0).dataMode());
     }
 
     @Test
     void datenModusFalseSchaltetDenDatenModusAb() throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    datenModus: false\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    dataMode: false\n"));
         text("t.md", "x");
-        assertEquals(false, loader.laden(paket, RUNTIME).szenarien().get(0).datenModus());
+        assertEquals(false, loader.laden(paket, RUNTIME).szenarien().get(0).dataMode());
     }
 
     @Test
     void ungueltigerDatenModusWirdGemeldet() throws IOException {
         text("t.md", "x");
         for (String wert : new String[] {"nein", "0", "[]"}) {
-            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    datenModus: " + wert + "\n"));
-            fehlerMit("Szenario 's1': datenModus");
+            manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    dataMode: " + wert + "\n"));
+            fehlerMit("Szenario 's1': dataMode");
         }
     }
 
     @Test
     void doppelteIdWirdGemeldet() throws IOException {
         manifest(KOPF + """
-                szenarien:
-                  - {id: s1, titel: T, pfad: [A], text: t.md}
-                  - {id: s1, titel: U, pfad: [A], text: t.md}
+                scenarios:
+                  - {id: s1, title: T, path: [A], text: t.md}
+                  - {id: s1, title: U, path: [A], text: t.md}
                 """);
         text("t.md", "x");
         fehlerMit("doppelt");
     }
 
     private void ein(String zeilen) throws IOException {
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n" + zeilen));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n" + zeilen));
         text("t.md", "Der Text\n");
     }
 
@@ -238,26 +238,26 @@ class PaketLoaderTest {
 
     @Test
     void runtimeFehltImManifest() throws IOException {
-        manifest("paket:\n  name: p\n  version: 1.0.0\nszenarien: []\n");
+        manifest("package:\n  name: p\n  version: 1.0.0\nscenarios: []\n");
         fehlerMit("Pflichtfeld 'runtime' fehlt");
     }
 
     @Test
     void inkompatiblesPaketWirdAbgelehnt() throws IOException {
-        manifest("paket:\n  name: p\n  version: 1.0.0\nruntime: \">=2.0.0 <3.0.0\"\nszenarien: []\n");
+        manifest("package:\n  name: p\n  version: 1.0.0\nruntime: \">=2.0.0 <3.0.0\"\nscenarios: []\n");
         fehlerMit("verlangt Runtime '>=2.0.0 <3.0.0', die Basis liefert 0.1.0");
     }
 
     @Test
     void obereGrenzeDerSpanneIstAusgeschlossen() throws IOException {
-        manifest("paket:\n  name: p\n  version: 1.0.0\nruntime: \">=0.1.0 <1.0.0\"\nszenarien: []\n");
+        manifest("package:\n  name: p\n  version: 1.0.0\nruntime: \">=0.1.0 <1.0.0\"\nscenarios: []\n");
         assertThrows(PaketFehler.class, () -> loader.laden(paket, "1.0.0"));
         assertEquals("p", loader.laden(paket, "0.9.9").name());
     }
 
     @Test
     void unlesbareSpanneWirdGemeldet() throws IOException {
-        manifest("paket:\n  name: p\n  version: 1.0.0\nruntime: \"neuer\"\nszenarien: []\n");
+        manifest("package:\n  name: p\n  version: 1.0.0\nruntime: \"neuer\"\nscenarios: []\n");
         fehlerMit("'runtime' ist keine lesbare Versionsspanne");
     }
 
@@ -265,28 +265,28 @@ class PaketLoaderTest {
     void textHashPasstZumText() throws IOException {
         ein("    textHash: " + Textversion.kurzhash("Der Text\n") + "\n");
         Szenario s = loader.laden(paket, RUNTIME).szenarien().get(0);
-        assertEquals(false, s.veraltet());
+        assertEquals(false, s.outdated());
         assertEquals(Textversion.kurzhash("Der Text\n"), s.textHash());
     }
 
     @Test
     void vollerHashUndGrossbuchstabenSindGueltig() throws IOException {
         ein("    textHash: " + Textversion.hash("Der Text\n").toUpperCase() + "\n");
-        assertEquals(false, loader.laden(paket, RUNTIME).szenarien().get(0).veraltet());
+        assertEquals(false, loader.laden(paket, RUNTIME).szenarien().get(0).outdated());
     }
 
     @Test
     void geaenderterTextMachtDenCodeVeraltet() throws IOException {
         ein("    textHash: " + Textversion.kurzhash("Der Text\n") + "\n");
         text("t.md", "Der geänderte Text\n");
-        assertEquals(true, loader.laden(paket, RUNTIME).szenarien().get(0).veraltet());
+        assertEquals(true, loader.laden(paket, RUNTIME).szenarien().get(0).outdated());
     }
 
     @Test
     void ohneTextHashIstNichtsVeraltet() throws IOException {
         ein("");
         Szenario s = loader.laden(paket, RUNTIME).szenarien().get(0);
-        assertEquals(false, s.veraltet());
+        assertEquals(false, s.outdated());
         assertEquals(null, s.textHash());
     }
 
@@ -306,11 +306,11 @@ class PaketLoaderTest {
     @Test
     void reversibilitaetWirdGelesenUndIstOhneAngabeNichtMoeglich() throws IOException {
         text("t.md", "x");
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
-        assertEquals(Reversibilitaet.NICHT_MOEGLICH, loader.laden(paket, RUNTIME).szenarien().get(0).reversibilitaet());
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n"));
+        assertEquals(Reversibilitaet.NICHT_MOEGLICH, loader.laden(paket, RUNTIME).szenarien().get(0).reversibility());
         for (Reversibilitaet r : Reversibilitaet.values()) {
-            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    reversibilitaet: " + r.wert() + "\n"));
-            assertEquals(r, loader.laden(paket, RUNTIME).szenarien().get(0).reversibilitaet());
+            manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    reversibility: " + r.wert() + "\n"));
+            assertEquals(r, loader.laden(paket, RUNTIME).szenarien().get(0).reversibility());
         }
     }
 
@@ -318,8 +318,8 @@ class PaketLoaderTest {
     void ungueltigeReversibilitaetWirdGemeldet() throws IOException {
         text("t.md", "x");
         for (String wert : new String[] {"vielleicht", "[a]", "1"}) {
-            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    reversibilitaet: " + wert + "\n"));
-            fehlerMit("Szenario 's1': reversibilitaet");
+            manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    reversibility: " + wert + "\n"));
+            fehlerMit("Szenario 's1': reversibility");
         }
     }
 
@@ -327,37 +327,37 @@ class PaketLoaderTest {
     void voraussetzungenWerdenGelesen() throws IOException {
         text("t.md", "x");
         manifest(szenario("""
-                    titel: T
-                    pfad: [A]
+                    title: T
+                    path: [A]
                     text: t.md
-                    voraussetzungen:
+                    prerequisites:
                       personas: [antragsteller]
-                      stammdaten: [kundenstamm, mandant]
-                      datenbank: true
+                      masterData: [kundenstamm, mandant]
+                      database: true
                 """));
         assertEquals(new Voraussetzungen(List.of("antragsteller"), List.of("kundenstamm", "mandant"), true),
-                loader.laden(paket, RUNTIME).szenarien().get(0).voraussetzungen());
+                loader.laden(paket, RUNTIME).szenarien().get(0).prerequisites());
     }
 
     @Test
     void teilweiseVoraussetzungenWerdenMitDefaultsErgaenzt() throws IOException {
         text("t.md", "x");
-        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    voraussetzungen:\n      stammdaten: [x]\n"));
+        manifest(szenario("    title: T\n    path: [A]\n    text: t.md\n    prerequisites:\n      masterData: [x]\n"));
         assertEquals(new Voraussetzungen(List.of(), List.of("x"), false),
-                loader.laden(paket, RUNTIME).szenarien().get(0).voraussetzungen());
+                loader.laden(paket, RUNTIME).szenarien().get(0).prerequisites());
     }
 
     @Test
     void ungueltigeVoraussetzungenWerdenGemeldet() throws IOException {
         text("t.md", "x");
-        String kopf = "    titel: T\n    pfad: [A]\n    text: t.md\n    voraussetzungen:";
+        String kopf = "    title: T\n    path: [A]\n    text: t.md\n    prerequisites:";
         manifest(szenario(kopf + " [a]\n"));
-        fehlerMit("voraussetzungen muss eine Map sein");
-        manifest(szenario(kopf + "\n      datenbank: ja\n"));
-        fehlerMit("voraussetzungen.datenbank muss true oder false sein");
+        fehlerMit("prerequisites muss eine Map sein");
+        manifest(szenario(kopf + "\n      database: ja\n"));
+        fehlerMit("prerequisites.database muss true oder false sein");
         manifest(szenario(kopf + "\n      personas: a\n"));
-        fehlerMit("voraussetzungen.personas' muss eine Liste sein");
-        manifest(szenario(kopf + "\n      stammdaten: ['']\n"));
-        fehlerMit("voraussetzungen.stammdaten' enthält einen leeren Eintrag");
+        fehlerMit("prerequisites.personas' muss eine Liste sein");
+        manifest(szenario(kopf + "\n      masterData: ['']\n"));
+        fehlerMit("prerequisites.masterData' enthält einen leeren Eintrag");
     }
 }

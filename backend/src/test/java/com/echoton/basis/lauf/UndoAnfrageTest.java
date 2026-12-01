@@ -15,7 +15,7 @@ class UndoAnfrageTest {
     void vertragFixtureIstGueltig() throws IOException {
         UndoAnfrage a = UndoAnfrage.lesen(Files.readString(Path.of("../contract/v1/loopback-undo.json")));
 
-        assertEquals("antrag", a.typ());
+        assertEquals("antrag", a.objectType());
         assertEquals("4711", a.id());
         assertEquals("undo/antrag.ts", a.handler());
         assertEquals("4711", a.params().path("antragId").asText());
@@ -23,7 +23,7 @@ class UndoAnfrageTest {
 
     @Test
     void paramsSindOptionalUndLeer() {
-        UndoAnfrage a = UndoAnfrage.lesen("{\"basis\":1,\"typ\":\"t\",\"id\":\"1\",\"handler\":\"h\"}");
+        UndoAnfrage a = UndoAnfrage.lesen("{\"basis\":1,\"objectType\":\"t\",\"id\":\"1\",\"handler\":\"h\"}");
 
         assertTrue(a.params().isObject());
         assertEquals(0, a.params().size());
@@ -31,13 +31,13 @@ class UndoAnfrageTest {
 
     @Test
     void ungueltigeEintraegeWerdenAbgelehnt() {
-        for (String body : new String[] { "nichts", "[]", "{\"typ\":\"t\",\"id\":\"1\",\"handler\":\"h\"}",
-                "{\"basis\":2,\"typ\":\"t\",\"id\":\"1\",\"handler\":\"h\"}",
+        for (String body : new String[] { "nichts", "[]", "{\"objectType\":\"t\",\"id\":\"1\",\"handler\":\"h\"}",
+                "{\"basis\":2,\"objectType\":\"t\",\"id\":\"1\",\"handler\":\"h\"}",
                 "{\"basis\":1,\"id\":\"1\",\"handler\":\"h\"}",
-                "{\"basis\":1,\"typ\":\"t\",\"id\":\"\",\"handler\":\"h\"}",
-                "{\"basis\":1,\"typ\":\"t\",\"id\":4711,\"handler\":\"h\"}",
-                "{\"basis\":1,\"typ\":\"t\",\"id\":\"1\"}",
-                "{\"basis\":1,\"typ\":\"t\",\"id\":\"1\",\"handler\":\"h\",\"params\":[1]}" }) {
+                "{\"basis\":1,\"objectType\":\"t\",\"id\":\"\",\"handler\":\"h\"}",
+                "{\"basis\":1,\"objectType\":\"t\",\"id\":4711,\"handler\":\"h\"}",
+                "{\"basis\":1,\"objectType\":\"t\",\"id\":\"1\"}",
+                "{\"basis\":1,\"objectType\":\"t\",\"id\":\"1\",\"handler\":\"h\",\"params\":[1]}" }) {
             assertThrows(EreignisFehler.class, () -> UndoAnfrage.lesen(body), body);
         }
     }

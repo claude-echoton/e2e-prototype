@@ -26,13 +26,13 @@ class KonfigurationLaderTest {
               - https://app.example
               - https://idp.example/realms/kunde
             basicAuth:
-              benutzerRef: env:BASIS_USER
-              passwortRef: env:BASIS_PASS
+              userRef: env:BASIS_USER
+              passwordRef: env:BASIS_PASS
             personas:
               - name: antragsteller
-                rolle: Antragsteller
-                benutzername: a.muster
-                passwortRef: env:PW_ANTRAG
+                role: Antragsteller
+                username: a.muster
+                passwordRef: env:PW_ANTRAG
             """;
 
     @TempDir
@@ -52,23 +52,23 @@ class KonfigurationLaderTest {
         Konfiguration k = KonfigurationLader.parsen(GUELTIG, secrets());
 
         assertEquals("https://app.example/portal", k.appUrl().toString());
-        assertEquals(30, k.retentionTage());
-        assertEquals(10, k.szenarioZeitlimitMinuten());
-        assertFalse(k.draftSichtbar());
-        assertTrue(k.artefakteAufzeichnen());
+        assertEquals(30, k.retentionDays());
+        assertEquals(10, k.scenarioTimeLimitMinutes());
+        assertFalse(k.draftVisible());
+        assertTrue(k.recordArtifacts());
         assertEquals(null, k.supportEmail());
-        assertEquals("geheim-persona", k.personas().get(0).passwort());
-        assertEquals("geheim-basic", k.basicAuth().passwort());
+        assertEquals("geheim-persona", k.personas().get(0).password());
+        assertEquals("geheim-basic", k.basicAuth().password());
     }
 
     @Test
     void werteAusDerYamlUeberschreibenDefaults() {
         Konfiguration k = KonfigurationLader.parsen(
-                GUELTIG + "retentionTage: 7\nszenarioZeitlimitMinuten: 25\ndraftSichtbar: true\n", secrets());
+                GUELTIG + "retentionDays: 7\nscenarioTimeLimitMinutes: 25\ndraftVisible: true\n", secrets());
 
-        assertEquals(7, k.retentionTage());
-        assertEquals(25, k.szenarioZeitlimitMinuten());
-        assertTrue(k.draftSichtbar());
+        assertEquals(7, k.retentionDays());
+        assertEquals(25, k.scenarioTimeLimitMinutes());
+        assertTrue(k.draftVisible());
     }
 
     @Test
@@ -78,7 +78,7 @@ class KonfigurationLaderTest {
 
         Konfiguration k = KonfigurationLader.parsen(yaml, secrets());
 
-        assertEquals("aus-datei", k.personas().get(0).passwort());
+        assertEquals("aus-datei", k.personas().get(0).password());
     }
 
     @Test
@@ -136,12 +136,12 @@ class KonfigurationLaderTest {
 
     @Test
     void doppelteYamlSchluesselWerdenAbgelehnt() {
-        assertTrue(fehlerVon(GUELTIG + "retentionTage: 5\nretentionTage: 6\n").contains("YAML nicht lesbar"));
+        assertTrue(fehlerVon(GUELTIG + "retentionDays: 5\nretentionDays: 6\n").contains("YAML nicht lesbar"));
     }
 
     @Test
     void fehlendeWerteWerdenAllesZusammenGemeldet() {
-        String meldung = fehlerVon("retentionTage: 5\n");
+        String meldung = fehlerVon("retentionDays: 5\n");
 
         assertTrue(meldung.contains("'appUrl' fehlt"), meldung);
         assertTrue(meldung.contains("'idpUrl' fehlt"), meldung);
@@ -174,21 +174,21 @@ class KonfigurationLaderTest {
 
     @Test
     void ungueltigeZahlenUndDoppelteSindFehler() {
-        String meldung = fehlerVon(GUELTIG + "retentionTage: 0\ndraftSichtbar: vielleicht\n"
-                + "szenarioZeitlimitMinuten: zehn\n");
+        String meldung = fehlerVon(GUELTIG + "retentionDays: 0\ndraftVisible: vielleicht\n"
+                + "scenarioTimeLimitMinutes: zehn\n");
 
-        assertTrue(meldung.contains("'retentionTage' muss eine ganze Zahl >= 1"), meldung);
-        assertTrue(meldung.contains("'draftSichtbar' muss true oder false"), meldung);
-        assertTrue(meldung.contains("'szenarioZeitlimitMinuten'"), meldung);
+        assertTrue(meldung.contains("'retentionDays' muss eine ganze Zahl >= 1"), meldung);
+        assertTrue(meldung.contains("'draftVisible' muss true oder false"), meldung);
+        assertTrue(meldung.contains("'scenarioTimeLimitMinutes'"), meldung);
     }
 
     @Test
     void doppelterPersonaNameIstFehler() {
         String persona = """
                   - name: antragsteller
-                    rolle: X
-                    benutzername: y
-                    passwortRef: env:PW_ANTRAG
+                    role: X
+                    username: y
+                    passwordRef: env:PW_ANTRAG
                 """;
         String meldung = fehlerVon(GUELTIG + persona);
 
@@ -216,9 +216,9 @@ class KonfigurationLaderTest {
     @Test
     void artefakteSindAbschaltbarUndSupportEmailWirdGelesen() {
         Konfiguration k = KonfigurationLader.parsen(
-                GUELTIG + "artefakteAufzeichnen: false\nsupportEmail: support@echoton.example\n", secrets());
+                GUELTIG + "recordArtifacts: false\nsupportEmail: support@echoton.example\n", secrets());
 
-        assertFalse(k.artefakteAufzeichnen());
+        assertFalse(k.recordArtifacts());
         assertEquals("support@echoton.example", k.supportEmail());
     }
 
@@ -232,24 +232,24 @@ class KonfigurationLaderTest {
     void stammdatenUndDatenbankZugangHabenDefaults() {
         Konfiguration k = KonfigurationLader.parsen(GUELTIG, secrets());
 
-        assertEquals(java.util.List.of(), k.stammdaten());
-        assertFalse(k.datenbankZugang());
+        assertEquals(java.util.List.of(), k.masterData());
+        assertFalse(k.databaseAccess());
     }
 
     @Test
     void stammdatenUndDatenbankZugangWerdenGelesen() {
         Konfiguration k = KonfigurationLader.parsen(
-                GUELTIG + "stammdaten: [kundenstamm, ' mandant ']\ndatenbankZugang: true\n", secrets());
+                GUELTIG + "masterData: [kundenstamm, ' mandant ']\ndatabaseAccess: true\n", secrets());
 
-        assertEquals(java.util.List.of("kundenstamm", "mandant"), k.stammdaten());
-        assertTrue(k.datenbankZugang());
+        assertEquals(java.util.List.of("kundenstamm", "mandant"), k.masterData());
+        assertTrue(k.databaseAccess());
     }
 
     @Test
     void ungueltigeStammdatenUndDatenbankZugangWerdenAbgelehnt() {
-        assertTrue(fehlerVon(GUELTIG + "stammdaten: kundenstamm\n").contains("'stammdaten' muss eine Liste"));
-        assertTrue(fehlerVon(GUELTIG + "stammdaten: [a, 1, '']\n").contains("'stammdaten[1]'"));
-        assertTrue(fehlerVon(GUELTIG + "stammdaten: [a, '']\n").contains("'stammdaten[1]'"));
-        assertTrue(fehlerVon(GUELTIG + "datenbankZugang: ja\n").contains("'datenbankZugang' muss true oder false"));
+        assertTrue(fehlerVon(GUELTIG + "masterData: kundenstamm\n").contains("'masterData' muss eine Liste"));
+        assertTrue(fehlerVon(GUELTIG + "masterData: [a, 1, '']\n").contains("'masterData[1]'"));
+        assertTrue(fehlerVon(GUELTIG + "masterData: [a, '']\n").contains("'masterData[1]'"));
+        assertTrue(fehlerVon(GUELTIG + "databaseAccess: ja\n").contains("'databaseAccess' muss true oder false"));
     }
 }

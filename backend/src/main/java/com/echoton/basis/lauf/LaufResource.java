@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-@Path("/api/laeufe")
+@Path("/api/runs")
 public class LaufResource {
 
     @Inject
@@ -49,31 +49,31 @@ public class LaufResource {
     @Inject
     Voraussetzungspruefung pruefung;
 
-    public record StartAnfrage(String szenarioId, String name, Boolean datenModus, Boolean bestaetigt) {
+    public record StartAnfrage(String scenarioId, String name, Boolean dataMode, Boolean confirmed) {
     }
 
-    public record Schritt(String name, String status, String zeit, Long dauerMs) {
+    public record Schritt(String name, String status, String time, Long durationMs) {
     }
 
-    public record Ergebnis(String art, String name, String wert) {
+    public record Ergebnis(String kind, String name, String value) {
     }
 
-    public record LaufAnsicht(Lauf lauf, List<Schritt> schritte, List<Ergebnis> ergebnisse) {
+    public record LaufAnsicht(Lauf run, List<Schritt> steps, List<Ergebnis> results) {
     }
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response starten(StartAnfrage anfrage) {
-        if (anfrage == null || anfrage.szenarioId() == null || anfrage.szenarioId().isBlank()) {
-            throw new WebApplicationException("szenarioId fehlt", Response.Status.BAD_REQUEST);
+        if (anfrage == null || anfrage.scenarioId() == null || anfrage.scenarioId().isBlank()) {
+            throw new WebApplicationException("scenarioId fehlt", Response.Status.BAD_REQUEST);
         }
         if (anfrage.name() != null && anfrage.name().strip().length() > 100) {
             throw new WebApplicationException("name ist länger als 100 Zeichen", Response.Status.BAD_REQUEST);
         }
         Szenario szenario = paketHolder.paket().szenarien().stream()
-                .filter(s -> s.id().equals(anfrage.szenarioId())).filter(paketHolder::sichtbar).findFirst()
-                .orElseThrow(() -> new NotFoundException("Szenario '" + anfrage.szenarioId() + "' unbekannt"));
+                .filter(s -> s.id().equals(anfrage.scenarioId())).filter(paketHolder::sichtbar).findFirst()
+                .orElseThrow(() -> new NotFoundException("Szenario '" + anfrage.scenarioId() + "' unbekannt"));
         if (szenario.spec() == null) {
             throw new WebApplicationException("Szenario '" + szenario.id() + "' hat keinen Code (spec im Manifest)",
                     Response.Status.CONFLICT);
@@ -82,23 +82,23 @@ public class LaufResource {
             throw new WebApplicationException("Szenario '" + szenario.id() + "' ist nicht verfügbar: " + grund,
                     Response.Status.CONFLICT);
         });
-        if (szenario.reversibilitaet() == Reversibilitaet.NICHT_MOEGLICH && !Boolean.TRUE.equals(anfrage.bestaetigt())) {
+        if (szenario.reversibility() == Reversibilitaet.NICHT_MOEGLICH && !Boolean.TRUE.equals(anfrage.confirmed())) {
             throw new WebApplicationException("Szenario '" + szenario.id()
-                    + "' ist nicht rückbaubar: Der Start verlangt eine Bestätigung (bestaetigt: true)",
+                    + "' ist nicht rückbaubar: Der Start verlangt eine Bestätigung (confirmed: true)",
                     Response.Status.CONFLICT);
         }
-        boolean datenModus = Boolean.TRUE.equals(anfrage.datenModus());
-        if (datenModus && !szenario.datenModus()) {
+        boolean datenModus = Boolean.TRUE.equals(anfrage.dataMode());
+        if (datenModus && !szenario.dataMode()) {
             throw new WebApplicationException("Szenario '" + szenario.id() + "' unterstützt keinen Daten-Modus",
                     Response.Status.BAD_REQUEST);
         }
         Lauf lauf = orchestrator.starten(szenario, anfrage.name(), datenModus);
-        return Response.accepted(lauf).location(URI.create("/api/laeufe/" + lauf.id())).build();
+        return Response.accepted(lauf).location(URI.create("/api/runs/" + lauf.id())).build();
     }
 
     /** Je Szenario der letzte Lauf, für Status und Zeitpunkt in der Liste. */
     @GET
-    @Path("letzte")
+    @Path("latest")
     @Produces(MediaType.APPLICATION_JSON)
     public List<Lauf> letzte() {
         return repository.letzteJeSzenario();
@@ -106,14 +106,14 @@ public class LaufResource {
 
     /** Historie aller Läufe, neueste zuerst; {@code limit} Default 100, höchstens 500. */
     @GET
-    @Path("historie")
+    @Path("history")
     @Produces(MediaType.APPLICATION_JSON)
     public List<Lauf> historie(@jakarta.ws.rs.QueryParam("limit") Integer limit) {
         return repository.historie(Math.max(1, Math.min(limit == null ? 100 : limit, 500)));
     }
 
     @GET
-    @Path("warteschlange")
+    @Path("queue")
     @Produces(MediaType.APPLICATION_JSON)
     public LaufOrchestrator.Warteschlange warteschlange() {
         return orchestrator.warteschlange();
@@ -121,7 +121,7 @@ public class LaufResource {
 
     /** Ein bereits beendeter Lauf ist ein Konflikt. */
     @POST
-    @Path("{id}/abbruch")
+    @Path("{id}/abort")
     @Produces(MediaType.APPLICATION_JSON)
     public Response abbrechen(@PathParam("id") String id) {
         Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
@@ -140,9 +140,9 @@ public class LaufResource {
         List<Schritt> schritte = new ArrayList<>();
         List<Ergebnis> ergebnisse = new ArrayList<>();
         for (LaufEreignis e : repository.ereignisseNach(id, 0)) {
-            if (e.typ().equals("schritt")) {
+            if (e.typ().equals("step")) {
                 schritte.add(schritt(e));
-            } else if (e.typ().equals("ergebnis")) {
+            } else if (e.typ().equals("result")) {
                 ergebnisse.add(ergebnis(e));
             }
         }
@@ -150,11 +150,11 @@ public class LaufResource {
     }
 
     /** Läufe mit offenen Undo-Einträgen für den Hinweis in der UI. */
-    public record OffenerUndo(Lauf lauf, int offen) {
+    public record OffenerUndo(Lauf run, int open) {
     }
 
     @GET
-    @Path("offene-undo")
+    @Path("open-undo")
     @Produces(MediaType.APPLICATION_JSON)
     public List<OffenerUndo> offeneUndo() {
         List<OffenerUndo> liste = new ArrayList<>();
@@ -172,7 +172,7 @@ public class LaufResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response undoStarten(@PathParam("id") String id) {
         Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
-        if (lauf.modus() != LaufModus.LAUF) {
+        if (lauf.mode() != LaufModus.LAUF) {
             throw new WebApplicationException("Ein Undo-Lauf lässt sich nicht zurückbauen", Response.Status.CONFLICT);
         }
         if (!lauf.status().beendet()) {
@@ -183,16 +183,16 @@ public class LaufResource {
         }
         Lauf undo = orchestrator.undoStarten(lauf).orElseThrow(
                 () -> new WebApplicationException("Für diesen Lauf ist schon ein Undo eingereiht", Response.Status.CONFLICT));
-        return Response.accepted(undo).location(URI.create("/api/laeufe/" + undo.id())).build();
+        return Response.accepted(undo).location(URI.create("/api/runs/" + undo.id())).build();
     }
 
     /** Verwirft die offenen Einträge eines Laufs bewusst: Der Hinweis verschwindet, die Objekte bleiben in der Umgebung. */
     @POST
-    @Path("{id}/undo/verwerfen")
+    @Path("{id}/undo/discard")
     @Produces(MediaType.APPLICATION_JSON)
     public Response undoVerwerfen(@PathParam("id") String id) {
         Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
-        if (lauf.modus() != LaufModus.LAUF || !lauf.status().beendet()) {
+        if (lauf.mode() != LaufModus.LAUF || !lauf.status().beendet()) {
             throw new WebApplicationException("Nur ein beendeter Lauf lässt sich verwerfen", Response.Status.CONFLICT);
         }
         if (orchestrator.undoLaeuft(id)) {
@@ -202,11 +202,11 @@ public class LaufResource {
         if (verworfen == 0) {
             throw new WebApplicationException("Keine offenen Undo-Einträge", Response.Status.CONFLICT);
         }
-        return Response.ok(java.util.Map.of("verworfen", verworfen)).build();
+        return Response.ok(java.util.Map.of("discarded", verworfen)).build();
     }
 
     @GET
-    @Path("{id}/protokoll")
+    @Path("{id}/run-log")
     @Produces(MediaType.APPLICATION_JSON)
     public List<UndoEintrag> protokoll(@PathParam("id") String id) {
         repository.laden(id).orElseThrow(NotFoundException::new);
@@ -226,13 +226,13 @@ public class LaufResource {
         StreamingOutput zip = ziel -> reportService.schreiben(lauf, ziel);
         return Response.ok(zip)
                 .header("Content-Disposition", "attachment; filename=\"report-"
-                        + (lauf.szenarioId() + "-" + lauf.id()).replaceAll("[^A-Za-z0-9._-]", "_") + ".zip\"")
+                        + (lauf.scenarioId() + "-" + lauf.id()).replaceAll("[^A-Za-z0-9._-]", "_") + ".zip\"")
                 .build();
     }
 
     /** Live-Fortschritt: erst die bisherigen Ereignisse, dann neue, bis der Lauf einen Endstatus hat. */
     @GET
-    @Path("{id}/ereignisse")
+    @Path("{id}/events")
     @Produces(MediaType.SERVER_SENT_EVENTS)
     public Multi<OutboundSseEvent> ereignisse(@PathParam("id") String id, @Context Sse sse) {
         if (repository.laden(id).isEmpty()) {
@@ -270,7 +270,7 @@ public class LaufResource {
     private Ergebnis ergebnis(LaufEreignis e) {
         try {
             JsonNode k = json.readTree(e.daten());
-            return new Ergebnis(k.path("art").asText(), k.path("name").asText(), k.path("wert").asText());
+            return new Ergebnis(k.path("kind").asText(), k.path("name").asText(), k.path("value").asText());
         } catch (java.io.IOException ex) {
             throw new IllegalStateException(ex);
         }
@@ -280,7 +280,7 @@ public class LaufResource {
         try {
             JsonNode k = json.readTree(e.daten());
             return new Schritt(k.path("name").asText(), k.path("status").asText(), e.zeit().toString(),
-                    k.has("dauerMs") ? k.get("dauerMs").asLong() : null);
+                    k.has("durationMs") ? k.get("durationMs").asLong() : null);
         } catch (java.io.IOException ex) {
             throw new IllegalStateException(ex);
         }

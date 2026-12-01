@@ -1,13 +1,13 @@
-import { test, expect, schritt, anmelden, dataReady, reportResult, laufKonfiguration } from '../src/index.js';
+import { test, expect, step, signIn, dataReady, reportResult, runConfig } from '../src/index.js';
 
 test('Persona anmelden und Daten bereitstellen', async ({ browser }) => {
-  const sessionPfad = await schritt('Als antragsteller anmelden', () => anmelden(browser, 'antragsteller'));
-  const appUrl = laufKonfiguration().appUrl;
-  await reportResult({ art: 'login', name: 'Antragsteller', wert: 'antragsteller' });
-  await reportResult({ art: 'link', name: 'Startseite der App', wert: appUrl });
+  const sessionPath = await step('Als antragsteller anmelden', () => signIn(browser, 'antragsteller'));
+  const appUrl = runConfig().appUrl;
+  await reportResult({ kind: 'login', name: 'Antragsteller', value: 'antragsteller' });
+  await reportResult({ kind: 'link', name: 'Startseite der App', value: appUrl });
   dataReady();
-  await schritt('Startseite zeigt den Benutzer', async () => {
-    const kontext = await browser.newContext({ storageState: sessionPfad });
+  await step('Startseite zeigt den Benutzer', async () => {
+    const kontext = await browser.newContext({ storageState: sessionPath });
     const seite = await kontext.newPage();
     await seite.goto(appUrl);
     await expect(seite.locator('#benutzer')).toHaveText('Angemeldet als antragsteller');

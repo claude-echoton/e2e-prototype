@@ -17,18 +17,18 @@ test.afterAll(async () => {
 });
 
 test('Persona meldet sich über Keycloak an der Dummy-App an', async ({ browser }) => {
-  const sessionPfad = join(mkdtempSync(join(tmpdir(), 'basis-sessions-')), 'antragsteller.json');
+  const sessionPath = join(mkdtempSync(join(tmpdir(), 'basis-sessions-')), 'antragsteller.json');
 
   await loginPersona(browser, {
     loginUrl: `${umgebung.appUrl}/login`,
-    benutzername: 'antragsteller',
-    passwort: 'geheim-antragsteller',
-    sessionPfad,
+    username: 'antragsteller',
+    password: 'geheim-antragsteller',
+    sessionPath,
   });
 
-  expect(JSON.parse(readFileSync(sessionPfad, 'utf8')).cookies.length).toBeGreaterThan(0);
+  expect(JSON.parse(readFileSync(sessionPath, 'utf8')).cookies.length).toBeGreaterThan(0);
 
-  const kontext = await browser.newContext({ storageState: sessionPfad });
+  const kontext = await browser.newContext({ storageState: sessionPath });
   const seite = await kontext.newPage();
   await seite.goto(umgebung.appUrl);
   await expect(seite.locator('#benutzer')).toHaveText('Angemeldet als antragsteller');

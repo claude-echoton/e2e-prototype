@@ -8,7 +8,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 
 /** Nicht-geheime Sicht auf die Konfiguration. */
-@Path("/api/konfiguration")
+@Path("/api/config")
 public class KonfigurationResource {
 
     @Inject
@@ -21,11 +21,11 @@ public class KonfigurationResource {
                 konfiguration.appUrl().toString(),
                 konfiguration.idpUrl().toString(),
                 konfiguration.personas().stream()
-                        .map(p -> new PersonaAnsicht(p.name(), p.rolle(), p.benutzername()))
+                        .map(p -> new PersonaAnsicht(p.name(), p.role(), p.username()))
                         .toList(),
-                konfiguration.retentionTage(),
-                konfiguration.szenarioZeitlimitMinuten(),
-                konfiguration.draftSichtbar(),
+                konfiguration.retentionDays(),
+                konfiguration.scenarioTimeLimitMinutes(),
+                konfiguration.draftVisible(),
                 konfiguration.supportEmail());
     }
 
@@ -33,12 +33,12 @@ public class KonfigurationResource {
             String appUrl,
             String idpUrl,
             List<PersonaAnsicht> personas,
-            int retentionTage,
-            int szenarioZeitlimitMinuten,
-            boolean draftSichtbar,
+            int retentionDays,
+            int scenarioTimeLimitMinutes,
+            boolean draftVisible,
             String supportEmail) {
     }
 
-    public record PersonaAnsicht(String name, String rolle, String benutzername) {
+    public record PersonaAnsicht(String name, String role, String username) {
     }
 }

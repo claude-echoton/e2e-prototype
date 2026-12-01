@@ -32,13 +32,13 @@ class ReportApiTest {
         return given().auth().preemptive().basic("tester", "geheim-basic");
     }
 
-    private static String lauf(String szenarioId) {
-        String id = auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"" + szenarioId + "\"}")
-                .post("/api/laeufe").then().statusCode(202).extract().path("id");
+    private static String lauf(String scenarioId) {
+        String id = auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"" + scenarioId + "\"}")
+                .post("/api/runs").then().statusCode(202).extract().path("id");
         Instant frist = Instant.now().plus(Duration.ofSeconds(30));
         while (Instant.now().isBefore(frist)) {
-            String status = auth().get("/api/laeufe/" + id).path("lauf.status");
-            if (status.equals("bestanden") || status.equals("fehlgeschlagen")) {
+            String status = auth().get("/api/runs/" + id).path("run.status");
+            if (status.equals("passed") || status.equals("failed")) {
                 return id;
             }
             try {
@@ -63,39 +63,39 @@ class ReportApiTest {
 
     @Test
     void reportVerlangtZugang() {
-        given().get("/api/laeufe/x/report").then().statusCode(401);
+        given().get("/api/runs/x/report").then().statusCode(401);
     }
 
     @Test
     void unbekannterLaufHatKeinenReport() {
-        auth().get("/api/laeufe/gibt-es-nicht/report").then().statusCode(404);
+        auth().get("/api/runs/gibt-es-nicht/report").then().statusCode(404);
     }
 
     @Test
     void bestandenerLaufHatKeinenReport() {
-        auth().get("/api/laeufe/" + lauf("antrag-anlegen") + "/report").then().statusCode(409);
+        auth().get("/api/runs/" + lauf("antrag-anlegen") + "/report").then().statusCode(409);
     }
 
     @Test
     void fehlgeschlagenerLaufLiefertMaskiertesReportZip() throws IOException {
         String id = lauf("antrag-genehmigen");
-        Path ergebnis = Files.createDirectories(Path.of("target/test-daten/runs", id, "ergebnis/genehmigen"));
+        Path ergebnis = Files.createDirectories(Path.of("target/test-data/runs", id, "output/genehmigen"));
         Files.write(ergebnis.resolve("test-failed-1.png"), PNG);
         Files.writeString(ergebnis.resolve("storageState.json"), "{\"cookies\":[]}");
 
-        Response r = auth().get("/api/laeufe/" + id + "/report");
+        Response r = auth().get("/api/runs/" + id + "/report");
 
         r.then().statusCode(200).contentType("application/zip")
                 .header("Content-Disposition", containsString("report-antrag-genehmigen-" + id + ".zip"));
         Map<String, String> inhalt = zip(r);
-        assertTrue(inhalt.get("bericht.json").contains("\"szenarioId\" : \"antrag-genehmigen\""));
-        assertTrue(inhalt.get("bericht.json").contains("\"paketVersion\" : \"1.2.3\""));
-        assertTrue(inhalt.get("bericht.json").contains("\"fehlerklasse\" : \"assertion\""));
-        assertTrue(inhalt.get("schritte.txt").contains("Antrag prüfen") || inhalt.get("schritte.txt").contains("Antrag pr"));
+        assertTrue(inhalt.get("report.json").contains("\"scenarioId\" : \"antrag-genehmigen\""));
+        assertTrue(inhalt.get("report.json").contains("\"packageVersion\" : \"1.2.3\""));
+        assertTrue(inhalt.get("report.json").contains("\"errorClass\" : \"assertion\""));
+        assertTrue(inhalt.get("steps.txt").contains("Antrag prüfen") || inhalt.get("steps.txt").contains("Antrag pr"));
         assertTrue(inhalt.get("logs.txt").contains("Login von a.muster mit *** fehlgeschlagen"), inhalt.get("logs.txt"));
         assertFalse(inhalt.get("logs.txt").contains("geheim-persona"));
-        assertTrue(inhalt.get("umgebung.json").contains("https://app.test.example/portal"));
-        assertFalse(inhalt.get("umgebung.json").contains("geheim"));
+        assertTrue(inhalt.get("environment.json").contains("https://app.test.example/portal"));
+        assertFalse(inhalt.get("environment.json").contains("geheim"));
         assertTrue(inhalt.containsKey("screenshots/genehmigen_test-failed-1.png"), inhalt.keySet().toString());
         assertTrue(inhalt.keySet().stream().noneMatch(n -> n.toLowerCase().contains("storagestate")));
     }
@@ -104,9 +104,9 @@ class ReportApiTest {
     void konfigurationSchaltetDieAufzeichnungSichtbarInDerUmgebungInfoEin() throws IOException {
         String id = lauf("antrag-genehmigen");
 
-        Map<String, String> inhalt = zip(auth().get("/api/laeufe/" + id + "/report"));
+        Map<String, String> inhalt = zip(auth().get("/api/runs/" + id + "/report"));
 
-        assertTrue(inhalt.get("umgebung.json").contains("\"artefakteAufzeichnen\" : true"));
-        auth().get("/api/laeufe/" + id).then().body("lauf.status", equalTo("fehlgeschlagen"));
+        assertTrue(inhalt.get("environment.json").contains("\"recordArtifacts\" : true"));
+        auth().get("/api/runs/" + id).then().body("run.status", equalTo("failed"));
     }
 }

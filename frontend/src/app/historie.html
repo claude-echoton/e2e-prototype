@@ -16,12 +16,12 @@
     <tbody>
       @for (lauf of laeufe(); track lauf.id) {
         <tr>
-          <td>{{ lauf.angelegtAm | date: 'dd.MM.yyyy HH:mm' }}</td>
+          <td>{{ lauf.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
           <td>{{ titelVon(lauf) }}</td>
           <td class="ergebnis" [attr.data-status]="lauf.status">{{ statusText[lauf.status] }}</td>
           <td>{{ lauf.name ?? '–' }}</td>
-          <td>{{ lauf.szenarioVersion ?? '–' }}</td>
-          <td>{{ lauf.paketVersion }}</td>
+          <td>{{ lauf.scenarioVersion ?? '–' }}</td>
+          <td>{{ lauf.packageVersion }}</td>
         </tr>
       }
     </tbody>

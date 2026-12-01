@@ -8,13 +8,13 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 
 /** Metadaten des geladenen Pakets und Hinweise zum Update. */
-@Path("/api/paket")
+@Path("/api/package")
 public class PaketResource {
 
     @Inject
     PaketHolder paketHolder;
 
-    public record Antwort(String name, String version, String runtime, String runtimeVersion, List<String> warnungen) {
+    public record Antwort(String name, String version, String runtime, String runtimeVersion, List<String> warnings) {
     }
 
     @GET

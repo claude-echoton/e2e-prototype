@@ -14,6 +14,6 @@ export class Historie {
   readonly titel = input<Map<string, string>>(new Map());
 
   protected titelVon(lauf: Lauf): string {
-    return this.titel().get(lauf.szenarioId) ?? lauf.szenarioId;
+    return this.titel().get(lauf.scenarioId) ?? lauf.scenarioId;
   }
 }

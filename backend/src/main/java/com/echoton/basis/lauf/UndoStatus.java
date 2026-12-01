@@ -7,11 +7,11 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * Ein fehlgeschlagener Gegenschritt lässt sich wiederholen, ein übersprungener (Zustand weicht ab) nicht.
  */
 public enum UndoStatus {
-    OFFEN("offen"),
-    ZURUECKGEBAUT("zurueckgebaut"),
-    UEBERSPRUNGEN("uebersprungen"),
-    FEHLGESCHLAGEN("fehlgeschlagen"),
-    VERWORFEN("verworfen");
+    OFFEN("open"),
+    ZURUECKGEBAUT("reverted"),
+    UEBERSPRUNGEN("skipped"),
+    FEHLGESCHLAGEN("failed"),
+    VERWORFEN("discarded");
 
     private final String wert;
 

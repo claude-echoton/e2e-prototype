@@ -9,7 +9,7 @@ export const EVENT_SOURCE_FACTORY = new InjectionToken<(url: string) => EventSou
   factory: () => (url) => new EventSource(url),
 });
 
-const EREIGNIS_TYPEN = ['status', 'schritt', 'log', 'undo', 'undo-ergebnis', 'ergebnis'];
+const EREIGNIS_TYPEN = ['status', 'step', 'log', 'undo', 'undo-result', 'result'];
 
 @Injectable({ providedIn: 'root' })
 export class LaufService {
@@ -17,58 +17,58 @@ export class LaufService {
   private readonly eventSource = inject(EVENT_SOURCE_FACTORY);
 
   letzte(): Observable<Lauf[]> {
-    return this.http.get<Lauf[]>('/api/laeufe/letzte');
+    return this.http.get<Lauf[]>('/api/runs/latest');
   }
 
   warteschlange(): Observable<Warteschlange> {
-    return this.http.get<Warteschlange>('/api/laeufe/warteschlange');
+    return this.http.get<Warteschlange>('/api/runs/queue');
   }
 
   abbrechen(id: string): Observable<void> {
-    return this.http.post<void>(`/api/laeufe/${encodeURIComponent(id)}/abbruch`, null);
+    return this.http.post<void>(`/api/runs/${encodeURIComponent(id)}/abort`, null);
   }
 
   historie(): Observable<Lauf[]> {
-    return this.http.get<Lauf[]>('/api/laeufe/historie');
+    return this.http.get<Lauf[]>('/api/runs/history');
   }
 
   /** Support-Adresse für den mailto-Link, `null` wenn nicht konfiguriert. */
   supportEmail(): Observable<string | null> {
-    return this.http.get<{ supportEmail: string | null }>('/api/konfiguration').pipe(map((k) => k.supportEmail ?? null));
+    return this.http.get<{ supportEmail: string | null }>('/api/config').pipe(map((k) => k.supportEmail ?? null));
   }
 
   protokoll(id: string): Observable<ProtokollEintrag[]> {
-    return this.http.get<ProtokollEintrag[]>(`/api/laeufe/${encodeURIComponent(id)}/protokoll`);
+    return this.http.get<ProtokollEintrag[]>(`/api/runs/${encodeURIComponent(id)}/run-log`);
   }
 
   offeneUndo(): Observable<OffenerUndo[]> {
-    return this.http.get<OffenerUndo[]>('/api/laeufe/offene-undo');
+    return this.http.get<OffenerUndo[]>('/api/runs/open-undo');
   }
 
   /** Startet den Undo-Lauf für das Protokoll des Laufs. Liefert den neuen Undo-Lauf. */
   undoStarten(id: string): Observable<Lauf> {
-    return this.http.post<Lauf>(`/api/laeufe/${encodeURIComponent(id)}/undo`, null);
+    return this.http.post<Lauf>(`/api/runs/${encodeURIComponent(id)}/undo`, null);
   }
 
   /** Verwirft die offenen Einträge bewusst, die Objekte bleiben in der Umgebung. */
-  undoVerwerfen(id: string): Observable<{ verworfen: number }> {
-    return this.http.post<{ verworfen: number }>(`/api/laeufe/${encodeURIComponent(id)}/undo/verwerfen`, null);
+  undoVerwerfen(id: string): Observable<{ discarded: number }> {
+    return this.http.post<{ discarded: number }>(`/api/runs/${encodeURIComponent(id)}/undo/discard`, null);
   }
 
   starten(szenarioId: string, name?: string, datenModus = false, bestaetigt = false): Observable<Lauf> {
     const wer = name?.trim();
-    return this.http.post<Lauf>('/api/laeufe', {
-      szenarioId,
+    return this.http.post<Lauf>('/api/runs', {
+      scenarioId: szenarioId,
       ...(wer ? { name: wer } : {}),
-      ...(datenModus ? { datenModus } : {}),
-      ...(bestaetigt ? { bestaetigt } : {}),
+      ...(datenModus ? { dataMode: datenModus } : {}),
+      ...(bestaetigt ? { confirmed: bestaetigt } : {}),
     });
   }
 
   /** Nach dem Endstatus wird die EventSource geschlossen, sonst öffnet der Browser sie erneut und spielt alles nochmal ab. */
   ereignisse(id: string): Observable<LaufEreignis> {
     return new Observable<LaufEreignis>((abo) => {
-      const quelle = this.eventSource(`/api/laeufe/${encodeURIComponent(id)}/ereignisse`);
+      const quelle = this.eventSource(`/api/runs/${encodeURIComponent(id)}/events`);
       const beenden = () => quelle.close();
       for (const typ of EREIGNIS_TYPEN) {
         quelle.addEventListener(typ, (e) => {

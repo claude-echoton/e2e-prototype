@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Test;
 /** Modul-Seam-Test am Voraussetzungs-Check. */
 class VoraussetzungspruefungTest {
 
-    private static Konfiguration konfiguration(List<String> personen, List<String> stammdaten, boolean db) {
+    private static Konfiguration konfiguration(List<String> personen, List<String> masterData, boolean db) {
         return new Konfiguration(URI.create("https://app.example"), URI.create("https://idp.example"), List.of(), null,
                 personen.stream().map(n -> new Konfiguration.Persona(n, "Rolle", n, "geheim")).toList(), 30, 10,
-                false, true, null, stammdaten, db);
+                false, true, null, masterData, db);
     }
 
     @Test

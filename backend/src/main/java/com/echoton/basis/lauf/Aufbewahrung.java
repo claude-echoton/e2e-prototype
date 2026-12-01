@@ -20,7 +20,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 /**
- * Räumt beendete Läufe samt Reportdateien nach {@code retentionTage} auf. Läufe mit Undo-Einträgen bleiben erhalten
+ * Räumt beendete Läufe samt Reportdateien nach {@code retentionDays} auf. Läufe mit Undo-Einträgen bleiben erhalten
  * (ADR 0002), bis das Protokoll leer ist.
  */
 @ApplicationScoped
@@ -33,7 +33,7 @@ public class Aufbewahrung {
     @Inject
     Konfiguration konfiguration;
 
-    @ConfigProperty(name = "basis.daten.pfad")
+    @ConfigProperty(name = "basis.data.path")
     String datenPfad;
 
     private ScheduledExecutorService planer;
@@ -66,7 +66,7 @@ public class Aufbewahrung {
 
     /** Liefert die Anzahl gelöschter Läufe. Bleibt ein Verzeichnis zurück, ist es ohne Datenbankzeile harmlos. */
     public int bereinigen(Instant jetzt) {
-        Instant grenze = jetzt.minus(Duration.ofDays(konfiguration.retentionTage()));
+        Instant grenze = jetzt.minus(Duration.ofDays(konfiguration.retentionDays()));
         int geloescht = 0;
         for (String id : repository.abgelaufeneOhneProtokoll(grenze)) {
             try {

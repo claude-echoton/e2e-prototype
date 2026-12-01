@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke-Test: Beispielpaket-Image (FROM Basis) startet gegen die Dummy-App und wird healthy.
-# Aufruf: scripts/smoke-paket-image.sh [basis-image]   (ohne Argument wird die Basis aus dem Repo gebaut)
+# Aufruf: scripts/smoke-package-image.sh [basis-image]   (ohne Argument wird die Basis aus dem Repo gebaut)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,11 +40,11 @@ allowlist:
   - http://host.docker.internal:$port
   - http://host.docker.internal:1/realms/dummy
 basicAuth:
-  benutzerRef: secret:basis-benutzer
-  passwortRef: secret:basis-passwort
+  userRef: secret:basis-user
+  passwordRef: secret:basis-password
 YAML
-printf 'tester' > "$work/secrets/basis-benutzer"
-printf 'geheim' > "$work/secrets/basis-passwort"
+printf 'tester' > "$work/secrets/basis-user"
+printf 'geheim' > "$work/secrets/basis-password"
 chmod -R a+rwX "$work"
 
 container="$(docker run -d --rm -p 127.0.0.1::8080 --add-host host.docker.internal:host-gateway \
@@ -64,6 +64,6 @@ if [ "$status" != healthy ]; then
 fi
 
 hostport="$(docker port "$container" 8080/tcp | head -1)"
-code="$(node -e "fetch('http://$hostport/api/szenarien',{headers:{authorization:'Basic '+Buffer.from('tester:geheim').toString('base64')}}).then(r=>console.log(r.status))")"
-[ "$code" = 200 ] || { echo "GET /api/szenarien liefert $code" >&2; exit 1; }
+code="$(node -e "fetch('http://$hostport/api/scenarios',{headers:{authorization:'Basic '+Buffer.from('tester:geheim').toString('base64')}}).then(r=>console.log(r.status))")"
+[ "$code" = 200 ] || { echo "GET /api/scenarios liefert $code" >&2; exit 1; }
 echo "OK: Paket-Image healthy, API antwortet (Basis $BASIS)"

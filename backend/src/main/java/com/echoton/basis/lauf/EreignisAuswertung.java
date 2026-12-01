@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
 /** Liest Ereignisse der Runtime und leitet daraus Status und Fehlerklasse eines Laufs ab. */
 public final class EreignisAuswertung {
 
-    public static final Set<String> TYPEN = Set.of("start", "schritt", "log", "ergebnis", "ende", "undo-ergebnis");
-    private static final Set<String> UNDO_ERGEBNISSE = Set.of("zurueckgebaut", "uebersprungen", "fehlgeschlagen");
+    public static final Set<String> TYPEN = Set.of("start", "step", "log", "result", "end", "undo-result");
+    private static final Set<String> UNDO_ERGEBNISSE = Set.of("reverted", "skipped", "failed");
 
     private static final Set<String> ERGEBNIS_ARTEN = Set.of("id", "login", "link");
     private static final int MAX_ERGEBNIS_TEXT = 500;
@@ -65,52 +65,52 @@ public final class EreignisAuswertung {
             throw new EreignisFehler("Ereignis-Version nicht unterstützt: " + json.path("basis")
                     + " (erwartet " + Ereignis.VERSION + ")");
         }
-        String typ = json.path("typ").asText("");
+        String typ = json.path("type").asText("");
         if (!TYPEN.contains(typ)) {
             throw new EreignisFehler("Unbekannter Ereignistyp: '" + typ + "'");
         }
-        if (typ.equals("schritt") && (json.path("name").asText("").isBlank() || json.path("status").asText("").isBlank())) {
+        if (typ.equals("step") && (json.path("name").asText("").isBlank() || json.path("status").asText("").isBlank())) {
             throw new EreignisFehler("Schritt-Ereignis braucht 'name' und 'status'");
         }
-        if (typ.equals("undo-ergebnis")
+        if (typ.equals("undo-result")
                 && (!json.path("nr").isInt() || !UNDO_ERGEBNISSE.contains(json.path("status").asText("")))) {
-            throw new EreignisFehler("Undo-Ergebnis braucht 'nr' und Status zurueckgebaut, uebersprungen oder fehlgeschlagen");
+            throw new EreignisFehler("Undo-Ergebnis braucht 'nr' und Status reverted, skipped oder failed");
         }
-        if (typ.equals("ergebnis")) {
+        if (typ.equals("result")) {
             pruefeErgebnis(json);
         }
-        if (typ.equals("ende")) {
+        if (typ.equals("end")) {
             String status = json.path("status").asText("");
-            if (!status.equals("bestanden") && !status.equals("fehlgeschlagen")) {
-                throw new EreignisFehler("Ende-Ereignis braucht Status 'bestanden' oder 'fehlgeschlagen'");
+            if (!status.equals("passed") && !status.equals("failed")) {
+                throw new EreignisFehler("Ende-Ereignis braucht Status 'passed' oder 'failed'");
             }
-            if (status.equals("fehlgeschlagen")) {
+            if (status.equals("failed")) {
                 try {
-                    Fehlerklasse.von(json.path("fehler").path("klasse").asText(""));
+                    Fehlerklasse.von(json.path("error").path("errorClass").asText(""));
                 } catch (IllegalArgumentException e) {
-                    throw new EreignisFehler("Ende-Ereignis braucht fehler.klasse (assertion, umgebung, tool)");
+                    throw new EreignisFehler("Ende-Ereignis braucht error.errorClass (assertion, environment, tool)");
                 }
             }
         }
-        return new Ereignis(json.get("typ").asText(), json);
+        return new Ereignis(json.get("type").asText(), json);
     }
 
     private static void pruefeErgebnis(JsonNode json) {
-        if (!ERGEBNIS_ARTEN.contains(json.path("art").asText(""))) {
-            throw new EreignisFehler("Ergebnis-Ereignis braucht 'art' (id, login, link)");
+        if (!ERGEBNIS_ARTEN.contains(json.path("kind").asText(""))) {
+            throw new EreignisFehler("Ergebnis-Ereignis braucht 'kind' (id, login, link)");
         }
-        for (String feld : List.of("name", "wert")) {
+        for (String feld : List.of("name", "value")) {
             if (!json.path(feld).isTextual() || json.path(feld).asText().isBlank()) {
                 throw new EreignisFehler("Ergebnis-Ereignis braucht '" + feld + "' als nicht leeren Text");
             }
         }
-        for (String feld : List.of("name", "wert")) {
+        for (String feld : List.of("name", "value")) {
             if (json.path(feld).asText().length() > MAX_ERGEBNIS_TEXT) {
                 throw new EreignisFehler("Ergebnis-Ereignis: '" + feld + "' ist länger als " + MAX_ERGEBNIS_TEXT
                         + " Zeichen");
             }
         }
-        if (json.path("art").asText().equals("link") && !HTTP_LINK.matcher(json.path("wert").asText()).find()) {
+        if (json.path("kind").asText().equals("link") && !HTTP_LINK.matcher(json.path("value").asText()).find()) {
             throw new EreignisFehler("Ergebnis-Ereignis: ein Link muss mit http:// oder https:// beginnen");
         }
     }
@@ -136,7 +136,7 @@ public final class EreignisAuswertung {
                     : "Testprozess hat kein Ergebnis gemeldet";
             return new Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.TOOL, meldung);
         }
-        boolean bestanden = ende.text("status").equals("bestanden");
+        boolean bestanden = ende.text("status").equals("passed");
         if (bestanden) {
             if (exitCode != null && exitCode != 0) {
                 return new Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.TOOL,
@@ -144,8 +144,8 @@ public final class EreignisAuswertung {
             }
             return new Ergebnis(LaufStatus.BESTANDEN, null, null);
         }
-        JsonNode fehler = ende.json().path("fehler");
-        return new Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.von(fehler.path("klasse").asText()),
-                fehler.path("nachricht").asText(""));
+        JsonNode fehler = ende.json().path("error");
+        return new Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.von(fehler.path("errorClass").asText()),
+                fehler.path("message").asText(""));
     }
 }

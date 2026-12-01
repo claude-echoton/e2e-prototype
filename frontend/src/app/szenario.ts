@@ -1,24 +1,24 @@
-export type Reversibilitaet = 'vollstaendig' | 'teilweise' | 'nicht-moeglich';
+export type Reversibilitaet = 'full' | 'partial' | 'none';
 
 export const REVERSIBILITAET_TEXT: Record<Reversibilitaet, string> = {
-  vollstaendig: 'vollständig rückbaubar',
-  teilweise: 'teilweise rückbaubar',
-  'nicht-moeglich': 'nicht rückbaubar',
+  full: 'vollständig rückbaubar',
+  partial: 'teilweise rückbaubar',
+  none: 'nicht rückbaubar',
 };
 
 export interface Szenario {
   id: string;
-  titel: string;
-  pfad: string[];
+  title: string;
+  path: string[];
   tags: string[];
   text: string;
-  datenModus: boolean;
-  reversibilitaet: Reversibilitaet;
-  verfuegbar: boolean;
-  nichtVerfuegbarGrund: string | null;
+  dataMode: boolean;
+  reversibility: Reversibilitaet;
+  available: boolean;
+  unavailableReason: string | null;
   status: 'released' | 'draft';
   /** Der Szenariotext weicht vom Hash im Manifest ab: Der Code stammt aus einer älteren Textversion. */
-  veraltet: boolean;
+  outdated: boolean;
 }
 
 export interface PaketInfo {
@@ -26,7 +26,7 @@ export interface PaketInfo {
   version: string;
   runtime: string;
   runtimeVersion: string;
-  warnungen: string[];
+  warnings: string[];
 }
 
 export function smokeSzenarien(szenarien: Szenario[]): Szenario[] {
@@ -44,8 +44,8 @@ export function baueBaum(szenarien: Szenario[]): BaumKnoten[] {
   const wurzeln: BaumKnoten[] = [];
   for (const szenario of szenarien) {
     let ebene = wurzeln;
-    szenario.pfad.forEach((name, index) => {
-      const blatt = index === szenario.pfad.length - 1;
+    szenario.path.forEach((name, index) => {
+      const blatt = index === szenario.path.length - 1;
       let knoten = blatt ? undefined : ebene.find((k) => k.name === name && !k.szenario);
       if (!knoten) {
         knoten = { name, kinder: [], szenario: blatt ? szenario : undefined };

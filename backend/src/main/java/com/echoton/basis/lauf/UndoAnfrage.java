@@ -5,8 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 
-/** Body von {@code POST /intern/laeufe/<lauf-id>/undo}, Vertrag: {@code contract/v1/loopback-undo.json}. */
-public record UndoAnfrage(String typ, String id, String handler, JsonNode params) {
+/** Body von {@code POST /internal/runs/<run-id>/undo}, Vertrag: {@code contract/v1/loopback-undo.json}. */
+public record UndoAnfrage(String objectType, String id, String handler, JsonNode params) {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -28,7 +28,7 @@ public record UndoAnfrage(String typ, String id, String handler, JsonNode params
         if (!params.isObject()) {
             throw new EreignisFehler("Undo-Eintrag: 'params' muss ein Objekt sein");
         }
-        return new UndoAnfrage(pflichtText(json, "typ"), pflichtText(json, "id"), pflichtText(json, "handler"), params);
+        return new UndoAnfrage(pflichtText(json, "objectType"), pflichtText(json, "id"), pflichtText(json, "handler"), params);
     }
 
     private static String pflichtText(JsonNode json, String feld) {

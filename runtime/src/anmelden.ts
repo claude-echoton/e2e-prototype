@@ -1,16 +1,16 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { join } from 'node:path';
-import { stelleSitzungSicher, type PersonaLoginOptionen } from './persona.js';
-import { laufKonfiguration, persona } from './umgebung.js';
+import { ensureSession, type PersonaLoginOptions } from './persona.js';
+import { persona, runConfig } from './umgebung.js';
 
-function loginOptionen(personaName: string): PersonaLoginOptionen {
-  const konfig = laufKonfiguration();
+function loginOptionen(personaName: string): PersonaLoginOptions {
+  const konfig = runConfig();
   const p = persona(konfig, personaName);
   return {
     loginUrl: konfig.appUrl,
-    benutzername: p.benutzername,
-    passwort: p.passwort,
-    sessionPfad: join(konfig.sessionsPfad, `${p.name}.json`),
+    username: p.username,
+    password: p.password,
+    sessionPath: join(konfig.sessionsPath, `${p.name}.json`),
   };
 }
 
@@ -18,15 +18,15 @@ function loginOptionen(personaName: string): PersonaLoginOptionen {
  * Liefert den Pfad des `storageState` der konfigurierten Persona. Eine gültige gespeicherte Session wird
  * weiterverwendet, sonst meldet die Runtime die Persona über die OIDC-Login-Maske neu an.
  */
-export async function anmelden(browser: Browser, personaName: string): Promise<string> {
-  return (await stelleSitzungSicher(browser, loginOptionen(personaName))).sessionPfad;
+export async function signIn(browser: Browser, personaName: string): Promise<string> {
+  return (await ensureSession(browser, loginOptionen(personaName))).sessionPath;
 }
 
 export interface Personas {
   /**
-   * Führt `aktion` in einem eigenen Browser-Kontext der Persona aus und schließt ihn danach.
+   * Führt `action` in einem eigenen Browser-Kontext der Persona aus und schließt ihn danach.
    */
-  als<T>(personaName: string, aktion: (seite: Page, kontext: BrowserContext) => Promise<T>): Promise<T>;
+  as<T>(personaName: string, action: (page: Page, context: BrowserContext) => Promise<T>): Promise<T>;
 }
 
 /**
@@ -37,17 +37,17 @@ export async function personas(browser: Browser, namen: readonly string[]): Prom
   const optionen = new Map(namen.map((n) => [n, loginOptionen(n)]));
   const sitzungen = new Map<string, string>();
   for (const [name, o] of optionen) {
-    sitzungen.set(name, (await stelleSitzungSicher(browser, o)).sessionPfad);
+    sitzungen.set(name, (await ensureSession(browser, o)).sessionPath);
   }
   return {
-    async als(personaName, aktion) {
-      const sessionPfad = sitzungen.get(personaName);
-      if (!sessionPfad) {
+    async as(personaName, action) {
+      const sessionPath = sitzungen.get(personaName);
+      if (!sessionPath) {
         throw new Error(`Persona '${personaName}' wurde im Szenario nicht deklariert`);
       }
-      const kontext = await browser.newContext({ storageState: sessionPfad });
+      const kontext = await browser.newContext({ storageState: sessionPath });
       try {
-        return await aktion(await kontext.newPage(), kontext);
+        return await action(await kontext.newPage(), kontext);
       } finally {
         await kontext.close();
       }

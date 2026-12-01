@@ -19,9 +19,9 @@ public final class KonfigurationLader {
     private static final int DEFAULT_RETENTION_TAGE = 30;
     private static final int DEFAULT_ZEITLIMIT_MINUTEN = 10;
     private static final Set<String> TOP_LEVEL = Set.of(
-            "appUrl", "idpUrl", "allowlist", "basicAuth", "personas", "retentionTage",
-            "szenarioZeitlimitMinuten", "draftSichtbar", "artefakteAufzeichnen", "supportEmail", "stammdaten",
-            "datenbankZugang");
+            "appUrl", "idpUrl", "allowlist", "basicAuth", "personas", "retentionDays",
+            "scenarioTimeLimitMinutes", "draftVisible", "recordArtifacts", "supportEmail", "masterData",
+            "databaseAccess");
 
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
             .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
@@ -71,13 +71,13 @@ public final class KonfigurationLader {
         }
         Konfiguration.BasicAuth basicAuth = basicAuth(wurzel, secrets, fehler);
         List<Konfiguration.Persona> personas = personas(wurzel, secrets, fehler);
-        int retention = ganzzahl(wurzel, "retentionTage", DEFAULT_RETENTION_TAGE, fehler);
-        int zeitlimit = ganzzahl(wurzel, "szenarioZeitlimitMinuten", DEFAULT_ZEITLIMIT_MINUTEN, fehler);
-        boolean draft = wahrheitswert(wurzel, "draftSichtbar", false, fehler);
-        boolean artefakte = wahrheitswert(wurzel, "artefakteAufzeichnen", true, fehler);
+        int retention = ganzzahl(wurzel, "retentionDays", DEFAULT_RETENTION_TAGE, fehler);
+        int zeitlimit = ganzzahl(wurzel, "scenarioTimeLimitMinutes", DEFAULT_ZEITLIMIT_MINUTEN, fehler);
+        boolean draft = wahrheitswert(wurzel, "draftVisible", false, fehler);
+        boolean artefakte = wahrheitswert(wurzel, "recordArtifacts", true, fehler);
         String supportEmail = supportEmail(wurzel, fehler);
         List<String> stammdaten = stammdaten(wurzel, fehler);
-        boolean datenbankZugang = wahrheitswert(wurzel, "datenbankZugang", false, fehler);
+        boolean datenbankZugang = wahrheitswert(wurzel, "databaseAccess", false, fehler);
 
         if (!fehler.isEmpty()) {
             throw new KonfigurationException(fehler);
@@ -176,12 +176,12 @@ public final class KonfigurationLader {
     private static Konfiguration.BasicAuth basicAuth(JsonNode wurzel, SecretQuelle secrets, List<String> fehler) {
         JsonNode knoten = wurzel.get("basicAuth");
         if (knoten == null || !knoten.isObject()) {
-            fehler.add("'basicAuth' fehlt (benutzerRef und passwortRef erwartet)");
+            fehler.add("'basicAuth' fehlt (userRef und passwordRef erwartet)");
             return null;
         }
-        unbekannteSchluessel(knoten, Set.of("benutzerRef", "passwortRef"), "basicAuth", fehler);
-        String benutzer = secret(knoten, "benutzerRef", "basicAuth", secrets, fehler);
-        String passwort = secret(knoten, "passwortRef", "basicAuth", secrets, fehler);
+        unbekannteSchluessel(knoten, Set.of("userRef", "passwordRef"), "basicAuth", fehler);
+        String benutzer = secret(knoten, "userRef", "basicAuth", secrets, fehler);
+        String passwort = secret(knoten, "passwordRef", "basicAuth", secrets, fehler);
         return benutzer == null || passwort == null ? null : new Konfiguration.BasicAuth(benutzer, passwort);
     }
 
@@ -203,11 +203,11 @@ public final class KonfigurationLader {
                 fehler.add("'" + ort + "' muss ein Objekt sein");
                 continue;
             }
-            unbekannteSchluessel(p, Set.of("name", "rolle", "benutzername", "passwortRef"), ort, fehler);
+            unbekannteSchluessel(p, Set.of("name", "role", "username", "passwordRef"), ort, fehler);
             String name = text(p, "name", ort, fehler);
-            String rolle = text(p, "rolle", ort, fehler);
-            String benutzername = text(p, "benutzername", ort, fehler);
-            String passwort = secret(p, "passwortRef", ort, secrets, fehler);
+            String rolle = text(p, "role", ort, fehler);
+            String benutzername = text(p, "username", ort, fehler);
+            String passwort = secret(p, "passwordRef", ort, secrets, fehler);
             if (name != null && !namen.add(name)) {
                 fehler.add("Persona '" + name + "' ist doppelt definiert");
             }
@@ -264,19 +264,19 @@ public final class KonfigurationLader {
     }
 
     private static List<String> stammdaten(JsonNode wurzel, List<String> fehler) {
-        JsonNode knoten = wurzel.get("stammdaten");
+        JsonNode knoten = wurzel.get("masterData");
         if (knoten == null || knoten.isNull()) {
             return List.of();
         }
         if (!knoten.isArray()) {
-            fehler.add("'stammdaten' muss eine Liste von Namen sein");
+            fehler.add("'masterData' muss eine Liste von Namen sein");
             return List.of();
         }
         List<String> ergebnis = new ArrayList<>();
         for (int i = 0; i < knoten.size(); i++) {
             JsonNode eintrag = knoten.get(i);
             if (!eintrag.isTextual() || eintrag.asText().isBlank()) {
-                fehler.add("'stammdaten[" + i + "]' muss ein Name sein");
+                fehler.add("'masterData[" + i + "]' muss ein Name sein");
             } else {
                 ergebnis.add(eintrag.asText().strip());
             }

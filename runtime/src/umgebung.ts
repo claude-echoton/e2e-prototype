@@ -1,22 +1,22 @@
-import { UmgebungsFehler } from './fehlerklasse.js';
+import { EnvironmentError } from './fehlerklasse.js';
 
-export interface PersonaKonfig {
+export interface PersonaConfig {
   name: string;
-  rolle: string;
-  benutzername: string;
-  passwort: string;
+  role: string;
+  username: string;
+  password: string;
 }
 
 /** Konfiguration des Laufs, die das Backend dem Kindprozess als Umgebungsvariablen mitgibt. */
-export interface LaufKonfiguration {
-  laufId: string;
+export interface RunConfig {
+  runId: string;
   appUrl: string;
   idpUrl: string;
-  personas: PersonaKonfig[];
-  /** Im Manifest unter `voraussetzungen.personas` deklarierte Namen, `undefined` ohne Angabe (Undo-Lauf, kein Szenario). */
-  deklariertePersonas?: string[];
-  sessionsPfad: string;
-  laufPfad: string;
+  personas: PersonaConfig[];
+  /** Im Manifest unter `prerequisites.personas` deklarierte Namen, `undefined` ohne Angabe (Undo-Lauf, kein Szenario). */
+  declaredPersonas?: string[];
+  sessionsPath: string;
+  runPath: string;
 }
 
 function pflicht(env: NodeJS.ProcessEnv, name: string): string {
@@ -25,25 +25,25 @@ function pflicht(env: NodeJS.ProcessEnv, name: string): string {
   return wert;
 }
 
-export function laufKonfiguration(env: NodeJS.ProcessEnv = process.env): LaufKonfiguration {
+export function runConfig(env: NodeJS.ProcessEnv = process.env): RunConfig {
   return {
-    laufId: pflicht(env, 'BASIS_LAUF_ID'),
+    runId: pflicht(env, 'BASIS_RUN_ID'),
     appUrl: pflicht(env, 'BASIS_APP_URL'),
     idpUrl: pflicht(env, 'BASIS_IDP_URL'),
-    personas: JSON.parse(env.BASIS_PERSONAS ?? '[]') as PersonaKonfig[],
-    deklariertePersonas: env.BASIS_PERSONAS_DEKLARIERT ? (JSON.parse(env.BASIS_PERSONAS_DEKLARIERT) as string[]) : undefined,
-    sessionsPfad: pflicht(env, 'BASIS_SESSIONS_PFAD'),
-    laufPfad: pflicht(env, 'BASIS_LAUF_PFAD'),
+    personas: JSON.parse(env.BASIS_PERSONAS ?? '[]') as PersonaConfig[],
+    declaredPersonas: env.BASIS_PERSONAS_DECLARED ? (JSON.parse(env.BASIS_PERSONAS_DECLARED) as string[]) : undefined,
+    sessionsPath: pflicht(env, 'BASIS_SESSIONS_PATH'),
+    runPath: pflicht(env, 'BASIS_RUN_PATH'),
   };
 }
 
-export function persona(konfig: LaufKonfiguration, name: string): PersonaKonfig {
-  if (konfig.deklariertePersonas && !konfig.deklariertePersonas.includes(name)) {
-    throw new UmgebungsFehler(`Voraussetzung nicht erfüllt: Persona ${name} nicht im Manifest deklariert`);
+export function persona(konfig: RunConfig, name: string): PersonaConfig {
+  if (konfig.declaredPersonas && !konfig.declaredPersonas.includes(name)) {
+    throw new EnvironmentError(`Voraussetzung nicht erfüllt: Persona ${name} nicht im Manifest deklariert`);
   }
   const gefunden = konfig.personas.find((p) => p.name === name);
   if (!gefunden) {
-    throw new UmgebungsFehler(`Voraussetzung nicht erfüllt: Persona '${name}' ist nicht konfiguriert`);
+    throw new EnvironmentError(`Voraussetzung nicht erfüllt: Persona '${name}' ist nicht konfiguriert`);
   }
   return gefunden;
 }

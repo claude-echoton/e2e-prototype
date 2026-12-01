@@ -2,41 +2,41 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page, BrowserContext } from '@playwright/test';
 
-export type UndoStatus = 'zurueckgebaut' | 'uebersprungen' | 'fehlgeschlagen';
+export type UndoStatus = 'reverted' | 'skipped' | 'failed';
 
 /** Ein Eintrag des Lauf-Protokolls, wie das Backend ihn dem Undo-Lauf übergibt (ADR 0002). */
-export interface UndoProtokollEintrag {
+export interface UndoRunLogEntry {
   nr: number;
-  typ: string;
+  objectType: string;
   id: string;
   handler: string;
   params: Record<string, unknown>;
 }
 
 /** Alles, was ein Handler über das Objekt weiß: nur das Protokoll, nie Zustand aus dem Szenario (ADR 0002). */
-export interface UndoKontext {
-  typ: string;
+export interface UndoContext {
+  objectType: string;
   id: string;
   params: Record<string, unknown>;
-  /** Führt `aktion` in einem eigenen Browser-Kontext der Persona aus, die der Eintrag in `params.persona` nennt oder die der Aufruf wählt. */
-  als<T>(personaName: string, aktion: (seite: Page, kontext: BrowserContext) => Promise<T>): Promise<T>;
+  /** Führt `action` in einem eigenen Browser-Kontext der Persona aus, die der Eintrag in `params.persona` nennt oder die der Aufruf wählt. */
+  as<T>(personaName: string, action: (page: Page, context: BrowserContext) => Promise<T>): Promise<T>;
 }
 
 /** Ergebnis von `check`: `true` oder `{ ok: true }`, wenn der erwartete Zustand vorliegt, sonst mit optionalem Hinweis. */
-export type CheckErgebnis = boolean | { ok: boolean; hinweis?: string };
+export type CheckResult = boolean | { ok: boolean; hint?: string };
 
 /** Ein Undo-Handler im Testpaket: ein Modul mit den benannten Exporten `check` und `undo`. */
 export interface UndoHandler {
-  check(kontext: UndoKontext): CheckErgebnis | Promise<CheckErgebnis>;
-  undo(kontext: UndoKontext): void | Promise<void>;
+  check(context: UndoContext): CheckResult | Promise<CheckResult>;
+  undo(context: UndoContext): void | Promise<void>;
 }
 
 export interface UndoAbhaengigkeiten {
   /** Lädt das Handler-Modul des Pakets, `handler` ist der Pfad relativ zum Paket. */
   ladeHandler(handler: string): Promise<unknown>;
-  kontext(eintrag: UndoProtokollEintrag): UndoKontext;
+  kontext(eintrag: UndoRunLogEntry): UndoContext;
   /** Meldet das Ergebnis an das Backend. Wirft, wenn das Backend es nicht annimmt. */
-  melde(eintrag: UndoProtokollEintrag, status: UndoStatus, meldung?: string): Promise<void>;
+  melde(eintrag: UndoRunLogEntry, status: UndoStatus, meldung?: string): Promise<void>;
   /** Fasst einen Gegenschritt als Schritt im Live-Fortschritt zusammen. */
   schritt<T>(name: string, ausfuehren: () => Promise<T>): Promise<T>;
 }
@@ -44,7 +44,7 @@ export interface UndoAbhaengigkeiten {
 export interface UndoZusammenfassung {
   zurueckgebaut: number;
   uebersprungen: number;
-  fehlgeschlagen: { nr: number; typ: string; id: string; meldung: string }[];
+  fehlgeschlagen: { nr: number; objectType: string; id: string; meldung: string }[];
 }
 
 function pruefeHandler(modul: unknown, pfad: string): UndoHandler {
@@ -55,7 +55,7 @@ function pruefeHandler(modul: unknown, pfad: string): UndoHandler {
   return m as UndoHandler;
 }
 
-function normalisiere(ergebnis: CheckErgebnis): { ok: boolean; hinweis?: string } {
+function normalisiere(ergebnis: CheckResult): { ok: boolean; hint?: string } {
   return typeof ergebnis === 'boolean' ? { ok: ergebnis } : ergebnis;
 }
 
@@ -68,7 +68,7 @@ function fehlertext(fehler: unknown): string {
  * Zustand ab, wird das Objekt übersprungen und der Hinweis gemeldet. Ein fehlgeschlagener Gegenschritt stoppt die übrigen
  * nicht, sein Ergebnis steht im Protokoll und der Eintrag bleibt offen.
  */
-export async function fuehreUndoAus(eintraege: UndoProtokollEintrag[], deps: UndoAbhaengigkeiten): Promise<UndoZusammenfassung> {
+export async function fuehreUndoAus(eintraege: UndoRunLogEntry[], deps: UndoAbhaengigkeiten): Promise<UndoZusammenfassung> {
   const zusammenfassung: UndoZusammenfassung = { zurueckgebaut: 0, uebersprungen: 0, fehlgeschlagen: [] };
   for (const eintrag of eintraege) {
     let status: UndoStatus;
@@ -76,25 +76,25 @@ export async function fuehreUndoAus(eintraege: UndoProtokollEintrag[], deps: Und
     try {
       const handler = pruefeHandler(await deps.ladeHandler(eintrag.handler), eintrag.handler);
       const kontext = deps.kontext(eintrag);
-      const ergebnis = await deps.schritt(`Undo ${eintrag.typ} ${eintrag.id}`, async () => {
+      const ergebnis = await deps.schritt(`Undo ${eintrag.objectType} ${eintrag.id}`, async () => {
         const pruefung = normalisiere(await handler.check(kontext));
-        if (!pruefung.ok) return { uebersprungen: pruefung.hinweis ?? 'Zustand weicht vom erwarteten ab' };
+        if (!pruefung.ok) return { uebersprungen: pruefung.hint ?? 'Zustand weicht vom erwarteten ab' };
         await handler.undo(kontext);
         return {};
       });
       if ('uebersprungen' in ergebnis) {
-        status = 'uebersprungen';
+        status = 'skipped';
         meldung = ergebnis.uebersprungen;
       } else {
-        status = 'zurueckgebaut';
+        status = 'reverted';
       }
     } catch (fehler) {
-      status = 'fehlgeschlagen';
+      status = 'failed';
       meldung = fehlertext(fehler);
     }
-    if (status === 'zurueckgebaut') zusammenfassung.zurueckgebaut++;
-    else if (status === 'uebersprungen') zusammenfassung.uebersprungen++;
-    else zusammenfassung.fehlgeschlagen.push({ nr: eintrag.nr, typ: eintrag.typ, id: eintrag.id, meldung: meldung ?? '' });
+    if (status === 'reverted') zusammenfassung.zurueckgebaut++;
+    else if (status === 'skipped') zusammenfassung.uebersprungen++;
+    else zusammenfassung.fehlgeschlagen.push({ nr: eintrag.nr, objectType: eintrag.objectType, id: eintrag.id, meldung: meldung ?? '' });
     await deps.melde(eintrag, status, meldung);
   }
   return zusammenfassung;
@@ -118,7 +118,7 @@ export function ladeHandlerAusPaket(paketPfad: string): (handler: string) => Pro
 }
 
 /** Die Personas, die die Handler brauchen: `params.persona` jedes Eintrags, ohne Duplikate. */
-export function benoetigtePersonas(eintraege: UndoProtokollEintrag[]): string[] {
+export function benoetigtePersonas(eintraege: UndoRunLogEntry[]): string[] {
   const namen = eintraege.map((e) => e.params.persona).filter((p): p is string => typeof p === 'string' && p !== '');
   return [...new Set(namen)];
 }

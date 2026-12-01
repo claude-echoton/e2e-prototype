@@ -1,17 +1,17 @@
 import { baueBaum, smokeSzenarien, Szenario } from './szenario';
 
-const szenario = (id: string, pfad: string[]): Szenario => ({
+const szenario = (id: string, path: string[]): Szenario => ({
   id,
-  titel: pfad[pfad.length - 1],
-  pfad,
+  title: path[path.length - 1],
+  path,
   tags: [],
   text: `Text ${id}`,
-  datenModus: true,
-  reversibilitaet: 'vollstaendig',
-  verfuegbar: true,
-  nichtVerfuegbarGrund: null,
+  dataMode: true,
+  reversibility: 'full',
+  available: true,
+  unavailableReason: null,
   status: 'released',
-  veraltet: false,
+  outdated: false,
 });
 
 describe('baueBaum', () => {

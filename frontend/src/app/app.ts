@@ -23,7 +23,7 @@ export class App {
   protected readonly laeufe = signal<Record<string, Lauf>>({});
   protected readonly aktiverLauf = signal<Lauf | undefined>(undefined);
   protected readonly startFehler = signal(false);
-  protected readonly warteschlange = signal<Warteschlange>({ aktuell: null, wartend: [] });
+  protected readonly warteschlange = signal<Warteschlange>({ current: null, waiting: [] });
   protected readonly abbruchFehler = signal(false);
   protected readonly historie = signal<Lauf[]>([]);
   protected readonly name = signal('');
@@ -36,7 +36,7 @@ export class App {
   /** Hinweise zum Paket-Update, z. B. ein fehlender Undo-Handler; schlägt der Abruf fehl, bleibt die Liste leer. */
   protected readonly paketWarnungen = toSignal(
     this.service.paket().pipe(
-      map((paket) => paket.warnungen),
+      map((paket) => paket.warnings),
       catchError(() => of([] as string[])),
     ),
     { initialValue: [] as string[] },
@@ -53,13 +53,13 @@ export class App {
   protected readonly laedt = computed(() => this.zustand() === undefined);
   protected readonly fehler = computed(() => this.zustand()?.fehler ?? false);
   protected readonly baum = computed(() => baueBaum(this.zustand()?.szenarien ?? []));
-  protected readonly smoke = computed(() => smokeSzenarien(this.zustand()?.szenarien ?? []).filter((s) => s.verfuegbar));
+  protected readonly smoke = computed(() => smokeSzenarien(this.zustand()?.szenarien ?? []).filter((s) => s.available));
   protected readonly titel = computed(
-    () => new Map((this.zustand()?.szenarien ?? []).map((s) => [s.id, s.titel] as const)),
+    () => new Map((this.zustand()?.szenarien ?? []).map((s) => [s.id, s.title] as const)),
   );
   protected readonly ausgelastet = computed(() => {
     const q = this.warteschlange();
-    return q.aktuell !== null || q.wartend.length > 0;
+    return q.current !== null || q.waiting.length > 0;
   });
 
   constructor() {
@@ -75,7 +75,7 @@ export class App {
   }
 
   protected szenarioVon(lauf: Lauf): Szenario | undefined {
-    return this.zustand()?.szenarien.find((s) => s.id === lauf.szenarioId);
+    return this.zustand()?.szenarien.find((s) => s.id === lauf.scenarioId);
   }
 
   /** Zeigt einen früheren Lauf, damit sich sein Undo dort starten lässt. */
@@ -109,7 +109,7 @@ export class App {
   }
 
   protected titelVon(lauf: Lauf): string {
-    return this.titel().get(lauf.szenarioId) ?? lauf.szenarioId;
+    return this.titel().get(lauf.scenarioId) ?? lauf.scenarioId;
   }
 
   protected abbrechen(lauf: Lauf): void {
@@ -146,7 +146,7 @@ export class App {
 
   /** Verschwindet ein Lauf aus der Warteschlange, hat er geendet: die Statusliste im Baum nachziehen. */
   private warteschlangeUebernehmen(q: Warteschlange): void {
-    const ids = (w: Warteschlange) => [w.aktuell, ...w.wartend].flatMap((l) => (l ? [l.id] : []));
+    const ids = (w: Warteschlange) => [w.current, ...w.waiting].flatMap((l) => (l ? [l.id] : []));
     const neu = new Set(ids(q));
     if (ids(this.warteschlange()).some((id) => !neu.has(id))) {
       this.laeufeLaden();
@@ -158,7 +158,7 @@ export class App {
   protected starten(szenario: Szenario, datenModus = false): void {
     this.gewaehlt.set(szenario);
     this.startFehler.set(false);
-    if (szenario.reversibilitaet === 'nicht-moeglich') {
+    if (szenario.reversibility === 'none') {
       this.bestaetigung.set({ szenario, datenModus });
       return;
     }
@@ -183,7 +183,7 @@ export class App {
       next: (lauf) => {
         this.historieLaden();
         this.aktiverLauf.set(lauf);
-        this.laeufe.update((l) => ({ ...l, [lauf.szenarioId]: lauf }));
+        this.laeufe.update((l) => ({ ...l, [lauf.scenarioId]: lauf }));
         this.warteschlangeLaden();
       },
       error: () => this.startFehler.set(true),
@@ -200,9 +200,9 @@ export class App {
         this.laeufe.update((aktuell) => {
           const neu = { ...aktuell };
           for (const lauf of liste) {
-            const vorhanden = neu[lauf.szenarioId];
-            if (!vorhanden || vorhanden.angelegtAm <= lauf.angelegtAm) {
-              neu[lauf.szenarioId] = lauf;
+            const vorhanden = neu[lauf.scenarioId];
+            if (!vorhanden || vorhanden.createdAt <= lauf.createdAt) {
+              neu[lauf.scenarioId] = lauf;
             }
           }
           return neu;

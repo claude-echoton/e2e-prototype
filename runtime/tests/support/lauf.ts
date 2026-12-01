@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import type { Ereignis } from '../../src/index.js';
+import type { RunEvent } from '../../src/index.js';
 
 const RUNTIME = fileURLToPath(new URL('../..', import.meta.url));
 const CLI = `${RUNTIME}node_modules/@playwright/test/cli.js`;
@@ -8,7 +8,7 @@ const REPORTER = `${RUNTIME}src/reporter.ts`;
 
 export interface LaufErgebnis {
   exitCode: number | null;
-  ereignisse: Ereignis[];
+  ereignisse: RunEvent[];
   zeilen: string[];
 }
 
@@ -33,13 +33,13 @@ export function fuehreAus(fixture: string | undefined, env: Record<string, strin
       const zeilen = ausgabe.split('\n').filter((z) => z.trim());
       const ereignisse = zeilen
         .filter((z) => z.startsWith('{"basis"'))
-        .map((z) => JSON.parse(z) as Ereignis);
+        .map((z) => JSON.parse(z) as RunEvent);
       fertig({ exitCode, ereignisse, zeilen });
     });
   });
 }
 
 export function ende(ergebnis: LaufErgebnis) {
-  const e = ergebnis.ereignisse.filter((x) => x.typ === 'ende');
+  const e = ergebnis.ereignisse.filter((x) => x.type === 'end');
   return e[e.length - 1];
 }

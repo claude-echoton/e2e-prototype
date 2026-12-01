@@ -2,5 +2,5 @@
 export const DATEN_BEREIT_MARKE = 'basis:daten-bereit';
 
 export function istDatenModus(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.BASIS_DATEN_MODUS === '1';
+  return env.BASIS_DATA_MODE === '1';
 }

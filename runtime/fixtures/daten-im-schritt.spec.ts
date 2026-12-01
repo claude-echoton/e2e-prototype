@@ -1,7 +1,7 @@
-import { test, schritt, dataReady } from '../src/index.js';
+import { test, step, dataReady } from '../src/index.js';
 
 test('dataReady im Schritt', async () => {
-  await schritt('Anlegen', async () => {
+  await step('Anlegen', async () => {
     dataReady();
   });
 });

@@ -37,20 +37,20 @@ async function undoLauf(persona: string, passwort: string) {
   const protokoll = join(verzeichnis, 'undo-protokoll.json');
   writeFileSync(
     protokoll,
-    JSON.stringify([{ nr: 1, typ: 'antrag', id: 'A1', handler: 'undo/persona.ts', params: { persona, appUrl: umgebung.appUrl } }]),
+    JSON.stringify([{ nr: 1, objectType: 'antrag', id: 'A1', handler: 'undo/persona.ts', params: { persona, appUrl: umgebung.appUrl } }]),
   );
   try {
     const ergebnis = await fuehreAus(undefined, {
       BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`,
-      BASIS_LAUF_TOKEN: 't',
-      BASIS_LAUF_ID: 'undo-lauf',
-      BASIS_UNDO_PROTOKOLL: protokoll,
-      BASIS_PAKET_PFAD: PAKET,
-      BASIS_SESSIONS_PFAD: join(verzeichnis, 'sessions'),
-      BASIS_LAUF_PFAD: verzeichnis,
+      BASIS_RUN_TOKEN: 't',
+      BASIS_RUN_ID: 'undo-lauf',
+      BASIS_UNDO_RUN_LOG: protokoll,
+      BASIS_PACKAGE_PATH: PAKET,
+      BASIS_SESSIONS_PATH: join(verzeichnis, 'sessions'),
+      BASIS_RUN_PATH: verzeichnis,
       BASIS_APP_URL: umgebung.appUrl,
       BASIS_IDP_URL: 'http://idp.invalid',
-      BASIS_PERSONAS: JSON.stringify([{ name: 'antragsteller', rolle: 'Antragsteller', benutzername: 'antragsteller', passwort }]),
+      BASIS_PERSONAS: JSON.stringify([{ name: 'antragsteller', role: 'Antragsteller', username: 'antragsteller', password: passwort }]),
     }, [`--config=${KONFIG}`]);
     return { ergebnis, ereignisse };
   } finally {
@@ -61,14 +61,14 @@ async function undoLauf(persona: string, passwort: string) {
 test('Der Undo-Lauf loggt die Persona des Eintrags ein und der Handler arbeitet in ihrer Session', async () => {
   const { ergebnis, ereignisse } = await undoLauf('antragsteller', 'geheim-antragsteller');
 
-  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
-  expect(ereignisse).toEqual([{ basis: 1, typ: 'undo-ergebnis', nr: 1, objektTyp: 'antrag', id: 'A1', status: 'zurueckgebaut' }]);
+  expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
+  expect(ereignisse).toEqual([{ basis: 1, type: 'undo-result', nr: 1, objectType: 'antrag', id: 'A1', status: 'reverted' }]);
 });
 
 test('Scheitert der Login der Persona, läuft kein Gegenschritt und der Lauf ist ein Umgebungsfehler', async () => {
   const { ergebnis, ereignisse } = await undoLauf('antragsteller', 'falsches-passwort-xyz');
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
   expect(ereignisse).toEqual([]);
   expect(JSON.stringify(ergebnis.ereignisse)).not.toContain('falsches-passwort-xyz');
 });
@@ -76,6 +76,6 @@ test('Scheitert der Login der Persona, läuft kein Gegenschritt und der Lauf ist
 test('Eine nicht konfigurierte Persona ist ein Umgebungsfehler vor dem ersten Gegenschritt', async () => {
   const { ergebnis, ereignisse } = await undoLauf('unbekannt', 'x');
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
   expect(ereignisse).toEqual([]);
 });

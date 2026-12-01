@@ -3,10 +3,10 @@ package com.echoton.basis.lauf;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum LaufStatus {
-    WARTEND("wartend"),
-    LAEUFT("laeuft"),
-    BESTANDEN("bestanden"),
-    FEHLGESCHLAGEN("fehlgeschlagen");
+    WARTEND("waiting"),
+    LAEUFT("running"),
+    BESTANDEN("passed"),
+    FEHLGESCHLAGEN("failed");
 
     private final String wert;
 

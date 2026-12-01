@@ -37,8 +37,8 @@
           <ul>
             @for (s of smoke(); track s.id) {
               <li>
-                {{ s.titel }}
-                <button type="button" class="smoke-start" [attr.aria-label]="'Smoke-Lauf starten: ' + s.titel" (click)="starten(s)">Starten</button>
+                {{ s.title }}
+                <button type="button" class="smoke-start" [attr.aria-label]="'Smoke-Lauf starten: ' + s.title" (click)="starten(s)">Starten</button>
               </li>
             }
           </ul>
@@ -62,17 +62,17 @@
         @if (!ausgelastet()) {
           <p class="leer">Kein Lauf aktiv.</p>
         }
-        @if (warteschlange().aktuell; as lauf) {
+        @if (warteschlange().current; as lauf) {
           <p class="aktuell">
-            Läuft: {{ titelVon(lauf) }}{{ lauf.modus === 'undo' ? ' (Undo)' : '' }}
+            Läuft: {{ titelVon(lauf) }}{{ lauf.mode === 'undo' ? ' (Undo)' : '' }}
             <button type="button" class="abbrechen" (click)="abbrechen(lauf)">Abbrechen</button>
           </p>
         }
-        @if (warteschlange().wartend.length > 0) {
+        @if (warteschlange().waiting.length > 0) {
           <ol class="wartend">
-            @for (lauf of warteschlange().wartend; track lauf.id) {
+            @for (lauf of warteschlange().waiting; track lauf.id) {
               <li>
-                {{ titelVon(lauf) }}{{ lauf.modus === 'undo' ? ' (Undo)' : '' }}
+                {{ titelVon(lauf) }}{{ lauf.mode === 'undo' ? ' (Undo)' : '' }}
                 <button type="button" class="abbrechen" (click)="abbrechen(lauf)">Abbrechen</button>
               </li>
             }
@@ -87,17 +87,17 @@
           <div class="offene-undo" role="status">
             <h3>Offene Undo-Einträge</h3>
             <ul>
-              @for (offen of offeneUndo(); track offen.lauf.id) {
+              @for (offen of offeneUndo(); track offen.run.id) {
                 <li>
-                  {{ titelVon(offen.lauf) }}: {{ offen.offen }} {{ offen.offen === 1 ? 'Objekt' : 'Objekte' }} nicht zurückgebaut
-                  @if (szenarioVon(offen.lauf); as szenario) {
-                    <button type="button" class="anzeigen" (click)="anzeigen(szenario, offen.lauf)">Anzeigen</button>
+                  {{ titelVon(offen.run) }}: {{ offen.open }} {{ offen.open === 1 ? 'Objekt' : 'Objekte' }} nicht zurückgebaut
+                  @if (szenarioVon(offen.run); as szenario) {
+                    <button type="button" class="anzeigen" (click)="anzeigen(szenario, offen.run)">Anzeigen</button>
                   }
-                  @if (verwerfenFuer() === offen.lauf.id) {
-                    <button type="button" class="verwerfen-bestaetigen" (click)="verwerfen(offen.lauf)">Wirklich verwerfen</button>
+                  @if (verwerfenFuer() === offen.run.id) {
+                    <button type="button" class="verwerfen-bestaetigen" (click)="verwerfen(offen.run)">Wirklich verwerfen</button>
                     <button type="button" class="verwerfen-zurueck" (click)="verwerfenFuer.set(undefined)">Zurück</button>
                   } @else {
-                    <button type="button" class="verwerfen" (click)="verwerfenFuer.set(offen.lauf.id)">Verwerfen</button>
+                    <button type="button" class="verwerfen" (click)="verwerfenFuer.set(offen.run.id)">Verwerfen</button>
                   }
                 </li>
               }
@@ -108,7 +108,7 @@
           </div>
         }
         @if (gewaehlt(); as szenario) {
-          <h2>{{ szenario.titel }}</h2>
+          <h2>{{ szenario.title }}</h2>
           @if (szenario.tags.length > 0) {
             <p class="tags">Tags: {{ szenario.tags.join(', ') }}</p>
           }
@@ -124,20 +124,20 @@
             </div>
             }
           }
-          <p class="reversibilitaet-detail">Rückbau: {{ reversibilitaetText[szenario.reversibilitaet] }}</p>
-          @if (!szenario.verfuegbar) {
-            <p class="nicht-verfuegbar" role="status">Nicht verfügbar: {{ szenario.nichtVerfuegbarGrund }}</p>
+          <p class="reversibilitaet-detail">Rückbau: {{ reversibilitaetText[szenario.reversibility] }}</p>
+          @if (!szenario.available) {
+            <p class="nicht-verfuegbar" role="status">Nicht verfügbar: {{ szenario.unavailableReason }}</p>
           }
           @if (startFehler()) {
             <p role="alert">Der Lauf konnte nicht gestartet werden.</p>
           }
           @if (aktiverLauf(); as lauf) {
-            @if (lauf.szenarioId === szenario.id) {
+            @if (lauf.scenarioId === szenario.id) {
               <app-laufansicht
                 [laufId]="lauf.id"
-                [szenarioId]="lauf.szenarioId"
-                [paketVersion]="lauf.paketVersion"
-                [modus]="lauf.modus"
+                [szenarioId]="lauf.scenarioId"
+                [paketVersion]="lauf.packageVersion"
+                [modus]="lauf.mode"
                 (beendet)="laufEnde()"
                 (undoGestartet)="undoGestartet($event)"
                 (undoVerworfen)="offeneUndoLaden()"

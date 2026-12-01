@@ -1,26 +1,26 @@
 /** Version des Ereignis-Formats zwischen Runtime und Backend (ADR 0001). */
-export const EREIGNIS_VERSION = 1;
+export const EVENT_VERSION = 1;
 
-export type Fehlerklasse = 'assertion' | 'umgebung' | 'tool';
+export type ErrorClass = 'assertion' | 'environment' | 'tool';
 
-export type Ereignis =
-  | { basis: 1; typ: 'start' }
-  | { basis: 1; typ: 'schritt'; name: string; status: 'gestartet' | 'ok' | 'fehler'; dauerMs?: number }
-  | { basis: 1; typ: 'log'; quelle: 'stdout' | 'stderr'; text: string }
+export type RunEvent =
+  | { basis: 1; type: 'start' }
+  | { basis: 1; type: 'step'; name: string; status: 'started' | 'ok' | 'error'; durationMs?: number }
+  | { basis: 1; type: 'log'; source: 'stdout' | 'stderr'; text: string }
   | {
       basis: 1;
-      typ: 'undo-ergebnis';
+      type: 'undo-result';
       nr: number;
-      objektTyp: string;
+      objectType: string;
       id: string;
-      status: 'zurueckgebaut' | 'uebersprungen' | 'fehlgeschlagen';
-      meldung?: string;
+      status: 'reverted' | 'skipped' | 'failed';
+      message?: string;
     }
-  | { basis: 1; typ: 'ergebnis'; art: 'id' | 'login' | 'link'; name: string; wert: string }
-  | { basis: 1; typ: 'ende'; status: 'bestanden' }
-  | { basis: 1; typ: 'ende'; status: 'fehlgeschlagen'; fehler: { klasse: Fehlerklasse; nachricht: string } };
+  | { basis: 1; type: 'result'; kind: 'id' | 'login' | 'link'; name: string; value: string }
+  | { basis: 1; type: 'end'; status: 'passed' }
+  | { basis: 1; type: 'end'; status: 'failed'; error: { errorClass: ErrorClass; message: string } };
 
 /** Eine JSON-Zeile des Reporters auf stdout. */
-export function ereignisZeile(ereignis: Ereignis): string {
+export function ereignisZeile(ereignis: RunEvent): string {
   return JSON.stringify(ereignis) + '\n';
 }

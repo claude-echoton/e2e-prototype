@@ -9,9 +9,9 @@ import { fakeEventSourceBereitstellen } from './testen';
 
 function lauf(id: string, extra: Partial<Lauf> = {}): Lauf {
   return {
-    id, szenarioId: 'a', szenarioVersion: 'abc123def456', paketVersion: '1.2.3', name: 'Maria', datenModus: false, status: 'bestanden',
-    fehlerklasse: null, fehlermeldung: null, angelegtAm: '2026-12-01T08:30:00Z', gestartetAm: null, beendetAm: null,
-    modus: 'lauf', undoVon: null,
+    id, scenarioId: 'a', scenarioVersion: 'abc123def456', packageVersion: '1.2.3', name: 'Maria', dataMode: false, status: 'passed',
+    errorClass: null, errorMessage: null, createdAt: '2026-12-01T08:30:00Z', startedAt: null, finishedAt: null,
+    mode: 'run', undoOf: null,
     ...extra,
   };
 }
@@ -19,7 +19,7 @@ function lauf(id: string, extra: Partial<Lauf> = {}): Lauf {
 describe('Historie', () => {
   it('zeigt Ergebnis, Zeitpunkt, Name sowie Szenario- und Paketversion', () => {
     const fixture = TestBed.createComponent(Historie);
-    fixture.componentRef.setInput('laeufe', [lauf('1'), lauf('2', { name: null, szenarioVersion: null, status: 'fehlgeschlagen' })]);
+    fixture.componentRef.setInput('laeufe', [lauf('1'), lauf('2', { name: null, scenarioVersion: null, status: 'failed' })]);
     fixture.componentRef.setInput('titel', new Map([['a', 'Antrag anlegen']]));
     fixture.detectChanges();
     const zeilen = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')).map((z) =>
@@ -56,10 +56,10 @@ describe('Historie in der App', () => {
   it('lädt die Historie und sendet das Namensfeld beim Start', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    http.expectOne('/api/szenarien').flush([
-      { id: 'a', titel: 'Antrag anlegen', pfad: ['X', 'Y', 'Antrag anlegen'], tags: [], text: 't', datenModus: false, reversibilitaet: 'vollstaendig', verfuegbar: true, nichtVerfuegbarGrund: null },
+    http.expectOne('/api/scenarios').flush([
+      { id: 'a', title: 'Antrag anlegen', path: ['X', 'Y', 'Antrag anlegen'], tags: [], text: 't', dataMode: false, reversibility: 'full', available: true, unavailableReason: null },
     ]);
-    http.expectOne('/api/laeufe/historie').flush([lauf('alt')]);
+    http.expectOne('/api/runs/history').flush([lauf('alt')]);
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
@@ -69,10 +69,10 @@ describe('Historie in der App', () => {
     eingabe.value = '  Hans ';
     eingabe.dispatchEvent(new Event('input'));
     (dom.querySelector('button.start') as HTMLButtonElement).click();
-    const start = http.expectOne('/api/laeufe');
-    expect(start.request.body).toEqual({ szenarioId: 'a', name: 'Hans' });
-    start.flush(lauf('neu', { name: 'Hans', status: 'wartend' }));
-    http.match('/api/laeufe/historie').forEach((r) => r.flush([lauf('neu', { name: 'Hans' }), lauf('alt')]));
+    const start = http.expectOne('/api/runs');
+    expect(start.request.body).toEqual({ scenarioId: 'a', name: 'Hans' });
+    start.flush(lauf('neu', { name: 'Hans', status: 'waiting' }));
+    http.match('/api/runs/history').forEach((r) => r.flush([lauf('neu', { name: 'Hans' }), lauf('alt')]));
     fixture.detectChanges();
     expect(dom.querySelectorAll('.historie tbody tr').length).toBe(2);
   });
@@ -80,6 +80,6 @@ describe('Historie in der App', () => {
   it('startet ohne Name, wenn das Feld leer oder blank ist', () => {
     const service = TestBed.inject(LaufService);
     service.starten('a', '   ').subscribe();
-    expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a' });
+    expect(http.expectOne('/api/runs').request.body).toEqual({ scenarioId: 'a' });
   });
 });

@@ -24,20 +24,20 @@ docker run -d --name basis -p 127.0.0.1:8080:8080 \
 
 Das Tool spricht nur HTTP (Port 8080) und darf nicht ohne TLS erreichbar sein, denn Basic Auth überträgt Zugangsdaten im Klartext.
 Der Betreiber stellt TLS vor dem Container sicher (Reverse Proxy oder Ingress). Den Container nur an `127.0.0.1` oder ein internes Netz binden.
-Der Proxy muss den SSE-Strom `GET /api/laeufe/<id>/ereignisse` ohne Puffern durchreichen (bei nginx `proxy_buffering off`)
+Der Proxy muss den SSE-Strom `GET /api/runs/<id>/events` ohne Puffern durchreichen (bei nginx `proxy_buffering off`)
 und `/q/health` weiterleiten dürfen.
 
 ## Volumes
 
 | Pfad | Zugriff | Inhalt |
 |---|---|---|
-| `/data` | lesen und schreiben | `db.sqlite`, `runs/<lauf-id>/`, `sessions/` (Sessions der Personas, nur für den Container-Benutzer lesbar) |
+| `/data` | lesen und schreiben | `db.sqlite`, `runs/<run-id>/`, `sessions/` (Sessions der Personas, nur für den Container-Benutzer lesbar) |
 | `/config` | schreibgeschützt | `config.yaml` |
 | `/run/secrets` | schreibgeschützt | Secret-Dateien (optional) |
 
 - `/data` gehört dem Container-Benutzer `pwuser` (UID 1000). Bei einem Bind-Mount muss das Host-Verzeichnis für ihn schreibbar sein.
 - `/data` sichern, wenn die Historie erhalten bleiben soll. Offene Undo-Einträge liegen dort und bleiben nach einem Update ausführbar.
-- Die Aufbewahrung ist in der Konfiguration einstellbar (`retentionTage`, Default 30). Danach werden beendete Läufe samt Dateien gelöscht, Läufe mit offenen Undo-Einträgen bleiben.
+- Die Aufbewahrung ist in der Konfiguration einstellbar (`retentionDays`, Default 30). Danach werden beendete Läufe samt Dateien gelöscht, Läufe mit offenen Undo-Einträgen bleiben.
 
 ## Konfiguration und Secrets
 
@@ -74,3 +74,7 @@ Beim Start prüft das Tool das neue Paket:
 - Offene Undo-Einträge bleiben nach dem Update ausführbar, solange ihr Handler im neuen Paket liegt.
 
 Während eines laufenden Szenarios nicht aktualisieren: Der Lauf bricht beim Stoppen ab und zählt als Fehlschlag.
+
+## Hinweis zur Umstellung auf englische Namen
+
+Die Flyway-Migrationen V1 bis V6 wurden in place umgeschrieben (Tabellen `run`, `run_event`, `run_log`), weil es noch keine Veröffentlichung gibt. Eine lokale oder Test-Instanz mit einer älteren `db.sqlite` startet nicht (Flyway-Validierung): das Volume `/data` vorher löschen.

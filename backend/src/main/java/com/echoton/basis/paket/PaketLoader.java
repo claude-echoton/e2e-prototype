@@ -29,40 +29,40 @@ public class PaketLoader {
             throw new PaketFehler("Testpaket ungültig: manifest.yaml fehlt in " + verzeichnis.toAbsolutePath());
         }
         JsonNode manifest = lesen(manifestDatei);
-        String name = pflichtText(manifest.path("paket"), "name", "paket.name");
-        String version = pflichtText(manifest.path("paket"), "version", "paket.version");
+        String name = pflichtText(manifest.path("package"), "name", "package.name");
+        String version = pflichtText(manifest.path("package"), "version", "package.version");
         String runtime = runtimePruefen(pflichtText(manifest, "runtime", "runtime"), runtimeVersion);
-        JsonNode szenarienKnoten = manifest.path("szenarien");
+        JsonNode szenarienKnoten = manifest.path("scenarios");
         if (!szenarienKnoten.isArray()) {
-            throw new PaketFehler("Manifest ungültig: 'szenarien' muss eine Liste sein");
+            throw new PaketFehler("Manifest ungültig: 'scenarios' muss eine Liste sein");
         }
         List<Szenario> szenarien = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         int index = 0;
         for (JsonNode knoten : szenarienKnoten) {
-            String ort = "szenarien[" + index++ + "]";
+            String ort = "scenarios[" + index++ + "]";
             String id = pflichtText(knoten, "id", ort + ".id");
             if (!ids.add(id)) {
                 throw new PaketFehler("Manifest ungültig: Szenario-ID '" + id + "' kommt doppelt vor");
             }
             ort = "Szenario '" + id + "'";
-            String titel = pflichtText(knoten, "titel", ort + ": titel");
-            List<String> pfad = textListe(knoten.path("pfad"), ort + ": pfad", true);
+            String titel = pflichtText(knoten, "title", ort + ": title");
+            List<String> pfad = textListe(knoten.path("path"), ort + ": path", true);
             List<String> tags = textListe(knoten.path("tags"), ort + ": tags", false);
             String textPfad = pflichtText(knoten, "text", ort + ": text");
             String spec = knoten.path("spec").isMissingNode() ? null : pflichtText(knoten, "spec", ort + ": spec");
             if (spec != null) {
                 paketDatei(verzeichnis, spec, "Code-Datei", ort);
             }
-            Integer zeitlimit = zeitlimitMinuten(knoten.path("zeitlimitMinuten"), ort);
-            boolean datenModus = datenModus(knoten.path("datenModus"), ort);
+            Integer zeitlimit = timeLimitMinutes(knoten.path("timeLimitMinutes"), ort);
+            boolean datenModus = dataMode(knoten.path("dataMode"), ort);
             Freigabe status = freigabe(knoten.path("status"), ort);
             String text = szenariotext(verzeichnis, textPfad, ort);
             String textHash = textHash(knoten.path("textHash"), ort);
             boolean veraltet = textHash != null && !Textversion.hash(text).startsWith(textHash);
             szenarien.add(new Szenario(id, titel, pfad, tags, text, spec, zeitlimit, datenModus,
-                    reversibilitaet(knoten.path("reversibilitaet"), ort),
-                    voraussetzungen(knoten.path("voraussetzungen"), ort), status, textHash, veraltet));
+                    reversibilitaet(knoten.path("reversibility"), ort),
+                    voraussetzungen(knoten.path("prerequisites"), ort), status, textHash, veraltet));
         }
         return new Testpaket(name, version, runtime, List.copyOf(szenarien));
     }
@@ -113,7 +113,7 @@ public class PaketLoader {
         Reversibilitaet wert = knoten.isTextual() ? Reversibilitaet.von(knoten.asText()) : null;
         if (wert == null) {
             throw new PaketFehler("Manifest ungültig: " + ort
-                    + ": reversibilitaet muss vollstaendig, teilweise oder nicht-moeglich sein");
+                    + ": reversibility muss full, partial oder none sein");
         }
         return wert;
     }
@@ -123,33 +123,33 @@ public class PaketLoader {
             return Voraussetzungen.KEINE;
         }
         if (!knoten.isObject()) {
-            throw new PaketFehler("Manifest ungültig: " + ort + ": voraussetzungen muss eine Map sein");
+            throw new PaketFehler("Manifest ungültig: " + ort + ": prerequisites muss eine Map sein");
         }
-        JsonNode datenbank = knoten.path("datenbank");
+        JsonNode datenbank = knoten.path("database");
         if (!datenbank.isMissingNode() && !datenbank.isNull() && !datenbank.isBoolean()) {
-            throw new PaketFehler("Manifest ungültig: " + ort + ": voraussetzungen.datenbank muss true oder false sein");
+            throw new PaketFehler("Manifest ungültig: " + ort + ": prerequisites.database muss true oder false sein");
         }
-        return new Voraussetzungen(textListe(knoten.path("personas"), ort + ": voraussetzungen.personas", false),
-                textListe(knoten.path("stammdaten"), ort + ": voraussetzungen.stammdaten", false),
+        return new Voraussetzungen(textListe(knoten.path("personas"), ort + ": prerequisites.personas", false),
+                textListe(knoten.path("masterData"), ort + ": prerequisites.masterData", false),
                 datenbank.asBoolean(false));
     }
 
-    private boolean datenModus(JsonNode knoten, String ort) {
+    private boolean dataMode(JsonNode knoten, String ort) {
         if (knoten.isMissingNode() || knoten.isNull()) {
             return true;
         }
         if (!knoten.isBoolean()) {
-            throw new PaketFehler("Manifest ungültig: " + ort + ": datenModus muss true oder false sein");
+            throw new PaketFehler("Manifest ungültig: " + ort + ": dataMode muss true oder false sein");
         }
         return knoten.asBoolean();
     }
 
-    private Integer zeitlimitMinuten(JsonNode knoten, String ort) {
+    private Integer timeLimitMinutes(JsonNode knoten, String ort) {
         if (knoten.isMissingNode() || knoten.isNull()) {
             return null;
         }
         if (!knoten.isInt() || knoten.asInt() < 1) {
-            throw new PaketFehler("Manifest ungültig: " + ort + ": zeitlimitMinuten muss eine ganze Zahl ab 1 sein");
+            throw new PaketFehler("Manifest ungültig: " + ort + ": timeLimitMinutes muss eine ganze Zahl ab 1 sein");
         }
         return knoten.asInt();
     }

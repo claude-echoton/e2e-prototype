@@ -42,19 +42,19 @@ class ReportBuilderTest {
     private final ObjectMapper json = new ObjectMapper();
 
     private Lauf lauf() {
-        return new Lauf("lauf-1", "antrag-anlegen", "abc", "1.2.3", "Maria", false, LaufStatus.FEHLGESCHLAGEN,
+        return new Lauf("run-1", "antrag-anlegen", "abc", "1.2.3", "Maria", false, LaufStatus.FEHLGESCHLAGEN,
                 Fehlerklasse.ASSERTION, "Status weicht ab, Passwort " + PASSWORT, Instant.parse("2026-12-01T10:00:00Z"),
                 Instant.parse("2026-12-01T10:00:01Z"), Instant.parse("2026-12-01T10:00:05Z"));
     }
 
     private List<LaufEreignis> ereignisse() {
         return List.of(
-                new LaufEreignis(1, Instant.parse("2026-12-01T10:00:02Z"), "schritt",
-                        "{\"basis\":1,\"typ\":\"schritt\",\"name\":\"Antrag anlegen\",\"status\":\"gestartet\"}"),
-                new LaufEreignis(2, Instant.parse("2026-12-01T10:00:03Z"), "schritt",
-                        "{\"basis\":1,\"typ\":\"schritt\",\"name\":\"Antrag anlegen\",\"status\":\"fehler\",\"dauerMs\":42}"),
+                new LaufEreignis(1, Instant.parse("2026-12-01T10:00:02Z"), "step",
+                        "{\"basis\":1,\"type\":\"step\",\"name\":\"Antrag anlegen\",\"status\":\"started\"}"),
+                new LaufEreignis(2, Instant.parse("2026-12-01T10:00:03Z"), "step",
+                        "{\"basis\":1,\"type\":\"step\",\"name\":\"Antrag anlegen\",\"status\":\"error\",\"durationMs\":42}"),
                 new LaufEreignis(3, Instant.parse("2026-12-01T10:00:03Z"), "log",
-                        "{\"basis\":1,\"typ\":\"log\",\"quelle\":\"stderr\",\"text\":\"Login mit " + PASSWORT
+                        "{\"basis\":1,\"type\":\"log\",\"source\":\"stderr\",\"text\":\"Login mit " + PASSWORT
                                 + " und Authorization: Basic " + BASIC_BASE64 + "\"}"));
     }
 
@@ -101,10 +101,10 @@ class ReportBuilderTest {
     }
 
     private void artefakteAnlegen() throws IOException {
-        Path ergebnis = Files.createDirectories(laufPfad.resolve("ergebnis/antrag-anlegen-chromium"));
+        Path ergebnis = Files.createDirectories(laufPfad.resolve("output/antrag-anlegen-chromium"));
         Files.write(ergebnis.resolve("test-failed-1.png"), PNG);
         Files.write(ergebnis.resolve("trace.zip"), traceArchiv());
-        Files.writeString(laufPfad.resolve("ergebnis/storageState.json"), "{\"cookies\":[{\"name\":\"sid\"}]}");
+        Files.writeString(laufPfad.resolve("output/storageState.json"), "{\"cookies\":[{\"name\":\"sid\"}]}");
         Files.writeString(ergebnis.resolve("antragsteller-storageState.json"), "{\"cookies\":[]}");
     }
 
@@ -112,22 +112,22 @@ class ReportBuilderTest {
     void zipEnthaeltEckdatenSchritteLogsUndUmgebung() throws IOException {
         Map<String, byte[]> zip = bauen();
 
-        JsonNode bericht = json.readTree(zip.get("bericht.json"));
-        assertEquals("antrag-anlegen", bericht.path("szenarioId").asText());
-        assertEquals("abc123", bericht.path("szenarioVersion").asText());
-        assertEquals("1.2.3", bericht.path("paketVersion").asText());
-        assertEquals("assertion", bericht.path("fehlerklasse").asText());
-        assertTrue(bericht.path("fehlermeldung").asText().startsWith("Status weicht ab"));
-        assertTrue(text(zip, "schritte.txt").contains("fehler Antrag anlegen (42 ms)"));
+        JsonNode bericht = json.readTree(zip.get("report.json"));
+        assertEquals("antrag-anlegen", bericht.path("scenarioId").asText());
+        assertEquals("abc123", bericht.path("scenarioVersion").asText());
+        assertEquals("1.2.3", bericht.path("packageVersion").asText());
+        assertEquals("assertion", bericht.path("errorClass").asText());
+        assertTrue(bericht.path("errorMessage").asText().startsWith("Status weicht ab"));
+        assertTrue(text(zip, "steps.txt").contains("error Antrag anlegen (42 ms)"));
         assertTrue(text(zip, "logs.txt").contains("[stderr] Login mit"));
-        assertEquals("https://app.example", json.readTree(zip.get("umgebung.json")).path("appUrl").asText());
+        assertEquals("https://app.example", json.readTree(zip.get("environment.json")).path("appUrl").asText());
     }
 
     @Test
     void passwoerterUndBasicAuthSindInTextenMaskiert() throws IOException {
         Map<String, byte[]> zip = bauen();
 
-        for (String name : List.of("bericht.json", "logs.txt")) {
+        for (String name : List.of("report.json", "logs.txt")) {
             String t = text(zip, name);
             assertFalse(t.contains(PASSWORT), name);
             assertFalse(t.contains(BASIC_BASE64), name);

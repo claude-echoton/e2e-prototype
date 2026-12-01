@@ -8,37 +8,37 @@
           [attr.aria-current]="gewaehlt()?.id === szenario.id ? 'true' : null"
           (click)="wahl.emit(szenario)"
         >
-          {{ szenario.titel }}
+          {{ szenario.title }}
         </button>
-        <span class="reversibilitaet" [attr.data-reversibilitaet]="szenario.reversibilitaet">{{ reversibilitaetText[szenario.reversibilitaet] }}</span>
+        <span class="reversibilitaet" [attr.data-reversibilitaet]="szenario.reversibility">{{ reversibilitaetText[szenario.reversibility] }}</span>
         @if (szenario.status === 'draft') {
           <span class="markierung draft">Entwurf</span>
         }
-        @if (szenario.veraltet) {
+        @if (szenario.outdated) {
           <span class="markierung veraltet" title="Der Szenariotext hat sich seit der Erstellung des Codes geändert">Code veraltet</span>
         }
         @if (szenario.tags.includes('smoke')) {
           <span class="smoke">Smoke-Lauf, empfohlen als erster Lauf</span>
         }
-        @if (!szenario.verfuegbar) {
-          <span class="nicht-verfuegbar">nicht verfügbar: {{ szenario.nichtVerfuegbarGrund }}</span>
+        @if (!szenario.available) {
+          <span class="nicht-verfuegbar">nicht verfügbar: {{ szenario.unavailableReason }}</span>
         }
         @if (laeufe()[szenario.id]; as lauf) {
           <span class="lauf-info" [attr.data-status]="lauf.status">
-            {{ statusText[lauf.status] }}{{ lauf.datenModus ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ lauf.angelegtAm | date: 'dd.MM.yyyy HH:mm' }}
+            {{ statusText[lauf.status] }}{{ lauf.dataMode ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ lauf.createdAt | date: 'dd.MM.yyyy HH:mm' }}
           </span>
         } @else {
           <span class="lauf-info">noch nicht gelaufen</span>
         }
-        <button type="button" class="start" [disabled]="!szenario.verfuegbar" [attr.aria-label]="'Szenario starten: ' + szenario.titel" (click)="start.emit(szenario)">
+        <button type="button" class="start" [disabled]="!szenario.available" [attr.aria-label]="'Szenario starten: ' + szenario.title" (click)="start.emit(szenario)">
           Starten
         </button>
-        @if (szenario.datenModus) {
+        @if (szenario.dataMode) {
           <button
             type="button"
             class="daten-start"
-            [disabled]="!szenario.verfuegbar"
-            [attr.aria-label]="'Szenario im Daten-Modus starten: ' + szenario.titel"
+            [disabled]="!szenario.available"
+            [attr.aria-label]="'Szenario im Daten-Modus starten: ' + szenario.title"
             (click)="datenStart.emit(szenario)"
           >
             Nur Daten anlegen

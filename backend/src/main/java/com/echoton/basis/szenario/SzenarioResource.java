@@ -13,7 +13,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 
-@Path("/api/szenarien")
+@Path("/api/scenarios")
 public class SzenarioResource {
 
     @Inject
@@ -21,10 +21,10 @@ public class SzenarioResource {
     @Inject
     Voraussetzungspruefung pruefung;
 
-    /** Ein Szenario samt Verfügbarkeit in dieser Instanz; {@code nichtVerfuegbarGrund} ist {@code null}, wenn verfügbar. */
-    public record SzenarioAnsicht(String id, String titel, List<String> pfad, List<String> tags, String text,
-            boolean datenModus, Reversibilitaet reversibilitaet, Voraussetzungen voraussetzungen,
-            boolean verfuegbar, String nichtVerfuegbarGrund, Freigabe status, boolean veraltet) {
+    /** Ein Szenario samt Verfügbarkeit in dieser Instanz; {@code unavailableReason} ist {@code null}, wenn verfügbar. */
+    public record SzenarioAnsicht(String id, String title, List<String> path, List<String> tags, String text,
+            boolean dataMode, Reversibilitaet reversibility, Voraussetzungen prerequisites,
+            boolean available, String unavailableReason, Freigabe status, boolean outdated) {
     }
 
     @GET
@@ -35,7 +35,7 @@ public class SzenarioResource {
 
     private SzenarioAnsicht ansicht(Szenario s) {
         String grund = pruefung.nichtVerfuegbar(s).orElse(null);
-        return new SzenarioAnsicht(s.id(), s.titel(), s.pfad(), s.tags(), s.text(), s.datenModus(),
-                s.reversibilitaet(), s.voraussetzungen(), grund == null, grund, s.status(), s.veraltet());
+        return new SzenarioAnsicht(s.id(), s.title(), s.path(), s.tags(), s.text(), s.dataMode(),
+                s.reversibility(), s.prerequisites(), grund == null, grund, s.status(), s.outdated());
     }
 }

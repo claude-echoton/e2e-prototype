@@ -23,14 +23,14 @@ function laufEnv(
   sessionsPfad = mkdtempSync(join(tmpdir(), 'basis-sessions-')),
 ): Record<string, string> {
   return {
-    BASIS_LAUF_ID: 'lauf-test',
+    BASIS_RUN_ID: 'lauf-test',
     BASIS_APP_URL: appUrl,
     BASIS_IDP_URL: 'http://idp.invalid',
-    BASIS_SESSIONS_PFAD: sessionsPfad,
-    BASIS_LAUF_PFAD: mkdtempSync(join(tmpdir(), 'basis-lauf-')),
+    BASIS_SESSIONS_PATH: sessionsPfad,
+    BASIS_RUN_PATH: mkdtempSync(join(tmpdir(), 'basis-lauf-')),
     BASIS_PERSONAS: JSON.stringify([
-      { name: 'antragsteller', rolle: 'Antragsteller', benutzername: 'antragsteller', passwort },
-      { name: 'sachbearbeiter', rolle: 'Sachbearbeiter', benutzername: 'sachbearbeiter', passwort: 'geheim-sachbearbeiter' },
+      { name: 'antragsteller', role: 'Antragsteller', username: 'antragsteller', password: passwort },
+      { name: 'sachbearbeiter', role: 'Sachbearbeiter', username: 'sachbearbeiter', password: 'geheim-sachbearbeiter' },
     ]),
   };
 }
@@ -38,12 +38,12 @@ function laufEnv(
 test('Szenario meldet sich über die OIDC-Maske an und besteht', async () => {
   const ergebnis = await fuehreAus('login.spec.ts', laufEnv());
 
-  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+  expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
   expect(ergebnis.exitCode).toBe(0);
-  expect(ergebnis.ereignisse.filter((e) => e.typ === 'schritt').map((e) => `${(e as { name: string }).name}:${(e as { status: string }).status}`)).toEqual([
-    'Als antragsteller anmelden:gestartet',
+  expect(ergebnis.ereignisse.filter((e) => e.type === 'step').map((e) => `${(e as { name: string }).name}:${(e as { status: string }).status}`)).toEqual([
+    'Als antragsteller anmelden:started',
     'Als antragsteller anmelden:ok',
-    'Startseite zeigt den Benutzer:gestartet',
+    'Startseite zeigt den Benutzer:started',
     'Startseite zeigt den Benutzer:ok',
   ]);
 });
@@ -52,95 +52,95 @@ test('Falsches Passwort ist ein Umgebungsfehler und das Passwort steht nicht in 
   const ergebnis = await fuehreAus('login.spec.ts', laufEnv('falsches-passwort-xyz'));
 
   const e = ende(ergebnis);
-  expect(e).toMatchObject({ typ: 'ende', status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(e).toMatchObject({ type: 'end', status: 'failed', error: { errorClass: 'environment' } });
   expect(JSON.stringify(ergebnis.ereignisse)).not.toContain('falsches-passwort-xyz');
 });
 
 test('Nicht erreichbare App ist ein Umgebungsfehler', async () => {
   const ergebnis = await fuehreAus('login.spec.ts', laufEnv('x', 'http://127.0.0.1:1'));
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
 });
 
 test('Unbekannte Persona ist ein Umgebungsfehler (Voraussetzung)', async () => {
   const ergebnis = await fuehreAus('login-persona-unbekannt.spec.ts', laufEnv());
 
   const e = ende(ergebnis);
-  expect(e).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(e).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
   expect(JSON.stringify(e)).toContain('Voraussetzung nicht erfüllt');
 });
 
 test('Eine Persona außerhalb der Manifest-Deklaration endet als Umgebungsfehler vor dem Login', async () => {
   const env = laufEnv();
-  const ergebnis = await fuehreAus('login.spec.ts', { ...env, BASIS_PERSONAS_DEKLARIERT: JSON.stringify(['sachbearbeiter']) });
+  const ergebnis = await fuehreAus('login.spec.ts', { ...env, BASIS_PERSONAS_DECLARED: JSON.stringify(['sachbearbeiter']) });
 
   expect(ende(ergebnis)).toMatchObject({
-    status: 'fehlgeschlagen',
-    fehler: { klasse: 'umgebung', nachricht: expect.stringContaining('Voraussetzung nicht erfüllt: Persona antragsteller nicht im Manifest deklariert') },
+    status: 'failed',
+    error: { errorClass: 'environment', message: expect.stringContaining('Voraussetzung nicht erfüllt: Persona antragsteller nicht im Manifest deklariert') },
   });
-  expect(existsSync(join(env.BASIS_SESSIONS_PFAD, 'antragsteller.json'))).toBe(false);
+  expect(existsSync(join(env.BASIS_SESSIONS_PATH, 'antragsteller.json'))).toBe(false);
 });
 
 test('Auch personas() prüft die Manifest-Deklaration, bevor eine Persona eingeloggt wird', async () => {
   const env = laufEnv();
-  const ergebnis = await fuehreAus('personas-wechsel.spec.ts', { ...env, BASIS_PERSONAS_DEKLARIERT: '[]' });
+  const ergebnis = await fuehreAus('personas-wechsel.spec.ts', { ...env, BASIS_PERSONAS_DECLARED: '[]' });
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
-  expect(existsSync(join(env.BASIS_SESSIONS_PFAD, 'antragsteller.json'))).toBe(false);
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
+  expect(existsSync(join(env.BASIS_SESSIONS_PATH, 'antragsteller.json'))).toBe(false);
 });
 
 test('Eine im Manifest deklarierte Persona meldet sich an', async () => {
-  const ergebnis = await fuehreAus('login.spec.ts', { ...laufEnv(), BASIS_PERSONAS_DEKLARIERT: JSON.stringify(['antragsteller']) });
+  const ergebnis = await fuehreAus('login.spec.ts', { ...laufEnv(), BASIS_PERSONAS_DECLARED: JSON.stringify(['antragsteller']) });
 
-  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+  expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
 });
 
 test('Exception im Szenariocode ist ein Tool-Fehler', async () => {
   const ergebnis = await fuehreAus('tool-fehler.spec.ts', laufEnv());
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
   expect(JSON.stringify(ende(ergebnis))).toContain('Kaputter Szenariocode');
 });
 
 test('Fehlender Selektor ist ein Tool-Fehler', async () => {
   const ergebnis = await fuehreAus('selektor-fehler.spec.ts', laufEnv());
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
 });
 
 test('Playwright-Zeitlimit des Tests ist ein Umgebungsfehler', async () => {
   const ergebnis = await fuehreAus('zeitlimit.spec.ts', laufEnv(), ['--timeout=500']);
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
 });
 
 test('Eine Datei ohne Test ist ein Tool-Fehler', async () => {
   const ergebnis = await fuehreAus('leer.spec.ts', laufEnv());
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
 });
 
 test('Szenario wechselt nacheinander zwischen zwei Personas', async () => {
   const sessionsPfad = mkdtempSync(join(tmpdir(), 'basis-sessions-'));
   const ergebnis = await fuehreAus('personas-wechsel.spec.ts', laufEnv(undefined, undefined, sessionsPfad));
 
-  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+  expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
   expect(readdirSync(sessionsPfad).sort()).toEqual(['antragsteller.json', 'sachbearbeiter.json']);
 });
 
 test('Eine nicht deklarierte Persona ist ein Tool-Fehler', async () => {
   const ergebnis = await fuehreAus('personas-nicht-deklariert.spec.ts', laufEnv());
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
 });
 
 test('Die Sessions landen nicht im Lauf-Ergebnis', async () => {
   const env = laufEnv();
   const ergebnis = await fuehreAus('personas-wechsel.spec.ts', env);
 
-  const cookie = JSON.parse(readFileSync(join(env.BASIS_SESSIONS_PFAD, 'antragsteller.json'), 'utf8')).cookies[0].value;
+  const cookie = JSON.parse(readFileSync(join(env.BASIS_SESSIONS_PATH, 'antragsteller.json'), 'utf8')).cookies[0].value;
   expect(JSON.stringify(ergebnis.zeilen)).not.toContain(cookie);
-  expect(readdirSync(env.BASIS_LAUF_PFAD)).toEqual([]);
+  expect(readdirSync(env.BASIS_RUN_PATH)).toEqual([]);
 });
 
 test('Beispielszenario registriert den Undo-Eintrag, bevor es weiterläuft', async () => {
@@ -160,17 +160,17 @@ test('Beispielszenario registriert den Undo-Eintrag, bevor es weiterläuft', asy
     const ergebnis = await fuehreAus('undo.spec.ts', {
       ...laufEnv(),
       BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`,
-      BASIS_LAUF_TOKEN: 'geheim-token',
+      BASIS_RUN_TOKEN: 'geheim-token',
     });
 
-    expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+    expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
     expect(empfangen).toEqual([
       {
-        url: '/intern/laeufe/lauf-test/undo',
+        url: '/internal/runs/lauf-test/undo',
         auth: 'Bearer geheim-token',
         body: JSON.stringify({
           basis: 1,
-          typ: 'antrag',
+          objectType: 'antrag',
           id: '4711',
           handler: 'undo/antrag.ts',
           params: { antragId: '4711', persona: 'antragsteller' },
@@ -183,9 +183,9 @@ test('Beispielszenario registriert den Undo-Eintrag, bevor es weiterläuft', asy
 });
 
 test('Scheitert registerUndo, scheitert das Szenario als Tool-Fehler', async () => {
-  const ergebnis = await fuehreAus('undo.spec.ts', { ...laufEnv(), BASIS_LOOPBACK_URL: 'http://127.0.0.1:1', BASIS_LAUF_TOKEN: 'x' });
+  const ergebnis = await fuehreAus('undo.spec.ts', { ...laufEnv(), BASIS_LOOPBACK_URL: 'http://127.0.0.1:1', BASIS_RUN_TOKEN: 'x' });
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
 });
 
 async function mitLoopback<T>(fn: (env: Record<string, string>, ergebnisse: Record<string, string>[]) => Promise<T>): Promise<T> {
@@ -201,7 +201,7 @@ async function mitLoopback<T>(fn: (env: Record<string, string>, ergebnisse: Reco
   await new Promise<void>((fertig) => backend.listen(0, '127.0.0.1', fertig));
   const port = (backend.address() as { port: number }).port;
   try {
-    return await fn({ BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`, BASIS_LAUF_TOKEN: 'geheim-token' }, ergebnisse);
+    return await fn({ BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`, BASIS_RUN_TOKEN: 'geheim-token' }, ergebnisse);
   } finally {
     backend.close();
   }
@@ -209,14 +209,14 @@ async function mitLoopback<T>(fn: (env: Record<string, string>, ergebnisse: Reco
 
 test('Beispielszenario mit Daten-Modus endet gegen die Dummy-App an dataReady', async () => {
   await mitLoopback(async (loopback, ergebnisse) => {
-    const ergebnis = await fuehreAus('daten-dummy-app.spec.ts', { ...laufEnv(), ...loopback, BASIS_DATEN_MODUS: '1' });
+    const ergebnis = await fuehreAus('daten-dummy-app.spec.ts', { ...laufEnv(), ...loopback, BASIS_DATA_MODE: '1' });
 
-    expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+    expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
     expect(ergebnis.exitCode).toBe(0);
-    expect(ergebnis.ereignisse.filter((e) => e.typ === 'schritt').map((e) => (e as { name: string }).name)).not.toContain(
+    expect(ergebnis.ereignisse.filter((e) => e.type === 'step').map((e) => (e as { name: string }).name)).not.toContain(
       'Startseite zeigt den Benutzer',
     );
-    expect(ergebnisse.map((e) => `${e.art}:${e.wert}`)).toEqual(['login:antragsteller', `link:${umgebung.appUrl}`]);
+    expect(ergebnisse.map((e) => `${e.kind}:${e.value}`)).toEqual(['login:antragsteller', `link:${umgebung.appUrl}`]);
   });
 });
 
@@ -224,8 +224,8 @@ test('Beispielszenario mit Daten-Modus läuft im normalen Modus bis zum Ende', a
   await mitLoopback(async (loopback) => {
     const ergebnis = await fuehreAus('daten-dummy-app.spec.ts', { ...laufEnv(), ...loopback });
 
-    expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
-    expect(ergebnis.ereignisse.filter((e) => e.typ === 'schritt').map((e) => (e as { name: string }).name)).toContain(
+    expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
+    expect(ergebnis.ereignisse.filter((e) => e.type === 'step').map((e) => (e as { name: string }).name)).toContain(
       'Startseite zeigt den Benutzer',
     );
   });

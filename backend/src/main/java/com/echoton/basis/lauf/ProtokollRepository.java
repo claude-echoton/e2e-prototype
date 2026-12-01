@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
 
-/** Lauf-Protokoll in SQLite (ADR 0002). */
+/** Lauf-Protokoll (Tabelle run_log) in SQLite (ADR 0002). */
 @ApplicationScoped
 public class ProtokollRepository {
 
@@ -35,7 +35,7 @@ public class ProtokollRepository {
                 try {
                     int nr;
                     try (PreparedStatement s = c.prepareStatement(
-                            "SELECT COALESCE(MAX(nr), 0) + 1 FROM lauf_undo WHERE lauf_id = ?")) {
+                            "SELECT COALESCE(MAX(nr), 0) + 1 FROM run_log WHERE run_id = ?")) {
                         s.setString(1, laufId);
                         try (ResultSet r = s.executeQuery()) {
                             r.next();
@@ -43,8 +43,8 @@ public class ProtokollRepository {
                         }
                     }
                     UndoEintrag eintrag = new UndoEintrag(nr, zeit, typ, objektId, handler, params);
-                    try (PreparedStatement s = c.prepareStatement("INSERT INTO lauf_undo "
-                            + "(lauf_id, nr, zeit, typ, objekt_id, handler, params) VALUES (?,?,?,?,?,?,?)")) {
+                    try (PreparedStatement s = c.prepareStatement("INSERT INTO run_log "
+                            + "(run_id, nr, time, object_type, object_id, handler, params) VALUES (?,?,?,?,?,?,?)")) {
                         s.setString(1, laufId);
                         s.setInt(2, nr);
                         s.setString(3, zeit.toString());
@@ -70,8 +70,8 @@ public class ProtokollRepository {
     public List<UndoEintrag> laden(String laufId) {
         List<UndoEintrag> liste = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT nr, zeit, typ, objekt_id, handler, params, status, "
-                        + "meldung FROM lauf_undo WHERE lauf_id = ? ORDER BY nr")) {
+                PreparedStatement s = c.prepareStatement("SELECT nr, time, object_type, object_id, handler, params, status, "
+                        + "message FROM run_log WHERE run_id = ? ORDER BY nr")) {
             s.setString(1, laufId);
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
@@ -95,9 +95,9 @@ public class ProtokollRepository {
     public Map<String, Integer> offeneJeLauf() {
         Map<String, Integer> anzahl = new LinkedHashMap<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT u.lauf_id, COUNT(*) FROM lauf_undo u "
-                        + "JOIN lauf l ON l.id = u.lauf_id WHERE l.beendet_am IS NOT NULL AND u.status IN ('offen', 'fehlgeschlagen') "
-                        + "GROUP BY u.lauf_id ORDER BY MAX(l.angelegt_am) DESC, u.lauf_id");
+                PreparedStatement s = c.prepareStatement("SELECT u.run_id, COUNT(*) FROM run_log u "
+                        + "JOIN run l ON l.id = u.run_id WHERE l.finished_at IS NOT NULL AND u.status IN ('open', 'failed') "
+                        + "GROUP BY u.run_id ORDER BY MAX(l.created_at) DESC, u.run_id");
                 ResultSet r = s.executeQuery()) {
             while (r.next()) {
                 anzahl.put(r.getString(1), r.getInt(2));
@@ -116,8 +116,8 @@ public class ProtokollRepository {
     public List<OffenerHandler> offeneHandler() {
         List<OffenerHandler> liste = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT handler, COUNT(*), COUNT(DISTINCT lauf_id) FROM lauf_undo "
-                        + "WHERE status IN ('offen', 'fehlgeschlagen') GROUP BY handler ORDER BY handler");
+                PreparedStatement s = c.prepareStatement("SELECT handler, COUNT(*), COUNT(DISTINCT run_id) FROM run_log "
+                        + "WHERE status IN ('open', 'failed') GROUP BY handler ORDER BY handler");
                 ResultSet r = s.executeQuery()) {
             while (r.next()) {
                 liste.add(new OffenerHandler(r.getString(1), r.getInt(2), r.getInt(3)));
@@ -130,15 +130,15 @@ public class ProtokollRepository {
 
     /** Liefert {@code false}, wenn der Eintrag fehlt oder nicht offen ist. */
     public boolean ergebnisSetzen(String laufId, int nr, UndoStatus status, String meldung, Instant zeit) {
-        return aendern("UPDATE lauf_undo SET status = ?, meldung = ?, erledigt_am = ? "
-                + "WHERE lauf_id = ? AND nr = ? AND status IN ('offen', 'fehlgeschlagen')", status.wert(), meldung,
+        return aendern("UPDATE run_log SET status = ?, message = ?, resolved_at = ? "
+                + "WHERE run_id = ? AND nr = ? AND status IN ('open', 'failed')", status.wert(), meldung,
                 zeit.toString(), laufId, nr) > 0;
     }
 
     /** Verwirft alle offenen Einträge eines Laufs bewusst. Liefert die Anzahl der verworfenen Einträge. */
     public int verwerfen(String laufId, Instant zeit) {
-        return aendern("UPDATE lauf_undo SET status = ?, erledigt_am = ? "
-                + "WHERE lauf_id = ? AND status IN ('offen', 'fehlgeschlagen')", UndoStatus.VERWORFEN.wert(),
+        return aendern("UPDATE run_log SET status = ?, resolved_at = ? "
+                + "WHERE run_id = ? AND status IN ('open', 'failed')", UndoStatus.VERWORFEN.wert(),
                 zeit.toString(), laufId);
     }
 
@@ -157,8 +157,8 @@ public class ProtokollRepository {
 
     private ObjectNode ereignis(UndoEintrag e) {
         ObjectNode knoten = json.createObjectNode();
-        knoten.put("basis", Ereignis.VERSION).put("typ", "undo").put("nr", e.nr());
-        knoten.put("objektTyp", e.typ()).put("id", e.id()).put("handler", e.handler());
+        knoten.put("basis", Ereignis.VERSION).put("type", "undo").put("nr", e.nr());
+        knoten.put("objectType", e.objectType()).put("id", e.id()).put("handler", e.handler());
         knoten.set("params", e.params());
         return knoten;
     }

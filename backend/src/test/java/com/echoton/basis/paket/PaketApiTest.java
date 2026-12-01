@@ -36,12 +36,12 @@ class PaketApiTest {
 
     @Test
     void paketVerlangtZugang() {
-        given().when().get("/api/paket").then().statusCode(401);
+        given().when().get("/api/package").then().statusCode(401);
     }
 
     @Test
     void paketLiefertVersionenUndRuntime() {
-        auth().get("/api/paket").then().statusCode(200)
+        auth().get("/api/package").then().statusCode(200)
                 .body("name", equalTo("testpaket"))
                 .body("version", equalTo("1.2.3"))
                 .body("runtime", equalTo(">=0.1.0 <1.0.0"))
@@ -50,22 +50,22 @@ class PaketApiTest {
 
     @Test
     void draftIstMitDerKonfigurationSichtbar() {
-        auth().get("/api/szenarien").then().statusCode(200)
+        auth().get("/api/scenarios").then().statusCode(200)
                 .body("find { it.id == 'entwurf' }.status", equalTo("draft"))
                 .body("find { it.id == 'antrag-anlegen' }.status", equalTo("released"));
     }
 
     @Test
     void veralteterCodeIstGekennzeichnet() {
-        auth().get("/api/szenarien").then().statusCode(200)
-                .body("find { it.id == 'antrag-anlegen' }.veraltet", equalTo(false))
-                .body("find { it.id == 'antrag-genehmigen' }.veraltet", equalTo(true))
-                .body("find { it.id == 'umgebung' }.veraltet", equalTo(false));
+        auth().get("/api/scenarios").then().statusCode(200)
+                .body("find { it.id == 'antrag-anlegen' }.outdated", equalTo(false))
+                .body("find { it.id == 'antrag-genehmigen' }.outdated", equalTo(true))
+                .body("find { it.id == 'umgebung' }.outdated", equalTo(false));
     }
 
     @Test
     void textHashBleibtImmerNichtImJson() {
-        auth().get("/api/szenarien").then().statusCode(200)
+        auth().get("/api/scenarios").then().statusCode(200)
                 .body("[0].textHash", org.hamcrest.Matchers.nullValue());
     }
 
@@ -77,20 +77,20 @@ class PaketApiTest {
         protokoll.anhaengen(id, "antrag", "1", "undo/weg-aus-paket.ts", json.createObjectNode(), Instant.now());
         protokoll.anhaengen(id, "antrag", "2", "undo/vorhanden.ts", json.createObjectNode(), Instant.now());
         try {
-            auth().get("/api/paket").then().statusCode(200)
-                    .body("warnungen", hasItem(containsString("'undo/weg-aus-paket.ts' fehlt im Paket")))
-                    .body("warnungen", not(hasItem(containsString("undo/vorhanden.ts"))));
+            auth().get("/api/package").then().statusCode(200)
+                    .body("warnings", hasItem(containsString("'undo/weg-aus-paket.ts' fehlt im Paket")))
+                    .body("warnings", not(hasItem(containsString("undo/vorhanden.ts"))));
         } finally {
             protokoll.verwerfen(id, Instant.now());
         }
-        auth().get("/api/paket").then().statusCode(200)
-                .body("warnungen", not(hasItem(containsString("undo/weg-aus-paket.ts"))));
+        auth().get("/api/package").then().statusCode(200)
+                .body("warnings", not(hasItem(containsString("undo/weg-aus-paket.ts"))));
     }
 
     @Test
     void draftLaesstSichtbarStarten() {
-        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"entwurf\",\"bestaetigt\":true}")
-                .post("/api/laeufe").then().statusCode(202);
-        auth().get("/api/szenarien").then().body("", hasSize(20));
+        auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"entwurf\",\"confirmed\":true}")
+                .post("/api/runs").then().statusCode(202);
+        auth().get("/api/scenarios").then().body("", hasSize(20));
     }
 }

@@ -29,9 +29,9 @@ class UpdateMigrationTest {
         // Stand der ersten Auslieferung mit Protokoll: V2
         flyway(url, "2").migrate();
         try (Connection c = DriverManager.getConnection(url); Statement s = c.createStatement()) {
-            s.execute("INSERT INTO lauf (id, szenario_id, paket_version, status, angelegt_am, beendet_am) "
-                    + "VALUES ('alt', 'antrag-anlegen', '1.0.0', 'bestanden', '2026-01-01T00:00:00Z', '2026-01-01T00:01:00Z')");
-            s.execute("INSERT INTO lauf_undo (lauf_id, nr, zeit, typ, objekt_id, handler, params) "
+            s.execute("INSERT INTO run (id, scenario_id, package_version, status, created_at, finished_at) "
+                    + "VALUES ('alt', 'antrag-anlegen', '1.0.0', 'passed', '2026-01-01T00:00:00Z', '2026-01-01T00:01:00Z')");
+            s.execute("INSERT INTO run_log (run_id, nr, time, object_type, object_id, handler, params) "
                     + "VALUES ('alt', 1, '2026-01-01T00:00:30Z', 'antrag', '4711', 'undo/antrag.ts', '{\"a\":1}')");
         }
 
@@ -39,22 +39,22 @@ class UpdateMigrationTest {
 
         try (Connection c = DriverManager.getConnection(url);
                 Statement s = c.createStatement();
-                ResultSet r = s.executeQuery("SELECT objekt_id, handler, params, status, meldung, erledigt_am "
-                        + "FROM lauf_undo WHERE lauf_id = 'alt'")) {
+                ResultSet r = s.executeQuery("SELECT object_id, handler, params, status, message, resolved_at "
+                        + "FROM run_log WHERE run_id = 'alt'")) {
             assertTrue(r.next());
             assertEquals("4711", r.getString(1));
             assertEquals("undo/antrag.ts", r.getString(2));
             assertEquals("{\"a\":1}", r.getString(3));
-            assertEquals("offen", r.getString(4), "alter Eintrag gilt als offen und damit als ausführbar");
+            assertEquals("open", r.getString(4), "alter Eintrag gilt als offen und damit als ausführbar");
             assertEquals(null, r.getString(5));
             assertEquals(null, r.getString(6));
             assertFalse(r.next());
         }
         try (Connection c = DriverManager.getConnection(url);
                 Statement s = c.createStatement();
-                ResultSet r = s.executeQuery("SELECT modus, undo_von, daten_modus FROM lauf WHERE id = 'alt'")) {
+                ResultSet r = s.executeQuery("SELECT mode, undo_of, data_mode FROM run WHERE id = 'alt'")) {
             assertTrue(r.next());
-            assertEquals("lauf", r.getString(1));
+            assertEquals("run", r.getString(1));
             assertEquals(null, r.getString(2));
         }
     }
@@ -64,19 +64,19 @@ class UpdateMigrationTest {
         String url = "jdbc:sqlite:" + verzeichnis.resolve("db3.sqlite");
         flyway(url, "5").migrate();
         try (Connection c = DriverManager.getConnection(url); Statement s = c.createStatement()) {
-            s.execute("INSERT INTO lauf (id, szenario_id, paket_version, status, fehlermeldung, angelegt_am) VALUES "
-                    + "('abgebrochen', 'a', '1.0.0', 'fehlgeschlagen', 'Vom Nutzer abgebrochen', '2026-01-01T00:00:00Z'), "
-                    + "('kaputt', 'a', '1.0.0', 'fehlgeschlagen', 'Zeitlimit überschritten', '2026-01-01T00:00:00Z')");
+            s.execute("INSERT INTO run (id, scenario_id, package_version, status, error_message, created_at) VALUES "
+                    + "('abgebrochen', 'a', '1.0.0', 'failed', 'Vom Nutzer abgebrochen', '2026-01-01T00:00:00Z'), "
+                    + "('kaputt', 'a', '1.0.0', 'failed', 'Zeitlimit überschritten', '2026-01-01T00:00:00Z')");
         }
 
         flyway(url, "latest").migrate();
 
         try (Connection c = DriverManager.getConnection(url);
                 Statement s = c.createStatement();
-                ResultSet r = s.executeQuery("SELECT id, fehlerklasse FROM lauf ORDER BY id")) {
+                ResultSet r = s.executeQuery("SELECT id, error_class FROM run ORDER BY id")) {
             assertTrue(r.next());
             assertEquals("abgebrochen", r.getString(1));
-            assertEquals("abbruch", r.getString(2));
+            assertEquals("abort", r.getString(2));
             assertTrue(r.next());
             assertEquals(null, r.getString(2));
         }

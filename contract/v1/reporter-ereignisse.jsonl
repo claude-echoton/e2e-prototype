@@ -1,7 +1,7 @@
-{"basis":1,"typ":"start"}
-{"basis":1,"typ":"schritt","name":"Antrag anlegen","status":"gestartet"}
-{"basis":1,"typ":"log","quelle":"stdout","text":"Antrag 4711 angelegt"}
-{"basis":1,"typ":"schritt","name":"Antrag anlegen","status":"ok","dauerMs":0}
-{"basis":1,"typ":"schritt","name":"Status prüfen","status":"gestartet"}
-{"basis":1,"typ":"schritt","name":"Status prüfen","status":"fehler","dauerMs":0}
-{"basis":1,"typ":"ende","status":"fehlgeschlagen","fehler":{"klasse":"assertion","nachricht":"<nachricht>"}}
+{"basis":1,"type":"start"}
+{"basis":1,"type":"step","name":"Antrag anlegen","status":"started"}
+{"basis":1,"type":"log","source":"stdout","text":"Antrag 4711 angelegt"}
+{"basis":1,"type":"step","name":"Antrag anlegen","status":"ok","durationMs":0}
+{"basis":1,"type":"step","name":"Status prüfen","status":"started"}
+{"basis":1,"type":"step","name":"Status prüfen","status":"error","durationMs":0}
+{"basis":1,"type":"end","status":"failed","error":{"errorClass":"assertion","message":"<message>"}}

@@ -47,9 +47,9 @@ class UndoApiTest {
     private static Response abwarten(String id) {
         Instant frist = Instant.now().plus(Duration.ofSeconds(30));
         while (Instant.now().isBefore(frist)) {
-            Response r = auth().get("/api/laeufe/" + id);
-            String status = r.path("lauf.status");
-            if (status.equals("bestanden") || status.equals("fehlgeschlagen")) {
+            Response r = auth().get("/api/runs/" + id);
+            String status = r.path("run.status");
+            if (status.equals("passed") || status.equals("failed")) {
                 return r;
             }
             pause();
@@ -60,7 +60,7 @@ class UndoApiTest {
     private static void aufLaeuft(String id) {
         Instant frist = Instant.now().plus(Duration.ofSeconds(20));
         while (Instant.now().isBefore(frist)) {
-            if ("laeuft".equals(auth().get("/api/laeufe/" + id).path("lauf.status"))) {
+            if ("running".equals(auth().get("/api/runs/" + id).path("run.status"))) {
                 return;
             }
             pause();
@@ -77,7 +77,7 @@ class UndoApiTest {
     }
 
     private static String ereignisse(String id) {
-        return auth().accept("text/event-stream").get("/api/laeufe/" + id + "/ereignisse").then().statusCode(200)
+        return auth().accept("text/event-stream").get("/api/runs/" + id + "/events").then().statusCode(200)
                 .extract().asString();
     }
 
@@ -96,16 +96,16 @@ class UndoApiTest {
     }
 
     private static String undoStarten(String id) {
-        return auth().post("/api/laeufe/" + id + "/undo").then().statusCode(202)
-                .header("Location", containsString("/api/laeufe/")).body("modus", equalTo("undo"))
-                .body("undoVon", equalTo(id)).extract().path("id");
+        return auth().post("/api/runs/" + id + "/undo").then().statusCode(202)
+                .header("Location", containsString("/api/runs/")).body("mode", equalTo("undo"))
+                .body("undoOf", equalTo(id)).extract().path("id");
     }
 
     @Test
     void undoVerlangtZugang() {
-        given().post("/api/laeufe/x/undo").then().statusCode(401);
-        given().post("/api/laeufe/x/undo/verwerfen").then().statusCode(401);
-        given().get("/api/laeufe/offene-undo").then().statusCode(401);
+        given().post("/api/runs/x/undo").then().statusCode(401);
+        given().post("/api/runs/x/undo/discard").then().statusCode(401);
+        given().get("/api/runs/open-undo").then().statusCode(401);
     }
 
     @Test
@@ -115,17 +115,17 @@ class UndoApiTest {
         String undo = undoStarten(id);
         Response r = abwarten(undo);
 
-        r.then().body("lauf.status", equalTo("bestanden")).body("lauf.modus", equalTo("undo"))
-                .body("lauf.szenarioId", equalTo("antrag-anlegen"));
-        auth().get("/api/laeufe/" + id + "/protokoll").then()
-                .body("status", equalTo(List.of("zurueckgebaut", "uebersprungen", "zurueckgebaut")))
-                .body("[1].meldung", equalTo("abweichend"))
-                .body("[0].meldung", nullValue());
+        r.then().body("run.status", equalTo("passed")).body("run.mode", equalTo("undo"))
+                .body("run.scenarioId", equalTo("antrag-anlegen"));
+        auth().get("/api/runs/" + id + "/run-log").then()
+                .body("status", equalTo(List.of("reverted", "skipped", "reverted")))
+                .body("[1].message", equalTo("abweichend"))
+                .body("[0].message", nullValue());
         String sse = ereignisse(undo);
-        assertTrue(sse.contains("event:undo-ergebnis") || sse.contains("event: undo-ergebnis"), sse);
+        assertTrue(sse.contains("event:undo-result") || sse.contains("event: undo-result"), sse);
         assertTrue(sse.indexOf("\"nr\":3") < sse.indexOf("\"nr\":2") && sse.indexOf("\"nr\":2") < sse.indexOf("\"nr\":1"),
                 sse);
-        auth().get("/api/laeufe/offene-undo").then().body("lauf.id", not(hasItem(id)));
+        auth().get("/api/runs/open-undo").then().body("run.id", not(hasItem(id)));
     }
 
     @Test
@@ -134,10 +134,10 @@ class UndoApiTest {
 
         Response r = abwarten(undoStarten(id));
 
-        r.then().body("lauf.status", equalTo("fehlgeschlagen")).body("lauf.fehlerklasse", equalTo("assertion"));
-        auth().get("/api/laeufe/" + id + "/protokoll").then()
-                .body("status", equalTo(List.of("zurueckgebaut", "fehlgeschlagen")));
-        auth().get("/api/laeufe/offene-undo").then().body("find { it.lauf.id == '" + id + "' }.offen", equalTo(1));
+        r.then().body("run.status", equalTo("failed")).body("run.errorClass", equalTo("assertion"));
+        auth().get("/api/runs/" + id + "/run-log").then()
+                .body("status", equalTo(List.of("reverted", "failed")));
+        auth().get("/api/runs/open-undo").then().body("find { it.run.id == '" + id + "' }.open", equalTo(1));
 
         // Ein zweiter Undo wiederholt nur den fehlgeschlagenen Eintrag
         String wiederholung = undoStarten(id);
@@ -151,14 +151,14 @@ class UndoApiTest {
         String id = beendeterLauf(LaufStatus.FEHLGESCHLAGEN, "ok");
 
         // Kein automatisches Undo: Der Eintrag bleibt offen und erscheint als Hinweis
-        auth().get("/api/laeufe/" + id + "/protokoll").then().body("[0].status", equalTo("offen"));
-        auth().get("/api/laeufe/offene-undo").then().statusCode(200)
-                .body("find { it.lauf.id == '" + id + "' }.offen", equalTo(1))
-                .body("find { it.lauf.id == '" + id + "' }.lauf.status", equalTo("fehlgeschlagen"));
+        auth().get("/api/runs/" + id + "/run-log").then().body("[0].status", equalTo("open"));
+        auth().get("/api/runs/open-undo").then().statusCode(200)
+                .body("find { it.run.id == '" + id + "' }.open", equalTo(1))
+                .body("find { it.run.id == '" + id + "' }.run.status", equalTo("failed"));
 
-        abwarten(undoStarten(id)).then().body("lauf.status", equalTo("bestanden"));
+        abwarten(undoStarten(id)).then().body("run.status", equalTo("passed"));
 
-        auth().get("/api/laeufe/" + id + "/protokoll").then().body("[0].status", equalTo("zurueckgebaut"));
+        auth().get("/api/runs/" + id + "/run-log").then().body("[0].status", equalTo("reverted"));
     }
 
     @Test
@@ -172,40 +172,40 @@ class UndoApiTest {
         // Der Start des Backends schließt unterbrochene Läufe ab, der Undo liest danach nur noch SQLite
         orchestrator.beimStart(null);
 
-        auth().get("/api/laeufe/" + id).then().body("lauf.status", equalTo("fehlgeschlagen"));
-        abwarten(undoStarten(id)).then().body("lauf.status", equalTo("bestanden"));
-        auth().get("/api/laeufe/" + id + "/protokoll").then().body("[0].status", equalTo("zurueckgebaut"));
+        auth().get("/api/runs/" + id).then().body("run.status", equalTo("failed"));
+        abwarten(undoStarten(id)).then().body("run.status", equalTo("passed"));
+        auth().get("/api/runs/" + id + "/run-log").then().body("[0].status", equalTo("reverted"));
     }
 
     @Test
     void undoNachEinemEchtenLaufMitRegistrierungenUeberDieRuntime() {
-        String id = auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"undo\"}").post("/api/laeufe")
+        String id = auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"undo\"}").post("/api/runs")
                 .then().statusCode(202).extract().path("id");
-        abwarten(id).then().body("lauf.status", equalTo("bestanden"));
-        auth().get("/api/laeufe/offene-undo").then().body("find { it.lauf.id == '" + id + "' }.offen", equalTo(2));
+        abwarten(id).then().body("run.status", equalTo("passed"));
+        auth().get("/api/runs/open-undo").then().body("find { it.run.id == '" + id + "' }.open", equalTo(2));
 
-        abwarten(undoStarten(id)).then().body("lauf.status", equalTo("bestanden"));
+        abwarten(undoStarten(id)).then().body("run.status", equalTo("passed"));
 
-        auth().get("/api/laeufe/" + id + "/protokoll").then()
-                .body("status", equalTo(List.of("zurueckgebaut", "zurueckgebaut")));
+        auth().get("/api/runs/" + id + "/run-log").then()
+                .body("status", equalTo(List.of("reverted", "reverted")));
     }
 
     @Test
     void undoWirdAbgelehntWennLaufUnbekanntNochLaufendOderOhneOffeneEintraege() {
-        auth().post("/api/laeufe/gibt-es-nicht/undo").then().statusCode(404);
+        auth().post("/api/runs/gibt-es-nicht/undo").then().statusCode(404);
 
-        String laufend = auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"haengt\"}").post("/api/laeufe")
+        String laufend = auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"haengt\"}").post("/api/runs")
                 .then().statusCode(202).extract().path("id");
         aufLaeuft(laufend);
-        auth().post("/api/laeufe/" + laufend + "/undo").then().statusCode(409);
-        auth().post("/api/laeufe/" + laufend + "/abbruch").then().statusCode(202);
+        auth().post("/api/runs/" + laufend + "/undo").then().statusCode(409);
+        auth().post("/api/runs/" + laufend + "/abort").then().statusCode(202);
         abwarten(laufend);
         // Beendet, aber ohne Protokoll
-        auth().post("/api/laeufe/" + laufend + "/undo").then().statusCode(409);
+        auth().post("/api/runs/" + laufend + "/undo").then().statusCode(409);
 
         String erledigt = beendeterLauf(LaufStatus.BESTANDEN, "ok");
         abwarten(undoStarten(erledigt));
-        auth().post("/api/laeufe/" + erledigt + "/undo").then().statusCode(409);
+        auth().post("/api/runs/" + erledigt + "/undo").then().statusCode(409);
     }
 
     @Test
@@ -214,8 +214,8 @@ class UndoApiTest {
         String undo = undoStarten(id);
         abwarten(undo);
 
-        auth().post("/api/laeufe/" + undo + "/undo").then().statusCode(409);
-        auth().post("/api/laeufe/" + undo + "/undo/verwerfen").then().statusCode(409);
+        auth().post("/api/runs/" + undo + "/undo").then().statusCode(409);
+        auth().post("/api/runs/" + undo + "/undo/discard").then().statusCode(409);
     }
 
     @Test
@@ -224,42 +224,42 @@ class UndoApiTest {
         String undo = undoStarten(id);
         aufLaeuft(undo);
 
-        auth().post("/api/laeufe/" + id + "/undo").then().statusCode(409);
-        auth().post("/api/laeufe/" + id + "/undo/verwerfen").then().statusCode(409);
-        auth().get("/api/laeufe/warteschlange").then().body("aktuell.id", equalTo(undo))
-                .body("aktuell.modus", equalTo("undo"));
+        auth().post("/api/runs/" + id + "/undo").then().statusCode(409);
+        auth().post("/api/runs/" + id + "/undo/discard").then().statusCode(409);
+        auth().get("/api/runs/queue").then().body("current.id", equalTo(undo))
+                .body("current.mode", equalTo("undo"));
 
         // Abgebrochener Undo: Der Eintrag bleibt offen und der Undo lässt sich erneut starten
-        auth().post("/api/laeufe/" + undo + "/abbruch").then().statusCode(202);
-        abwarten(undo).then().body("lauf.fehlermeldung", equalTo("Vom Nutzer abgebrochen"));
-        auth().get("/api/laeufe/" + id + "/protokoll").then().body("[0].status", equalTo("offen"));
-        auth().post("/api/laeufe/" + id + "/undo/verwerfen").then().statusCode(200).body("verworfen", equalTo(1));
+        auth().post("/api/runs/" + undo + "/abort").then().statusCode(202);
+        abwarten(undo).then().body("run.errorMessage", equalTo("Vom Nutzer abgebrochen"));
+        auth().get("/api/runs/" + id + "/run-log").then().body("[0].status", equalTo("open"));
+        auth().post("/api/runs/" + id + "/undo/discard").then().statusCode(200).body("discarded", equalTo(1));
     }
 
     @Test
     void offeneEintraegeLassenSichBewusstVerwerfen() {
         String id = beendeterLauf(LaufStatus.BESTANDEN, "ok", "ok");
-        auth().get("/api/laeufe/offene-undo").then().body("find { it.lauf.id == '" + id + "' }.offen", equalTo(2));
+        auth().get("/api/runs/open-undo").then().body("find { it.run.id == '" + id + "' }.open", equalTo(2));
 
-        auth().post("/api/laeufe/" + id + "/undo/verwerfen").then().statusCode(200).body("verworfen", equalTo(2));
+        auth().post("/api/runs/" + id + "/undo/discard").then().statusCode(200).body("discarded", equalTo(2));
 
-        auth().get("/api/laeufe/" + id + "/protokoll").then()
-                .body("status", equalTo(List.of("verworfen", "verworfen")));
-        auth().get("/api/laeufe/offene-undo").then().body("lauf.id", not(hasItem(id)));
-        auth().post("/api/laeufe/" + id + "/undo").then().statusCode(409);
-        auth().post("/api/laeufe/" + id + "/undo/verwerfen").then().statusCode(409);
-        auth().post("/api/laeufe/gibt-es-nicht/undo/verwerfen").then().statusCode(404);
+        auth().get("/api/runs/" + id + "/run-log").then()
+                .body("status", equalTo(List.of("discarded", "discarded")));
+        auth().get("/api/runs/open-undo").then().body("run.id", not(hasItem(id)));
+        auth().post("/api/runs/" + id + "/undo").then().statusCode(409);
+        auth().post("/api/runs/" + id + "/undo/discard").then().statusCode(409);
+        auth().post("/api/runs/gibt-es-nicht/undo/discard").then().statusCode(404);
     }
 
     @Test
     void verwerfenEinesLaufendenLaufsIstEinKonflikt() {
-        String laufend = auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"haengt\"}").post("/api/laeufe")
+        String laufend = auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"haengt\"}").post("/api/runs")
                 .then().statusCode(202).extract().path("id");
         aufLaeuft(laufend);
 
-        auth().post("/api/laeufe/" + laufend + "/undo/verwerfen").then().statusCode(409);
+        auth().post("/api/runs/" + laufend + "/undo/discard").then().statusCode(409);
 
-        auth().post("/api/laeufe/" + laufend + "/abbruch").then().statusCode(202);
+        auth().post("/api/runs/" + laufend + "/abort").then().statusCode(202);
         abwarten(laufend);
     }
 
@@ -269,18 +269,18 @@ class UndoApiTest {
         String undo = undoStarten(id);
         abwarten(undo);
 
-        var letzte = auth().get("/api/laeufe/letzte").then().statusCode(200).extract().response();
+        var letzte = auth().get("/api/runs/latest").then().statusCode(200).extract().response();
 
         List<String> ids = letzte.path("id");
         assertTrue(!ids.contains(undo), "Der Undo-Lauf darf den Lauf des Szenarios nicht verdrängen");
-        letzte.then().body("modus", not(hasItem("undo")));
+        letzte.then().body("mode", not(hasItem("undo")));
     }
 
     @Test
     void ergebnisseNimmtNurEinUndoLaufFuerOffeneEintraegeAn() {
         String normal = beendeterLauf(LaufStatus.BESTANDEN, "ok");
         Ereignis ergebnis = EreignisAuswertung.lesenStreng(
-                "{\"basis\":1,\"typ\":\"undo-ergebnis\",\"nr\":1,\"status\":\"zurueckgebaut\"}");
+                "{\"basis\":1,\"type\":\"undo-result\",\"nr\":1,\"status\":\"reverted\"}");
         assertThrows(EreignisFehler.class, () -> orchestrator.ereignisAnnehmen(normal, ergebnis));
 
         String undo = UUID.randomUUID().toString();
@@ -291,7 +291,7 @@ class UndoApiTest {
         // Ein Eintrag lässt sich nicht zweimal erledigen und unbekannte Einträge gibt es nicht
         assertThrows(EreignisFehler.class, () -> orchestrator.ereignisAnnehmen(undo, ergebnis));
         Ereignis unbekannt = EreignisAuswertung.lesenStreng(
-                "{\"basis\":1,\"typ\":\"undo-ergebnis\",\"nr\":9,\"status\":\"zurueckgebaut\"}");
+                "{\"basis\":1,\"type\":\"undo-result\",\"nr\":9,\"status\":\"reverted\"}");
         assertThrows(EreignisFehler.class, () -> orchestrator.ereignisAnnehmen(undo, unbekannt));
     }
 
@@ -300,7 +300,7 @@ class UndoApiTest {
         String id = beendeterLauf(LaufStatus.BESTANDEN, "haengt");
         String undo = undoStarten(id);
         aufLaeuft(undo);
-        auth().post("/api/laeufe/" + undo + "/abbruch").then().statusCode(202);
+        auth().post("/api/runs/" + undo + "/abort").then().statusCode(202);
         abwarten(undo);
         protokoll.verwerfen(id, Instant.now());
 
@@ -308,7 +308,7 @@ class UndoApiTest {
         Lauf leer = laeufe.laden(id).orElseThrow();
         Lauf lauf = orchestrator.undoStarten(leer).orElseThrow();
 
-        abwarten(lauf.id()).then().body("lauf.status", equalTo("bestanden")).body("lauf.gestartetAm", notNullValue())
-                .body("schritte", hasSize(0));
+        abwarten(lauf.id()).then().body("run.status", equalTo("passed")).body("run.startedAt", notNullValue())
+                .body("steps", hasSize(0));
     }
 }

@@ -1,7 +1,7 @@
 import type { FullResult, Reporter, TestCase, TestError, TestResult, TestStep } from '@playwright/test/reporter';
-import { ereignisZeile, type Ereignis, type Fehlerklasse } from './ereignis.js';
+import { ereignisZeile, type ErrorClass, type RunEvent } from './ereignis.js';
 import { DATEN_BEREIT_MARKE, istDatenModus } from './datenmodus.js';
-import { klassifiziereFehler, ohneFarben } from './fehlerklasse.js';
+import { classifyError, ohneFarben } from './fehlerklasse.js';
 
 const MAX_NACHRICHT = 2000;
 
@@ -13,7 +13,7 @@ const endetAmDataReady = (test: TestCase) =>
  * die das Backend auswertet (Format: ADR 0001, Vertrag: `contract/v1/`).
  */
 export default class BasisReporter implements Reporter {
-  private fehler?: { klasse: Fehlerklasse; nachricht: string };
+  private fehler?: { errorClass: ErrorClass; message: string };
   private fehlschlaege = new Map<string, TestError>();
   private tests = 0;
   private datenBereit = false;
@@ -23,22 +23,22 @@ export default class BasisReporter implements Reporter {
   }
 
   onBegin(): void {
-    this.senden({ basis: 1, typ: 'start' });
+    this.senden({ basis: 1, type: 'start' });
   }
 
   onStepBegin(_test: TestCase, _result: TestResult, step: TestStep): void {
     if (step.category !== 'test.step') return;
-    this.senden({ basis: 1, typ: 'schritt', name: step.title, status: 'gestartet' });
+    this.senden({ basis: 1, type: 'step', name: step.title, status: 'started' });
   }
 
   onStepEnd(_test: TestCase, _result: TestResult, step: TestStep): void {
     if (step.category !== 'test.step') return;
     this.senden({
       basis: 1,
-      typ: 'schritt',
+      type: 'step',
       name: step.title,
-      status: step.error && !step.error.message?.includes(DATEN_BEREIT_MARKE) ? 'fehler' : 'ok',
-      dauerMs: Math.round(step.duration),
+      status: step.error && !step.error.message?.includes(DATEN_BEREIT_MARKE) ? 'error' : 'ok',
+      durationMs: Math.round(step.duration),
     });
   }
 
@@ -71,36 +71,36 @@ export default class BasisReporter implements Reporter {
     const erster = this.fehlschlaege.values().next();
     if (!erster.done) this.merke(erster.value);
     if (!this.fehler && result.status === 'passed' && this.tests === 0) {
-      this.fehler = { klasse: 'tool', nachricht: 'Kein Test ausgeführt (Spec-Datei nicht gefunden oder leer)' };
+      this.fehler = { errorClass: 'tool', message: 'Kein Test ausgeführt (Spec-Datei nicht gefunden oder leer)' };
     }
     if (!this.fehler && result.status === 'passed' && istDatenModus() && !this.datenBereit) {
-      this.fehler = { klasse: 'tool', nachricht: 'Daten-Modus: Das Szenario hat dataReady() nicht erreicht' };
+      this.fehler = { errorClass: 'tool', message: 'Daten-Modus: Das Szenario hat dataReady() nicht erreicht' };
     }
     if (!this.fehler && result.status !== 'passed') {
-      this.fehler = { klasse: 'tool', nachricht: `Lauf endete mit Status ${result.status}` };
+      this.fehler = { errorClass: 'tool', message: `Lauf endete mit Status ${result.status}` };
     }
     this.senden(
       this.fehler
-        ? { basis: 1, typ: 'ende', status: 'fehlgeschlagen', fehler: this.fehler }
-        : { basis: 1, typ: 'ende', status: 'bestanden' },
+        ? { basis: 1, type: 'end', status: 'failed', error: this.fehler }
+        : { basis: 1, type: 'end', status: 'passed' },
     );
   }
 
   private merke(fehler: TestError): void {
     if (this.fehler) return;
     this.fehler = {
-      klasse: klassifiziereFehler(fehler),
-      nachricht: ohneFarben(fehler.message ?? 'Unbekannter Fehler').slice(0, MAX_NACHRICHT),
+      errorClass: classifyError(fehler),
+      message: ohneFarben(fehler.message ?? 'Unbekannter Fehler').slice(0, MAX_NACHRICHT),
     };
   }
 
   private log(quelle: 'stdout' | 'stderr', chunk: string | Buffer): void {
     for (const zeile of chunk.toString().split('\n')) {
-      if (zeile.trim()) this.senden({ basis: 1, typ: 'log', quelle, text: zeile });
+      if (zeile.trim()) this.senden({ basis: 1, type: 'log', source: quelle, text: zeile });
     }
   }
 
-  private senden(ereignis: Ereignis): void {
+  private senden(ereignis: RunEvent): void {
     process.stdout.write(ereignisZeile(ereignis));
   }
 }

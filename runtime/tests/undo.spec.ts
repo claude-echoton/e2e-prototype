@@ -10,14 +10,14 @@ import {
   fuehreUndoAus,
   ladeHandlerAusPaket,
   type UndoAbhaengigkeiten,
-  type UndoProtokollEintrag,
+  type UndoRunLogEntry,
 } from '../src/undo.js';
 
 const KONFIG = fileURLToPath(new URL('../src/undo.config.ts', import.meta.url));
 const PAKET = fileURLToPath(new URL('../fixtures/undo-paket', import.meta.url));
 
-function eintrag(nr: number, handler: string, params: Record<string, unknown> = {}): UndoProtokollEintrag {
-  return { nr, typ: 'antrag', id: `A${nr}`, handler, params };
+function eintrag(nr: number, handler: string, params: Record<string, unknown> = {}): UndoRunLogEntry {
+  return { nr, objectType: 'antrag', id: `A${nr}`, handler, params };
 }
 
 interface Gemeldet {
@@ -32,7 +32,7 @@ function deps(handler: Record<string, unknown>, gemeldet: Gemeldet[], reihenfolg
       if (!(pfad in handler)) throw new Error(`Handler '${pfad}' nicht ladbar`);
       return handler[pfad];
     },
-    kontext: (e) => ({ typ: e.typ, id: e.id, params: e.params, als: () => Promise.reject(new Error('keine Persona')) }),
+    kontext: (e) => ({ objectType: e.objectType, id: e.id, params: e.params, as: () => Promise.reject(new Error('keine Persona')) }),
     melde: async (e, status, meldung) => {
       gemeldet.push({ nr: e.nr, status, ...(meldung ? { meldung } : {}) });
     },
@@ -51,7 +51,7 @@ test('check läuft vor jedem Gegenschritt, bei abweichendem Zustand wird übersp
       undo: () => void aufrufe.push('undo ok'),
     },
     abweichend: {
-      check: () => (aufrufe.push('check abweichend'), { ok: false, hinweis: 'Status ist nicht mehr neu' }),
+      check: () => (aufrufe.push('check abweichend'), { ok: false, hint: 'Status ist nicht mehr neu' }),
       undo: () => void aufrufe.push('undo abweichend'),
     },
     ohneHinweis: { check: async () => false, undo: () => void aufrufe.push('undo ohneHinweis') },
@@ -62,9 +62,9 @@ test('check läuft vor jedem Gegenschritt, bei abweichendem Zustand wird übersp
 
   expect(aufrufe).toEqual(['check ok', 'undo ok', 'check abweichend']);
   expect(gemeldet).toEqual([
-    { nr: 3, status: 'zurueckgebaut' },
-    { nr: 2, status: 'uebersprungen', meldung: 'Status ist nicht mehr neu' },
-    { nr: 1, status: 'uebersprungen', meldung: 'Zustand weicht vom erwarteten ab' },
+    { nr: 3, status: 'reverted' },
+    { nr: 2, status: 'skipped', meldung: 'Status ist nicht mehr neu' },
+    { nr: 1, status: 'skipped', meldung: 'Zustand weicht vom erwarteten ab' },
   ]);
   expect(z).toEqual({ zurueckgebaut: 1, uebersprungen: 2, fehlgeschlagen: [] });
 });
@@ -88,7 +88,7 @@ test('ein fehlgeschlagener Gegenschritt stoppt die übrigen nicht und wird gemel
     deps(handler, gemeldet),
   );
 
-  expect(gemeldet.map((g) => `${g.nr}:${g.status}`)).toEqual(['1:fehlgeschlagen', '2:fehlgeschlagen', '3:fehlgeschlagen', '4:fehlgeschlagen', '5:zurueckgebaut']);
+  expect(gemeldet.map((g) => `${g.nr}:${g.status}`)).toEqual(['1:failed', '2:failed', '3:failed', '4:failed', '5:reverted']);
   expect(gemeldet[0].meldung).toBe('Gegenschritt kaputt');
   expect(gemeldet[2].meldung).toContain("nicht beide Funktionen 'check' und 'undo'");
   expect(z.zurueckgebaut).toBe(1);
@@ -145,21 +145,21 @@ async function fakeBackend(): Promise<FakeBackend> {
   return {
     ereignisse,
     stop: () => server.close(),
-    env: { BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`, BASIS_LAUF_TOKEN: 'undo-token' },
+    env: { BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`, BASIS_RUN_TOKEN: 'undo-token' },
   };
 }
 
-function undoEnv(backend: FakeBackend, eintraege: UndoProtokollEintrag[]): Record<string, string> {
+function undoEnv(backend: FakeBackend, eintraege: UndoRunLogEntry[]): Record<string, string> {
   const verzeichnis = mkdtempSync(join(tmpdir(), 'basis-undo-'));
   const protokoll = join(verzeichnis, 'undo-protokoll.json');
   writeFileSync(protokoll, JSON.stringify(eintraege));
   return {
     ...backend.env,
-    BASIS_LAUF_ID: 'undo-lauf',
-    BASIS_UNDO_PROTOKOLL: protokoll,
-    BASIS_PAKET_PFAD: PAKET,
-    BASIS_SESSIONS_PFAD: join(verzeichnis, 'sessions'),
-    BASIS_LAUF_PFAD: verzeichnis,
+    BASIS_RUN_ID: 'undo-lauf',
+    BASIS_UNDO_RUN_LOG: protokoll,
+    BASIS_PACKAGE_PATH: PAKET,
+    BASIS_SESSIONS_PATH: join(verzeichnis, 'sessions'),
+    BASIS_RUN_PATH: verzeichnis,
     BASIS_APP_URL: 'http://127.0.0.1:1',
     BASIS_IDP_URL: 'http://idp.invalid',
   };
@@ -187,14 +187,14 @@ test('Undo-Lauf der Runtime ruft die Handler des Pakets und meldet je Objekt das
     backend.stop();
   }
 
-  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+  expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
   expect(ergebnis.exitCode).toBe(0);
   expect(existsSync(vorhanden)).toBe(false);
   expect(backend.ereignisse).toEqual([
-    { basis: 1, typ: 'undo-ergebnis', nr: 3, objektTyp: 'antrag', id: 'A3', status: 'zurueckgebaut' },
-    { basis: 1, typ: 'undo-ergebnis', nr: 2, objektTyp: 'antrag', id: 'A2', status: 'uebersprungen', meldung: 'Datei existiert nicht mehr' },
+    { basis: 1, type: 'undo-result', nr: 3, objectType: 'antrag', id: 'A3', status: 'reverted' },
+    { basis: 1, type: 'undo-result', nr: 2, objectType: 'antrag', id: 'A2', status: 'skipped', message: 'Datei existiert nicht mehr' },
   ]);
-  expect(ergebnis.ereignisse.filter((e) => e.typ === 'schritt' && e.status === 'ok').map((e) => (e as { name: string }).name)).toEqual([
+  expect(ergebnis.ereignisse.filter((e) => e.type === 'step' && e.status === 'ok').map((e) => (e as { name: string }).name)).toEqual([
     'Undo antrag A3',
     'Undo antrag A2',
   ]);
@@ -212,10 +212,10 @@ test('Ein fehlgeschlagener Gegenschritt macht den Undo-Lauf fehlgeschlagen, die 
     backend.stop();
   }
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
   expect(JSON.stringify(ende(ergebnis))).toContain('1 Objekte nicht zurückgebaut (antrag A2: Gegenschritt kaputt)');
   expect(existsSync(vorhanden)).toBe(false);
-  expect(backend.ereignisse.map((e) => e.status)).toEqual(['fehlgeschlagen', 'zurueckgebaut']);
+  expect(backend.ereignisse.map((e) => e.status)).toEqual(['failed', 'reverted']);
 });
 
 test('Ohne Protokoll-Pfad scheitert der Undo-Lauf mit klarer Meldung', async () => {
@@ -227,5 +227,5 @@ test('Ohne Protokoll-Pfad scheitert der Undo-Lauf mit klarer Meldung', async () 
     backend.stop();
   }
 
-  expect(JSON.stringify(ende(ergebnis))).toContain('BASIS_UNDO_PROTOKOLL fehlt');
+  expect(JSON.stringify(ende(ergebnis))).toContain('BASIS_UNDO_RUN_LOG fehlt');
 });

@@ -18,7 +18,7 @@ import java.time.Instant;
  * Loopback-Endpunkt für die Runtime des laufenden Laufs. Er umgeht Basic Auth und ist stattdessen auf Loopback-Aufrufer
  * und das Token des laufenden Laufs beschränkt (ADR 0001).
  */
-@Path("/intern/laeufe/{id}")
+@Path("/internal/runs/{id}")
 public class LoopbackResource {
 
     private static final String BEARER = "Bearer ";
@@ -29,7 +29,7 @@ public class LoopbackResource {
     ProtokollRepository protokoll;
 
     @POST
-    @Path("ereignisse")
+    @Path("events")
     @Consumes(MediaType.APPLICATION_JSON)
     public Response empfangen(@PathParam("id") String id, @HeaderParam("Authorization") String authorization,
             @Context HttpServerRequest request, String body) {
@@ -51,7 +51,7 @@ public class LoopbackResource {
         pruefen(id, authorization, request);
         try {
             UndoAnfrage a = UndoAnfrage.lesen(body);
-            protokoll.anhaengen(id, a.typ(), a.id(), a.handler(), a.params(), Instant.now());
+            protokoll.anhaengen(id, a.objectType(), a.id(), a.handler(), a.params(), Instant.now());
         } catch (EreignisFehler e) {
             throw new WebApplicationException(e.getMessage(), Response.Status.BAD_REQUEST);
         }

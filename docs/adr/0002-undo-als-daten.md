@@ -8,7 +8,7 @@ Das Lauf-Protokoll muss Neustarts, Abstürze und Abbrüche überstehen. Ein Undo
 
 ## Entscheidung
 
-- `registerUndo({ typ, id, handler, params })` speichert den Namen eines Undo-Handlers und dessen Parameter als JSON im Lauf-Protokoll, nicht eine Funktion.
+- `registerUndo({ objectType, id, handler, params })` speichert den Namen eines Undo-Handlers und dessen Parameter als JSON im Lauf-Protokoll, nicht eine Funktion.
 - Die Handler sind benannte Funktionen im Testpaket, z. B. `undo/antrag.ts`, jeweils mit einem `check`-Handler für den erwarteten Zustand.
 - Ein Undo startet einen eigenen Playwright-Lauf im Modus "undo". Er liest das Protokoll, loggt die nötige Persona ein, prüft den Zustand und ruft die Handler auf.
 - Ergebnis pro Objekt: zurückgebaut, übersprungen mit Warnung oder fehlgeschlagen.

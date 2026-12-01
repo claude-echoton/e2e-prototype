@@ -65,7 +65,7 @@ Die Basis ist projektneutral und wiederverwendbar. Projektspezifisches kommt als
 - Nach Fehlschlag oder Abbruch gibt es kein automatisches Undo. Der Zustand bleibt für die Analyse erhalten, Undo löst der Nutzer manuell aus. Im Modus "nur Daten anlegen" gibt es nie ein automatisches Undo.
 - Jedes Szenario deklariert Undo als vollständig, teilweise oder nicht möglich. Das Tool zeigt das vor dem Start an. Bei "nicht möglich" gibt es eine Warnung oder Bestätigung.
 - Offene Undo-Einträge zeigt die UI als Hinweis.
-- Die Runtime stellt `registerUndo({ typ, id, handler, params })` bereit. Das Szenario ruft es direkt nach jeder Erzeugung auf. Gespeichert werden Handler-Name und Parameter, nicht Code. Die Handler (Undo und `check`) liegen im Testpaket, das LLM erzeugt sie zusammen mit dem Anlegen-Schritt, der Review prüft sie mit. Ob ein Gegenschritt über UI, API oder DB läuft, bestimmt das Projekt. Details: ADR 0002.
+- Die Runtime stellt `registerUndo({ objectType, id, handler, params })` bereit. Das Szenario ruft es direkt nach jeder Erzeugung auf. Gespeichert werden Handler-Name und Parameter, nicht Code. Die Handler (Undo und `check`) liegen im Testpaket, das LLM erzeugt sie zusammen mit dem Anlegen-Schritt, der Review prüft sie mit. Ob ein Gegenschritt über UI, API oder DB läuft, bestimmt das Projekt. Details: ADR 0002.
 - Ein Undo läuft als eigener Lauf im Modus "undo" und funktioniert auch nach Abbruch oder Neustart.
 - Ein Paket-Update darf Handler, die offene Protokolle referenzieren, nicht entfernen oder umbenennen. Das Tool warnt beim Start.
 
@@ -75,7 +75,7 @@ Die Basis ist projektneutral und wiederverwendbar. Projektspezifisches kommt als
 - Die Runtime-Bibliothek `@<basis>/runtime` liefert die Basis mit. Zusätzliche npm-Abhängigkeiten eines Pakets werden beim Image-Build installiert, nie beim Kunden.
 - Auslieferung als neues Image auf Basis des veröffentlichten Basis-Images. Kein Upload in der UI.
 - Basis und Paket sind getrennt versioniert (SemVer). Ein Basis-Update erfordert nur bei einem Major-Wechsel der Runtime ein neues Paket.
-- **Daten-Modus:** Das Szenario ruft `dataReady()` an der passenden Stelle auf. Im Daten-Modus endet der Lauf dort erfolgreich, im normalen Modus läuft er weiter. Mit `reportResult(...)` meldet das Szenario IDs, Logins und Links, die die UI anzeigt. Szenarien ohne Daten-Modus sind im Manifest mit `datenModus: false` markiert, die UI bietet ihn dann nicht an.
+- **Daten-Modus:** Das Szenario ruft `dataReady()` an der passenden Stelle auf. Im Daten-Modus endet der Lauf dort erfolgreich, im normalen Modus läuft er weiter. Mit `reportResult(...)` meldet das Szenario IDs, Logins und Links, die die UI anzeigt. Szenarien ohne Daten-Modus sind im Manifest mit `dataMode: false` markiert, die UI bietet ihn dann nicht an.
 - Szenarien sind in sich abgeschlossen und bauen ihre Vorbedingungen selbst auf. Wiederverwendbare Setup-Schritte liegen als gemeinsame Bausteine im Paket. Szenarien werden nicht verkettet. Stammdaten der Umgebung darf ein Szenario voraussetzen, wenn es sie im Manifest deklariert.
 - Das Manifest markiert jedes Szenario als `released` oder `draft`. Die UI zeigt nur `released`. `draft` ist per Config sichtbar schaltbar. Freigeben oder Sperren geht nur über ein neues Paket.
 - Szenariotext und Code stehen nebeneinander. Das Manifest hält den Hash der Textversion fest, aus der der Code entstand. Ein geänderter Text macht den Code veraltet.

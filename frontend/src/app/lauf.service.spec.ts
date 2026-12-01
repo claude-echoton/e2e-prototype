@@ -19,14 +19,14 @@ describe('LaufService', () => {
       .ereignisse('abc')
       .subscribe({ next: (e) => empfangen.push(e), complete: () => (fertig = true) });
     const quelle = FakeEventSource.alle[0];
-    expect(quelle.url).toBe('/api/laeufe/abc/ereignisse');
+    expect(quelle.url).toBe('/api/runs/abc/events');
 
-    quelle.senden('status', { status: 'laeuft' });
-    quelle.senden('schritt', { name: 'A', status: 'gestartet' });
+    quelle.senden('status', { status: 'running' });
+    quelle.senden('step', { name: 'A', status: 'started' });
     expect(quelle.geschlossen).toBe(false);
-    quelle.senden('status', { status: 'bestanden' });
+    quelle.senden('status', { status: 'passed' });
 
-    expect(empfangen.map((e) => e.typ)).toEqual(['status', 'schritt', 'status']);
+    expect(empfangen.map((e) => e.typ)).toEqual(['status', 'step', 'status']);
     expect(quelle.geschlossen).toBe(true);
     expect(fertig).toBe(true);
   });
@@ -36,9 +36,9 @@ describe('LaufService', () => {
     const http = TestBed.inject(HttpTestingController);
 
     service.starten('a').subscribe();
-    expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a' });
+    expect(http.expectOne('/api/runs').request.body).toEqual({ scenarioId: 'a' });
     service.starten('a', undefined, true).subscribe();
-    expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a', datenModus: true });
+    expect(http.expectOne('/api/runs').request.body).toEqual({ scenarioId: 'a', dataMode: true });
   });
 
   it('sendet die Bestätigung nur, wenn sie gegeben ist', () => {
@@ -46,15 +46,15 @@ describe('LaufService', () => {
     const http = TestBed.inject(HttpTestingController);
 
     service.starten('a', undefined, false, true).subscribe();
-    expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a', bestaetigt: true });
+    expect(http.expectOne('/api/runs').request.body).toEqual({ scenarioId: 'a', confirmed: true });
   });
 
   it('liefert gemeldete Ergebnisse als Ereignis', () => {
     const empfangen: LaufEreignis[] = [];
     TestBed.inject(LaufService).ereignisse('abc').subscribe((e) => empfangen.push(e));
-    FakeEventSource.alle[0].senden('ergebnis', { art: 'id', name: 'Antrag', wert: '4711' });
+    FakeEventSource.alle[0].senden('result', { kind: 'id', name: 'Antrag', value: '4711' });
 
-    expect(empfangen).toEqual([{ typ: 'ergebnis', daten: { art: 'id', name: 'Antrag', wert: '4711' } }]);
+    expect(empfangen).toEqual([{ typ: 'result', daten: { kind: 'id', name: 'Antrag', value: '4711' } }]);
   });
 
   it('meldet einen Verbindungsabbruch als Fehler und schließt', () => {
@@ -77,21 +77,21 @@ describe('LaufService', () => {
     const service = TestBed.inject(LaufService);
 
     service.protokoll('a b').subscribe();
-    expect(http.expectOne('/api/laeufe/a%20b/protokoll').request.method).toBe('GET');
+    expect(http.expectOne('/api/runs/a%20b/run-log').request.method).toBe('GET');
     service.offeneUndo().subscribe();
-    expect(http.expectOne('/api/laeufe/offene-undo').request.method).toBe('GET');
+    expect(http.expectOne('/api/runs/open-undo').request.method).toBe('GET');
     service.undoStarten('x').subscribe();
-    expect(http.expectOne('/api/laeufe/x/undo').request.method).toBe('POST');
+    expect(http.expectOne('/api/runs/x/undo').request.method).toBe('POST');
     service.undoVerwerfen('x').subscribe();
-    expect(http.expectOne('/api/laeufe/x/undo/verwerfen').request.method).toBe('POST');
+    expect(http.expectOne('/api/runs/x/undo/discard').request.method).toBe('POST');
   });
 
   it('liefert Undo-Ergebnisse aus dem Live-Strom', () => {
     const empfangen: LaufEreignis[] = [];
     TestBed.inject(LaufService).ereignisse('abc').subscribe((e) => empfangen.push(e));
 
-    FakeEventSource.alle[0].senden('undo-ergebnis', { nr: 1, status: 'zurueckgebaut' });
+    FakeEventSource.alle[0].senden('undo-result', { nr: 1, status: 'reverted' });
 
-    expect(empfangen.map((e) => e.typ)).toEqual(['undo-ergebnis']);
+    expect(empfangen.map((e) => e.typ)).toEqual(['undo-result']);
   });
 });

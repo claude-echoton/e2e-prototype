@@ -30,7 +30,7 @@ class AufbewahrungTest {
     @Inject
     ObjectMapper json;
 
-    @ConfigProperty(name = "basis.daten.pfad")
+    @ConfigProperty(name = "basis.data.path")
     String datenPfad;
 
     private String beendeterLauf(Duration alter, LaufStatus status) throws Exception {
@@ -54,7 +54,7 @@ class AufbewahrungTest {
 
     @Test
     void retentionKommtAusDerKonfiguration() {
-        assertEquals(14, konfiguration.retentionTage());
+        assertEquals(14, konfiguration.retentionDays());
     }
 
     @Test

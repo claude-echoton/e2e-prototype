@@ -1,36 +1,36 @@
-export type LaufStatus = 'wartend' | 'laeuft' | 'bestanden' | 'fehlgeschlagen';
-export type Fehlerklasse = 'assertion' | 'umgebung' | 'tool' | 'abbruch';
+export type LaufStatus = 'waiting' | 'running' | 'passed' | 'failed';
+export type Fehlerklasse = 'assertion' | 'environment' | 'tool' | 'abort';
 
-export type LaufModus = 'lauf' | 'undo';
-export type UndoStatus = 'offen' | 'zurueckgebaut' | 'uebersprungen' | 'fehlgeschlagen' | 'verworfen';
+export type LaufModus = 'run' | 'undo';
+export type UndoStatus = 'open' | 'reverted' | 'skipped' | 'failed' | 'discarded';
 
 export interface Lauf {
   id: string;
-  szenarioId: string;
-  szenarioVersion: string | null;
-  paketVersion: string;
+  scenarioId: string;
+  scenarioVersion: string | null;
+  packageVersion: string;
   name: string | null;
-  datenModus: boolean;
+  dataMode: boolean;
   status: LaufStatus;
-  fehlerklasse: Fehlerklasse | null;
-  fehlermeldung: string | null;
-  angelegtAm: string;
-  gestartetAm: string | null;
-  beendetAm: string | null;
-  modus: LaufModus;
+  errorClass: Fehlerklasse | null;
+  errorMessage: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  mode: LaufModus;
   /** Beim Undo-Lauf der Lauf, dessen Protokoll zurückgebaut wird. */
-  undoVon: string | null;
+  undoOf: string | null;
 }
 
 /** Ein Lauf mit Undo-Einträgen, die noch offen sind (nie zurückgebaut oder fehlgeschlagen). */
 export interface OffenerUndo {
-  lauf: Lauf;
-  offen: number;
+  run: Lauf;
+  open: number;
 }
 
 export interface Warteschlange {
-  aktuell: Lauf | null;
-  wartend: Lauf[];
+  current: Lauf | null;
+  waiting: Lauf[];
 }
 
 export interface LaufEreignis {
@@ -40,8 +40,8 @@ export interface LaufEreignis {
 
 export interface SchrittAnsicht {
   name: string;
-  status: 'laeuft' | 'ok' | 'fehler';
-  dauerMs?: number;
+  status: 'running' | 'ok' | 'error';
+  durationMs?: number;
 }
 
 /** Ein vom Lauf angelegtes Objekt aus dem Lauf-Protokoll. */
@@ -56,26 +56,26 @@ export interface ObjektAnsicht {
 
 export interface ProtokollEintrag {
   nr: number;
-  typ: string;
+  objectType: string;
   id: string;
   status: UndoStatus;
-  meldung: string | null;
+  message: string | null;
 }
 
 export function ausProtokoll(eintraege: ProtokollEintrag[]): ObjektAnsicht[] {
-  return eintraege.map((e) => ({ nr: e.nr, typ: e.typ, id: e.id, status: e.status, meldung: e.meldung }));
+  return eintraege.map((e) => ({ nr: e.nr, typ: e.objectType, id: e.id, status: e.status, meldung: e.message }));
 }
 
 /** Objekte, die ein Undo noch zurückbauen würde. */
 export function offeneObjekte(objekte: ObjektAnsicht[]): ObjektAnsicht[] {
-  return objekte.filter((o) => o.status === undefined || o.status === 'offen' || o.status === 'fehlgeschlagen');
+  return objekte.filter((o) => o.status === undefined || o.status === 'open' || o.status === 'failed');
 }
 
 /** Eine ID, ein Login oder ein Link, den das Szenario mit reportResult gemeldet hat. */
 export interface ErgebnisAnsicht {
-  art: 'id' | 'login' | 'link';
+  kind: 'id' | 'login' | 'link';
   name: string;
-  wert: string;
+  value: string;
 }
 
 export interface LaufVerlauf {
@@ -89,7 +89,7 @@ export interface LaufVerlauf {
 }
 
 export const START_VERLAUF: LaufVerlauf = {
-  status: 'wartend',
+  status: 'waiting',
   fehlerklasse: null,
   fehlermeldung: null,
   schritte: [],
@@ -103,7 +103,7 @@ export function istWebLink(wert: string): boolean {
 }
 
 export function istBeendet(status: LaufStatus): boolean {
-  return status === 'bestanden' || status === 'fehlgeschlagen';
+  return status === 'passed' || status === 'failed';
 }
 
 /** Unbekannte Ereignistypen bleiben ohne Wirkung. */
@@ -114,14 +114,14 @@ export function wendeAn(verlauf: LaufVerlauf, ereignis: LaufEreignis): LaufVerla
       return {
         ...verlauf,
         status: d['status'] as LaufStatus,
-        fehlerklasse: (d['fehlerklasse'] as Fehlerklasse | undefined) ?? null,
-        fehlermeldung: (d['fehlermeldung'] as string | undefined) ?? null,
+        fehlerklasse: (d['errorClass'] as Fehlerklasse | undefined) ?? null,
+        fehlermeldung: (d['errorMessage'] as string | undefined) ?? null,
       };
-    case 'schritt': {
+    case 'step': {
       const name = String(d['name']);
-      const status = d['status'] === 'gestartet' ? 'laeuft' : (d['status'] as SchrittAnsicht['status']);
-      const eintrag: SchrittAnsicht = { name, status, dauerMs: d['dauerMs'] as number | undefined };
-      const index = verlauf.schritte.findIndex((s) => s.name === name && s.status === 'laeuft');
+      const status = d['status'] === 'started' ? 'running' : (d['status'] as SchrittAnsicht['status']);
+      const eintrag: SchrittAnsicht = { name, status, durationMs: d['durationMs'] as number | undefined };
+      const index = verlauf.schritte.findIndex((s) => s.name === name && s.status === 'running');
       const schritte = [...verlauf.schritte];
       if (index >= 0) {
         schritte[index] = eintrag;
@@ -137,26 +137,26 @@ export function wendeAn(verlauf: LaufVerlauf, ereignis: LaufEreignis): LaufVerla
       if (verlauf.objekte.some((o) => o.nr === nr)) {
         return verlauf;
       }
-      return { ...verlauf, objekte: [...verlauf.objekte, { nr, typ: String(d['objektTyp']), id: String(d['id']) }] };
+      return { ...verlauf, objekte: [...verlauf.objekte, { nr, typ: String(d['objectType']), id: String(d['id']) }] };
     }
-    case 'undo-ergebnis': {
+    case 'undo-result': {
       const nr = Number(d['nr']);
       const objekt: ObjektAnsicht = {
         nr,
-        typ: String(d['objektTyp']),
+        typ: String(d['objectType']),
         id: String(d['id']),
         status: d['status'] as UndoStatus,
-        meldung: (d['meldung'] as string | undefined) ?? null,
+        meldung: (d['message'] as string | undefined) ?? null,
       };
       const objekte = verlauf.objekte.filter((o) => o.nr !== nr);
       return { ...verlauf, objekte: [...objekte, objekt] };
     }
-    case 'ergebnis':
+    case 'result':
       return {
         ...verlauf,
         ergebnisse: [
           ...verlauf.ergebnisse,
-          { art: d['art'] as ErgebnisAnsicht['art'], name: String(d['name']), wert: String(d['wert']) },
+          { kind: d['kind'] as ErgebnisAnsicht['kind'], name: String(d['name']), value: String(d['value']) },
         ],
       };
     default:
@@ -165,25 +165,25 @@ export function wendeAn(verlauf: LaufVerlauf, ereignis: LaufEreignis): LaufVerla
 }
 
 export const UNDO_STATUS_TEXT: Record<UndoStatus, string> = {
-  offen: 'offen',
-  zurueckgebaut: 'zurückgebaut',
-  uebersprungen: 'übersprungen mit Warnung',
-  fehlgeschlagen: 'fehlgeschlagen',
-  verworfen: 'verworfen',
+  open: 'offen',
+  reverted: 'zurückgebaut',
+  skipped: 'übersprungen mit Warnung',
+  failed: 'fehlgeschlagen',
+  discarded: 'verworfen',
 };
 
 export const STATUS_TEXT: Record<LaufStatus, string> = {
-  wartend: 'wartet',
-  laeuft: 'läuft',
-  bestanden: 'bestanden',
-  fehlgeschlagen: 'fehlgeschlagen',
+  waiting: 'wartet',
+  running: 'läuft',
+  passed: 'bestanden',
+  failed: 'fehlgeschlagen',
 };
 
 export const FEHLERKLASSE_TEXT: Record<Fehlerklasse, string> = {
   assertion: 'Fachlicher Fehler (Erwartung nicht erfüllt)',
-  umgebung: 'Umgebungsfehler (z. B. Zeitlimit, App nicht erreichbar)',
+  environment: 'Umgebungsfehler (z. B. Zeitlimit, App nicht erreichbar)',
   tool: 'Fehler im Test-Tool',
-  abbruch: 'Abbruch (vom Nutzer beendet)',
+  abort: 'Abbruch (vom Nutzer beendet)',
 };
 
 export const REPORT_HINWEIS =
@@ -202,7 +202,7 @@ export interface MailDaten {
 const MAX_MELDUNG_IN_MAIL = 500;
 
 export function reportUrl(laufId: string): string {
-  return `/api/laeufe/${encodeURIComponent(laufId)}/report`;
+  return `/api/runs/${encodeURIComponent(laufId)}/report`;
 }
 
 /** mailto-Link mit vorbefülltem Betreff und Text, der Empfänger bleibt ohne Support-Adresse leer. */
@@ -212,7 +212,7 @@ export function mailtoLink(empfaenger: string | null, daten: MailDaten): string 
   const text = [
     'Guten Tag,',
     '',
-    daten.fehlerklasse === 'abbruch' ? 'ein Lauf wurde abgebrochen.' : 'ein Lauf ist fehlgeschlagen.',
+    daten.fehlerklasse === 'abort' ? 'ein Lauf wurde abgebrochen.' : 'ein Lauf ist fehlgeschlagen.',
     '',
     `Szenario: ${daten.szenarioId}`,
     `Lauf: ${daten.laufId}`,

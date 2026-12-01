@@ -8,10 +8,10 @@ export class SzenarioService {
   private readonly http = inject(HttpClient);
 
   laden(): Observable<Szenario[]> {
-    return this.http.get<Szenario[]>('/api/szenarien');
+    return this.http.get<Szenario[]>('/api/scenarios');
   }
 
   paket(): Observable<PaketInfo> {
-    return this.http.get<PaketInfo>('/api/paket');
+    return this.http.get<PaketInfo>('/api/package');
   }
 }

@@ -37,9 +37,9 @@ public final class ReportBuilder {
 
     /**
      * @param szenarioTitel {@code null}, wenn das Szenario nicht mehr im Paket steht
-     * @param laufPfad      Verzeichnis des Laufs ({@code runs/<id>}), Artefakte liegen darunter in {@code ergebnis/}
+     * @param laufPfad      Verzeichnis des Laufs ({@code runs/<id>}), Artefakte liegen darunter in {@code output/}
      */
-    public record Eingabe(Lauf lauf, String szenarioTitel, String szenarioVersion, List<LaufEreignis> ereignisse,
+    public record Eingabe(Lauf lauf, String szenarioTitel, String scenarioVersion, List<LaufEreignis> ereignisse,
             Path laufPfad, Map<String, Object> umgebung, List<String> secrets) {
     }
 
@@ -47,43 +47,43 @@ public final class ReportBuilder {
         Maskierung maske = new Maskierung(e.secrets());
         try (ZipOutputStream zip = new ZipOutputStream(ziel, StandardCharsets.UTF_8)) {
             Set<String> namen = new HashSet<>();
-            text(zip, namen, "bericht.json", maske.maskiere(json.writeValueAsString(eckdaten(e))));
-            text(zip, namen, "schritte.txt", maske.maskiere(schritte(e.ereignisse())));
+            text(zip, namen, "report.json", maske.maskiere(json.writeValueAsString(eckdaten(e))));
+            text(zip, namen, "steps.txt", maske.maskiere(schritte(e.ereignisse())));
             text(zip, namen, "logs.txt", maske.maskiere(logs(e.ereignisse())));
-            text(zip, namen, "umgebung.json", maske.maskiere(json.writeValueAsString(e.umgebung())));
-            artefakte(zip, namen, e.laufPfad().resolve("ergebnis"), maske);
+            text(zip, namen, "environment.json", maske.maskiere(json.writeValueAsString(e.umgebung())));
+            artefakte(zip, namen, e.laufPfad().resolve("output"), maske);
         }
     }
 
     private ObjectNode eckdaten(Eingabe e) {
         Lauf l = e.lauf();
         ObjectNode n = json.createObjectNode();
-        n.put("laufId", l.id());
-        n.put("szenarioId", l.szenarioId());
-        n.put("szenarioTitel", e.szenarioTitel());
-        n.put("szenarioVersion", e.szenarioVersion());
-        n.put("paketVersion", l.paketVersion());
-        n.put("gestartetVon", l.name());
+        n.put("runId", l.id());
+        n.put("scenarioId", l.scenarioId());
+        n.put("scenarioTitle", e.szenarioTitel());
+        n.put("scenarioVersion", e.scenarioVersion());
+        n.put("packageVersion", l.packageVersion());
+        n.put("startedBy", l.name());
         n.put("status", l.status().wert());
-        n.put("fehlerklasse", l.fehlerklasse() == null ? null : l.fehlerklasse().wert());
-        n.put("fehlermeldung", l.fehlermeldung());
-        n.put("angelegtAm", String.valueOf(l.angelegtAm()));
-        n.put("gestartetAm", l.gestartetAm() == null ? null : l.gestartetAm().toString());
-        n.put("beendetAm", l.beendetAm() == null ? null : l.beendetAm().toString());
+        n.put("errorClass", l.errorClass() == null ? null : l.errorClass().wert());
+        n.put("errorMessage", l.errorMessage());
+        n.put("createdAt", String.valueOf(l.createdAt()));
+        n.put("startedAt", l.startedAt() == null ? null : l.startedAt().toString());
+        n.put("finishedAt", l.finishedAt() == null ? null : l.finishedAt().toString());
         return n;
     }
 
     private String schritte(List<LaufEreignis> ereignisse) {
         StringBuilder sb = new StringBuilder();
         for (LaufEreignis ev : ereignisse) {
-            if (!ev.typ().equals("schritt")) {
+            if (!ev.typ().equals("step")) {
                 continue;
             }
             JsonNode k = lesen(ev.daten());
             sb.append(ev.zeit()).append(' ').append(k.path("status").asText()).append(' ')
                     .append(k.path("name").asText());
-            if (k.has("dauerMs")) {
-                sb.append(" (").append(k.get("dauerMs").asLong()).append(" ms)");
+            if (k.has("durationMs")) {
+                sb.append(" (").append(k.get("durationMs").asLong()).append(" ms)");
             }
             sb.append('\n');
         }
@@ -97,7 +97,7 @@ public final class ReportBuilder {
                 continue;
             }
             JsonNode k = lesen(ev.daten());
-            sb.append(ev.zeit()).append(" [").append(k.path("quelle").asText("stdout")).append("] ")
+            sb.append(ev.zeit()).append(" [").append(k.path("source").asText("stdout")).append("] ")
                     .append(k.path("text").asText()).append('\n');
         }
         return sb.toString();

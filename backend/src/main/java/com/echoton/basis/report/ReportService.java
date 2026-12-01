@@ -29,15 +29,15 @@ public class ReportService {
     @Inject
     Konfiguration konfiguration;
 
-    @ConfigProperty(name = "basis.daten.pfad")
+    @ConfigProperty(name = "basis.data.path")
     String datenPfad;
 
     public void schreiben(Lauf lauf, OutputStream ziel) throws IOException {
         Szenario szenario = paketHolder.paket().szenarien().stream()
-                .filter(s -> s.id().equals(lauf.szenarioId())).findFirst().orElse(null);
+                .filter(s -> s.id().equals(lauf.scenarioId())).findFirst().orElse(null);
         new ReportBuilder().bauen(new ReportBuilder.Eingabe(lauf,
-                szenario == null ? null : szenario.titel(),
-                lauf.szenarioVersion() != null ? lauf.szenarioVersion()
+                szenario == null ? null : szenario.title(),
+                lauf.scenarioVersion() != null ? lauf.scenarioVersion()
                         : szenario == null ? null : Textversion.kurzhash(szenario.text()),
                 repository.ereignisseNach(lauf.id(), 0),
                 Path.of(datenPfad, "runs", lauf.id()),
@@ -48,24 +48,24 @@ public class ReportService {
     private List<String> secrets() {
         List<String> alle = new ArrayList<>();
         for (Konfiguration.Persona p : konfiguration.personas()) {
-            alle.add(p.passwort());
+            alle.add(p.password());
         }
-        return ReportBuilder.secretsMitBasicAuth(konfiguration.basicAuth().benutzer(),
-                konfiguration.basicAuth().passwort(), alle);
+        return ReportBuilder.secretsMitBasicAuth(konfiguration.basicAuth().user(),
+                konfiguration.basicAuth().password(), alle);
     }
 
     private Map<String, Object> umgebung() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("erzeugtAm", Instant.now().toString());
-        m.put("paketName", paketHolder.paket().name());
-        m.put("paketVersion", paketHolder.paket().version());
+        m.put("generatedAt", Instant.now().toString());
+        m.put("packageName", paketHolder.paket().name());
+        m.put("packageVersion", paketHolder.paket().version());
         m.put("appUrl", konfiguration.appUrl().toString());
         m.put("idpUrl", konfiguration.idpUrl().toString());
         m.put("personas", konfiguration.personas().stream().map(Konfiguration.Persona::name).toList());
-        m.put("szenarioZeitlimitMinuten", konfiguration.szenarioZeitlimitMinuten());
-        m.put("artefakteAufzeichnen", konfiguration.artefakteAufzeichnen());
+        m.put("scenarioTimeLimitMinutes", konfiguration.scenarioTimeLimitMinutes());
+        m.put("recordArtifacts", konfiguration.recordArtifacts());
         m.put("java", System.getProperty("java.version"));
-        m.put("betriebssystem", System.getProperty("os.name") + " " + System.getProperty("os.arch"));
+        m.put("operatingSystem", System.getProperty("os.name") + " " + System.getProperty("os.arch"));
         return m;
     }
 }

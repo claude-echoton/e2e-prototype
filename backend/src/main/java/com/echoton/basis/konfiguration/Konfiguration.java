@@ -10,25 +10,25 @@ public record Konfiguration(
         List<URI> allowlist,
         BasicAuth basicAuth,
         List<Persona> personas,
-        int retentionTage,
-        int szenarioZeitlimitMinuten,
-        boolean draftSichtbar,
-        boolean artefakteAufzeichnen,
+        int retentionDays,
+        int scenarioTimeLimitMinutes,
+        boolean draftVisible,
+        boolean recordArtifacts,
         String supportEmail,
-        List<String> stammdaten,
-        boolean datenbankZugang) {
+        List<String> masterData,
+        boolean databaseAccess) {
 
-    public record BasicAuth(String benutzer, String passwort) {
+    public record BasicAuth(String user, String password) {
         @Override
         public String toString() {
-            return "BasicAuth[benutzer=" + benutzer + ", passwort=***]";
+            return "BasicAuth[user=" + user + ", password=***]";
         }
     }
 
-    public record Persona(String name, String rolle, String benutzername, String passwort) {
+    public record Persona(String name, String role, String username, String password) {
         @Override
         public String toString() {
-            return "Persona[name=" + name + ", rolle=" + rolle + ", benutzername=" + benutzername + ", passwort=***]";
+            return "Persona[name=" + name + ", role=" + role + ", username=" + username + ", password=***]";
         }
     }
 }

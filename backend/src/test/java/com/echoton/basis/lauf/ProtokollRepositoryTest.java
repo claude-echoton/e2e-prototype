@@ -43,7 +43,7 @@ class ProtokollRepositoryTest {
 
         // Direkt aus der Datenbank gelesen, nicht über das Repository: so liest ein Prozess nach einem Neustart.
         try (Connection c = dataSource.getConnection();
-                var s = c.prepareStatement("SELECT nr, typ, objekt_id, handler, params FROM lauf_undo WHERE lauf_id = ? ORDER BY nr")) {
+                var s = c.prepareStatement("SELECT nr, object_type, object_id, handler, params FROM run_log WHERE run_id = ? ORDER BY nr")) {
             s.setString(1, id);
             try (ResultSet r = s.executeQuery()) {
                 assertTrue(r.next());
@@ -60,7 +60,7 @@ class ProtokollRepositoryTest {
         List<UndoEintrag> gelesen = protokoll.laden(id);
         assertEquals(2, gelesen.size());
         assertEquals(params, gelesen.get(0).params());
-        assertEquals("dokument", gelesen.get(1).typ());
+        assertEquals("dokument", gelesen.get(1).objectType());
     }
 
     @Test

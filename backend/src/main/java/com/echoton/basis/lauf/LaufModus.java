@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 /** Ein Lauf führt entweder ein Szenario aus oder baut die Objekte eines früheren Laufs zurück (ADR 0002). */
 public enum LaufModus {
-    LAUF("lauf"),
+    LAUF("run"),
     UNDO("undo");
 
     private final String wert;

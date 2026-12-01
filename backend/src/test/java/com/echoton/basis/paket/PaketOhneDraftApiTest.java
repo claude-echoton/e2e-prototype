@@ -13,7 +13,7 @@ import io.restassured.http.ContentType;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** API-Seam-Test: Ohne {@code draftSichtbar} zeigt und startet die Basis nur released-Szenarien. */
+/** API-Seam-Test: Ohne {@code draftVisible} zeigt und startet die Basis nur released-Szenarien. */
 @QuarkusTest
 @TestProfile(PaketOhneDraftApiTest.OhneDraft.class)
 class PaketOhneDraftApiTest {
@@ -31,7 +31,7 @@ class PaketOhneDraftApiTest {
 
     @Test
     void draftSzenarienSindVerborgen() {
-        auth().get("/api/szenarien").then().statusCode(200)
+        auth().get("/api/scenarios").then().statusCode(200)
                 .body("", hasSize(19))
                 .body("id", not(hasItem("entwurf")))
                 .body("[0].status", equalTo("released"));
@@ -39,13 +39,13 @@ class PaketOhneDraftApiTest {
 
     @Test
     void verborgenesDraftLaesstSichNichtStarten() {
-        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"entwurf\"}")
-                .post("/api/laeufe").then().statusCode(404);
+        auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"entwurf\"}")
+                .post("/api/runs").then().statusCode(404);
     }
 
     @Test
     void releasedBleibtStartbar() {
-        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"umgebung\"}")
-                .post("/api/laeufe").then().statusCode(202);
+        auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"umgebung\"}")
+                .post("/api/runs").then().statusCode(202);
     }
 }

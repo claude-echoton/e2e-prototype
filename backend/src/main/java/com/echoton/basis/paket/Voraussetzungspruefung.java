@@ -16,16 +16,16 @@ public class Voraussetzungspruefung {
 
     /** Grund, warum das Szenario in dieser Instanz nicht startbar ist, leer wenn verfügbar. */
     public Optional<String> nichtVerfuegbar(Szenario szenario) {
-        return nichtVerfuegbar(szenario.voraussetzungen(), konfiguration);
+        return nichtVerfuegbar(szenario.prerequisites(), konfiguration);
     }
 
     /** Fehlende Personas und Stammdaten als lesbare Liste, leer wenn alles da ist. */
     public List<String> fehlend(Szenario szenario) {
-        return fehlend(szenario.voraussetzungen(), konfiguration);
+        return fehlend(szenario.prerequisites(), konfiguration);
     }
 
     public static Optional<String> nichtVerfuegbar(Voraussetzungen voraussetzungen, Konfiguration konfiguration) {
-        return voraussetzungen.datenbank() && !konfiguration.datenbankZugang()
+        return voraussetzungen.database() && !konfiguration.databaseAccess()
                 ? Optional.of("Kein Zugang zur Kunden-DB konfiguriert")
                 : Optional.empty();
     }
@@ -37,8 +37,8 @@ public class Voraussetzungspruefung {
                 fehlend.add("Persona '" + persona + "' ist nicht konfiguriert");
             }
         }
-        for (String stammdatum : voraussetzungen.stammdaten()) {
-            if (!konfiguration.stammdaten().contains(stammdatum)) {
+        for (String stammdatum : voraussetzungen.masterData()) {
+            if (!konfiguration.masterData().contains(stammdatum)) {
                 fehlend.add("Stammdatum '" + stammdatum + "' ist nicht bestätigt");
             }
         }

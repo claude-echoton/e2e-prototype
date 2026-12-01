@@ -5,8 +5,8 @@ nav > app-knoten > ul { padding-left: 0; }
 .szenario[aria-current='true'] { font-weight: bold; }
 .beschreibung { white-space: pre-wrap; font: inherit; }
 .lauf-info { margin: 0 0.5rem; font-size: 0.85em; }
-.lauf-info[data-status='bestanden'], .lauf-status[data-status='bestanden'] { color: #0a6b2d; }
-.lauf-info[data-status='fehlgeschlagen'], .lauf-status[data-status='fehlgeschlagen'] { color: #b00020; }
+.lauf-info[data-status='passed'], .lauf-status[data-status='passed'] { color: #0a6b2d; }
+.lauf-info[data-status='failed'], .lauf-status[data-status='failed'] { color: #b00020; }
 .schritte { padding-left: 1.5rem; }
 .log { white-space: pre-wrap; font-size: 0.85em; }
 .warteschlange { min-width: 14rem; }

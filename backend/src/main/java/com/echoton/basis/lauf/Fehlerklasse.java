@@ -5,9 +5,9 @@ import com.fasterxml.jackson.annotation.JsonValue;
 /** Grobe Einordnung eines fehlgeschlagenen oder abgebrochenen Laufs, siehe GLOSSARY "Fehlerklasse". */
 public enum Fehlerklasse {
     ASSERTION("assertion"),
-    UMGEBUNG("umgebung"),
+    UMGEBUNG("environment"),
     TOOL("tool"),
-    ABBRUCH("abbruch");
+    ABBRUCH("abort");
 
     private final String wert;
 
