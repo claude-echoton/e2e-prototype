@@ -12,7 +12,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 
 /** Lauf-Protokoll in SQLite (ADR 0002). */
@@ -68,19 +70,69 @@ public class ProtokollRepository {
     public List<UndoEintrag> laden(String laufId) {
         List<UndoEintrag> liste = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT nr, zeit, typ, objekt_id, handler, params "
-                        + "FROM lauf_undo WHERE lauf_id = ? ORDER BY nr")) {
+                PreparedStatement s = c.prepareStatement("SELECT nr, zeit, typ, objekt_id, handler, params, status, "
+                        + "meldung FROM lauf_undo WHERE lauf_id = ? ORDER BY nr")) {
             s.setString(1, laufId);
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
                     liste.add(new UndoEintrag(r.getInt(1), Instant.parse(r.getString(2)), r.getString(3),
-                            r.getString(4), r.getString(5), json.readTree(r.getString(6))));
+                            r.getString(4), r.getString(5), json.readTree(r.getString(6)),
+                            UndoStatus.von(r.getString(7)), r.getString(8)));
                 }
             }
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Protokoll nicht lesbar: " + e.getMessage(), e);
         }
         return liste;
+    }
+
+    /** Noch nicht zurückgebaute oder fehlgeschlagene Einträge in Reihenfolge ihrer Registrierung. */
+    public List<UndoEintrag> offene(String laufId) {
+        return laden(laufId).stream().filter(e -> e.status().offen()).toList();
+    }
+
+    /** Anzahl offener Einträge je beendetem Lauf. */
+    public Map<String, Integer> offeneJeLauf() {
+        Map<String, Integer> anzahl = new LinkedHashMap<>();
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement s = c.prepareStatement("SELECT u.lauf_id, COUNT(*) FROM lauf_undo u "
+                        + "JOIN lauf l ON l.id = u.lauf_id WHERE l.beendet_am IS NOT NULL AND u.status IN ('offen', 'fehlgeschlagen') "
+                        + "GROUP BY u.lauf_id ORDER BY MAX(l.angelegt_am) DESC, u.lauf_id");
+                ResultSet r = s.executeQuery()) {
+            while (r.next()) {
+                anzahl.put(r.getString(1), r.getInt(2));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Protokoll nicht lesbar: " + e.getMessage(), e);
+        }
+        return anzahl;
+    }
+
+    /** Liefert {@code false}, wenn der Eintrag fehlt oder nicht offen ist. */
+    public boolean ergebnisSetzen(String laufId, int nr, UndoStatus status, String meldung, Instant zeit) {
+        return aendern("UPDATE lauf_undo SET status = ?, meldung = ?, erledigt_am = ? "
+                + "WHERE lauf_id = ? AND nr = ? AND status IN ('offen', 'fehlgeschlagen')", status.wert(), meldung,
+                zeit.toString(), laufId, nr) > 0;
+    }
+
+    /** Verwirft alle offenen Einträge eines Laufs bewusst. Liefert die Anzahl der verworfenen Einträge. */
+    public int verwerfen(String laufId, Instant zeit) {
+        return aendern("UPDATE lauf_undo SET status = ?, erledigt_am = ? "
+                + "WHERE lauf_id = ? AND status IN ('offen', 'fehlgeschlagen')", UndoStatus.VERWORFEN.wert(),
+                zeit.toString(), laufId);
+    }
+
+    private int aendern(String sql, Object... parameter) {
+        synchronized (LaufRepository.NUMMERN_LOCK) {
+            try (Connection c = dataSource.getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
+                for (int i = 0; i < parameter.length; i++) {
+                    s.setObject(i + 1, parameter[i]);
+                }
+                return s.executeUpdate();
+            } catch (SQLException e) {
+                throw new IllegalStateException("Protokoll nicht schreibbar: " + e.getMessage(), e);
+            }
+        }
     }
 
     private ObjectNode ereignis(UndoEintrag e) {

@@ -9,7 +9,8 @@ import java.util.Set;
 /** Liest Ereignisse der Runtime und leitet daraus Status und Fehlerklasse eines Laufs ab. */
 public final class EreignisAuswertung {
 
-    public static final Set<String> TYPEN = Set.of("start", "schritt", "log", "ende");
+    public static final Set<String> TYPEN = Set.of("start", "schritt", "log", "ende", "undo-ergebnis");
+    private static final Set<String> UNDO_ERGEBNISSE = Set.of("zurueckgebaut", "uebersprungen", "fehlgeschlagen");
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -64,6 +65,10 @@ public final class EreignisAuswertung {
         }
         if (typ.equals("schritt") && (json.path("name").asText("").isBlank() || json.path("status").asText("").isBlank())) {
             throw new EreignisFehler("Schritt-Ereignis braucht 'name' und 'status'");
+        }
+        if (typ.equals("undo-ergebnis")
+                && (!json.path("nr").isInt() || !UNDO_ERGEBNISSE.contains(json.path("status").asText("")))) {
+            throw new EreignisFehler("Undo-Ergebnis braucht 'nr' und Status zurueckgebaut, uebersprungen oder fehlgeschlagen");
         }
         if (typ.equals("ende")) {
             String status = json.path("status").asText("");

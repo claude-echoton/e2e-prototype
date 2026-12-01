@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { LaufEreignis } from './lauf';
 import { LaufService } from './lauf.service';
@@ -44,5 +44,28 @@ describe('LaufService', () => {
     const abo = TestBed.inject(LaufService).ereignisse('abc').subscribe();
     abo.unsubscribe();
     expect(FakeEventSource.alle[0].geschlossen).toBe(true);
+  });
+
+  it('ruft die Endpunkte für Protokoll, offene Undo-Einträge, Undo und Verwerfen auf', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(LaufService);
+
+    service.protokoll('a b').subscribe();
+    expect(http.expectOne('/api/laeufe/a%20b/protokoll').request.method).toBe('GET');
+    service.offeneUndo().subscribe();
+    expect(http.expectOne('/api/laeufe/offene-undo').request.method).toBe('GET');
+    service.undoStarten('x').subscribe();
+    expect(http.expectOne('/api/laeufe/x/undo').request.method).toBe('POST');
+    service.undoVerwerfen('x').subscribe();
+    expect(http.expectOne('/api/laeufe/x/undo/verwerfen').request.method).toBe('POST');
+  });
+
+  it('liefert Undo-Ergebnisse aus dem Live-Strom', () => {
+    const empfangen: LaufEreignis[] = [];
+    TestBed.inject(LaufService).ereignisse('abc').subscribe((e) => empfangen.push(e));
+
+    FakeEventSource.alle[0].senden('undo-ergebnis', { nr: 1, status: 'zurueckgebaut' });
+
+    expect(empfangen.map((e) => e.typ)).toEqual(['undo-ergebnis']);
   });
 });

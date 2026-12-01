@@ -125,6 +125,62 @@ public class LaufResource {
         return new LaufAnsicht(lauf, schritte);
     }
 
+    /** Läufe mit offenen Undo-Einträgen für den Hinweis in der UI. */
+    public record OffenerUndo(Lauf lauf, int offen) {
+    }
+
+    @GET
+    @Path("offene-undo")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<OffenerUndo> offeneUndo() {
+        List<OffenerUndo> liste = new ArrayList<>();
+        protokoll.offeneJeLauf().forEach((id, anzahl) -> repository.laden(id)
+                .ifPresent(lauf -> liste.add(new OffenerUndo(lauf, anzahl))));
+        return liste;
+    }
+
+    /**
+     * Startet den Undo-Lauf. Nur ein beendeter Lauf mit offenen Einträgen lässt sich zurückbauen, auch ein
+     * abgebrochener oder fehlgeschlagener. Ein automatisches Undo gibt es nie.
+     */
+    @POST
+    @Path("{id}/undo")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response undoStarten(@PathParam("id") String id) {
+        Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
+        if (lauf.modus() != LaufModus.LAUF) {
+            throw new WebApplicationException("Ein Undo-Lauf lässt sich nicht zurückbauen", Response.Status.CONFLICT);
+        }
+        if (!lauf.status().beendet()) {
+            throw new WebApplicationException("Der Lauf ist noch nicht beendet", Response.Status.CONFLICT);
+        }
+        if (protokoll.offene(id).isEmpty()) {
+            throw new WebApplicationException("Keine offenen Undo-Einträge", Response.Status.CONFLICT);
+        }
+        Lauf undo = orchestrator.undoStarten(lauf).orElseThrow(
+                () -> new WebApplicationException("Für diesen Lauf ist schon ein Undo eingereiht", Response.Status.CONFLICT));
+        return Response.accepted(undo).location(URI.create("/api/laeufe/" + undo.id())).build();
+    }
+
+    /** Verwirft die offenen Einträge eines Laufs bewusst: Der Hinweis verschwindet, die Objekte bleiben in der Umgebung. */
+    @POST
+    @Path("{id}/undo/verwerfen")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response undoVerwerfen(@PathParam("id") String id) {
+        Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
+        if (lauf.modus() != LaufModus.LAUF || !lauf.status().beendet()) {
+            throw new WebApplicationException("Nur ein beendeter Lauf lässt sich verwerfen", Response.Status.CONFLICT);
+        }
+        if (orchestrator.undoLaeuft(id)) {
+            throw new WebApplicationException("Ein Undo für diesen Lauf ist eingereiht oder aktiv", Response.Status.CONFLICT);
+        }
+        int verworfen = protokoll.verwerfen(id, java.time.Instant.now());
+        if (verworfen == 0) {
+            throw new WebApplicationException("Keine offenen Undo-Einträge", Response.Status.CONFLICT);
+        }
+        return Response.ok(java.util.Map.of("verworfen", verworfen)).build();
+    }
+
     @GET
     @Path("{id}/protokoll")
     @Produces(MediaType.APPLICATION_JSON)

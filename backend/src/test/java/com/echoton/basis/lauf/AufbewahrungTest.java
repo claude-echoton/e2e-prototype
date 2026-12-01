@@ -101,6 +101,28 @@ class AufbewahrungTest {
     }
 
     @Test
+    void laufMitErledigtemOderVerworfenemProtokollWirdNachAblaufGeloescht() throws Exception {
+        String erledigt = beendeterLauf(Duration.ofDays(90), LaufStatus.BESTANDEN);
+        protokoll.anhaengen(erledigt, "antrag", "1", "h", json.createObjectNode(), Instant.now());
+        protokoll.ergebnisSetzen(erledigt, 1, UndoStatus.UEBERSPRUNGEN, "Zustand weicht ab", Instant.now());
+        String verworfen = beendeterLauf(Duration.ofDays(90), LaufStatus.FEHLGESCHLAGEN);
+        protokoll.anhaengen(verworfen, "antrag", "2", "h", json.createObjectNode(), Instant.now());
+        protokoll.verwerfen(verworfen, Instant.now());
+        String fehlgeschlagen = beendeterLauf(Duration.ofDays(90), LaufStatus.BESTANDEN);
+        protokoll.anhaengen(fehlgeschlagen, "antrag", "3", "h", json.createObjectNode(), Instant.now());
+        protokoll.ergebnisSetzen(fehlgeschlagen, 1, UndoStatus.FEHLGESCHLAGEN, "kaputt", Instant.now());
+
+        aufbewahrung.bereinigen(Instant.now());
+
+        assertTrue(laeufe.laden(erledigt).isEmpty());
+        assertTrue(protokoll.laden(erledigt).isEmpty());
+        assertTrue(laeufe.laden(verworfen).isEmpty());
+        // Ein fehlgeschlagener Gegenschritt ist noch offen und bleibt
+        assertTrue(laeufe.laden(fehlgeschlagen).isPresent());
+        assertEquals(1, protokoll.laden(fehlgeschlagen).size());
+    }
+
+    @Test
     void loeschenPruefstUndoEintraegeErneut() throws Exception {
         String id = beendeterLauf(Duration.ofDays(90), LaufStatus.BESTANDEN);
         protokoll.anhaengen(id, "antrag", "1", "h", json.createObjectNode(), Instant.now());

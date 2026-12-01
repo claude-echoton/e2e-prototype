@@ -7,6 +7,15 @@ export type Ereignis =
   | { basis: 1; typ: 'start' }
   | { basis: 1; typ: 'schritt'; name: string; status: 'gestartet' | 'ok' | 'fehler'; dauerMs?: number }
   | { basis: 1; typ: 'log'; quelle: 'stdout' | 'stderr'; text: string }
+  | {
+      basis: 1;
+      typ: 'undo-ergebnis';
+      nr: number;
+      objektTyp: string;
+      id: string;
+      status: 'zurueckgebaut' | 'uebersprungen' | 'fehlgeschlagen';
+      meldung?: string;
+    }
   | { basis: 1; typ: 'ende'; status: 'bestanden' }
   | { basis: 1; typ: 'ende'; status: 'fehlgeschlagen'; fehler: { klasse: Fehlerklasse; nachricht: string } };
 

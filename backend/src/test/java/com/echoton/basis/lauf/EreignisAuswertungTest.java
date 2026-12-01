@@ -47,6 +47,24 @@ class EreignisAuswertungTest {
     }
 
     @Test
+    void vertragFixtureDesUndoErgebnissesIstGueltig() throws IOException {
+        Ereignis e = EreignisAuswertung.lesenStreng(Files.readString(Path.of(VERTRAG + "loopback-undo-ergebnis.json")));
+        assertEquals("undo-ergebnis", e.typ());
+        assertEquals("uebersprungen", e.text("status"));
+        assertEquals(1, e.json().path("nr").asInt());
+    }
+
+    @Test
+    void undoErgebnisBrauchtNummerUndBekanntenStatus() {
+        for (String body : new String[] { "{\"basis\":1,\"typ\":\"undo-ergebnis\",\"status\":\"zurueckgebaut\"}",
+                "{\"basis\":1,\"typ\":\"undo-ergebnis\",\"nr\":1}",
+                "{\"basis\":1,\"typ\":\"undo-ergebnis\",\"nr\":1,\"status\":\"kaputt\"}",
+                "{\"basis\":1,\"typ\":\"undo-ergebnis\",\"nr\":\"1\",\"status\":\"fehlgeschlagen\"}" }) {
+            assertThrows(EreignisFehler.class, () -> EreignisAuswertung.lesenStreng(body), body);
+        }
+    }
+
+    @Test
     void freieAusgabenSindKeineEreignisse() {
         assertTrue(EreignisAuswertung.lesen("Hallo Welt").isEmpty());
         assertTrue(EreignisAuswertung.lesen("{\"anderes\":true}").isEmpty());

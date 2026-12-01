@@ -16,12 +16,44 @@
 }
 
 @if (verlauf().objekte.length > 0) {
-  <h4>Angelegte Objekte</h4>
+  <h4>{{ modus() === 'undo' ? 'Zurückgebaute Objekte' : 'Angelegte Objekte' }}</h4>
   <ul class="objekte">
     @for (objekt of verlauf().objekte; track objekt.nr) {
-      <li>{{ objekt.typ }} {{ objekt.id }}</li>
+      <li [attr.data-status]="objekt.status ?? null">
+        {{ objekt.typ }} {{ objekt.id }}
+        @if (objekt.status; as status) {
+          @if (status !== 'offen' || modus() === 'lauf') {
+            <span class="undo-status">({{ undoStatusText[status] }})</span>
+          }
+        }
+        @if (objekt.meldung) {
+          <span class="undo-meldung">– {{ objekt.meldung }}</span>
+        }
+      </li>
     }
   </ul>
+}
+
+@if (undoMoeglich()) {
+  <div class="undo">
+    <p class="undo-hinweis">
+      {{ offene().length }} {{ offene().length === 1 ? 'Objekt ist' : 'Objekte sind' }} noch nicht zurückgebaut. Ein
+      Undo läuft nie automatisch.
+    </p>
+    <button type="button" class="undo-starten" (click)="undoStarten()">Undo starten</button>
+    @if (verwerfenFrage()) {
+      <span class="verwerfen-frage">
+        Die Objekte bleiben in der Umgebung, der Hinweis verschwindet.
+        <button type="button" class="verwerfen-bestaetigen" (click)="verwerfen()">Wirklich verwerfen</button>
+        <button type="button" class="verwerfen-zurueck" (click)="verwerfenFrage.set(false)">Zurück</button>
+      </span>
+    } @else {
+      <button type="button" class="verwerfen" (click)="verwerfenFrage.set(true)">Verwerfen</button>
+    }
+  </div>
+}
+@if (undoFehler(); as fehler) {
+  <p role="alert" class="undo-fehler">{{ fehler }}</p>
 }
 
 @if (verlauf().status === 'fehlgeschlagen') {

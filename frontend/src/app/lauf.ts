@@ -1,6 +1,9 @@
 export type LaufStatus = 'wartend' | 'laeuft' | 'bestanden' | 'fehlgeschlagen';
 export type Fehlerklasse = 'assertion' | 'umgebung' | 'tool';
 
+export type LaufModus = 'lauf' | 'undo';
+export type UndoStatus = 'offen' | 'zurueckgebaut' | 'uebersprungen' | 'fehlgeschlagen' | 'verworfen';
+
 export interface Lauf {
   id: string;
   szenarioId: string;
@@ -13,6 +16,15 @@ export interface Lauf {
   angelegtAm: string;
   gestartetAm: string | null;
   beendetAm: string | null;
+  modus: LaufModus;
+  /** Beim Undo-Lauf der Lauf, dessen Protokoll zurückgebaut wird. */
+  undoVon: string | null;
+}
+
+/** Ein Lauf mit Undo-Einträgen, die noch offen sind (nie zurückgebaut oder fehlgeschlagen). */
+export interface OffenerUndo {
+  lauf: Lauf;
+  offen: number;
 }
 
 export interface Warteschlange {
@@ -36,6 +48,26 @@ export interface ObjektAnsicht {
   nr: number;
   typ: string;
   id: string;
+  /** Fehlt, solange das Protokoll noch nicht geladen ist: Der Eintrag gilt dann als offen. */
+  status?: UndoStatus;
+  meldung?: string | null;
+}
+
+export interface ProtokollEintrag {
+  nr: number;
+  typ: string;
+  id: string;
+  status: UndoStatus;
+  meldung: string | null;
+}
+
+export function ausProtokoll(eintraege: ProtokollEintrag[]): ObjektAnsicht[] {
+  return eintraege.map((e) => ({ nr: e.nr, typ: e.typ, id: e.id, status: e.status, meldung: e.meldung }));
+}
+
+/** Objekte, die ein Undo noch zurückbauen würde. */
+export function offeneObjekte(objekte: ObjektAnsicht[]): ObjektAnsicht[] {
+  return objekte.filter((o) => o.status === undefined || o.status === 'offen' || o.status === 'fehlgeschlagen');
 }
 
 export interface LaufVerlauf {
@@ -93,10 +125,30 @@ export function wendeAn(verlauf: LaufVerlauf, ereignis: LaufEreignis): LaufVerla
       }
       return { ...verlauf, objekte: [...verlauf.objekte, { nr, typ: String(d['objektTyp']), id: String(d['id']) }] };
     }
+    case 'undo-ergebnis': {
+      const nr = Number(d['nr']);
+      const objekt: ObjektAnsicht = {
+        nr,
+        typ: String(d['objektTyp']),
+        id: String(d['id']),
+        status: d['status'] as UndoStatus,
+        meldung: (d['meldung'] as string | undefined) ?? null,
+      };
+      const objekte = verlauf.objekte.filter((o) => o.nr !== nr);
+      return { ...verlauf, objekte: [...objekte, objekt] };
+    }
     default:
       return verlauf;
   }
 }
+
+export const UNDO_STATUS_TEXT: Record<UndoStatus, string> = {
+  offen: 'offen',
+  zurueckgebaut: 'zurückgebaut',
+  uebersprungen: 'übersprungen mit Warnung',
+  fehlgeschlagen: 'fehlgeschlagen',
+  verworfen: 'verworfen',
+};
 
 export const STATUS_TEXT: Record<LaufStatus, string> = {
   wartend: 'wartet',
