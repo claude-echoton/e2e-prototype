@@ -1,0 +1,51 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Browser-MCP: agent-gesteuerte, ad-hoc Browser-Verifikation der Angular-App (adb-client).
+  // Projekt-scoped (nur in diesem Repo aktiv, allen Agents sichtbar). Doku: AGENTS.md → "Browser-MCP".
+  //
+  // chrome-devtools-mcp:
+  //  - Headed (Default, --headless bewusst nicht gesetzt) → sichtbares Chrome-Fenster.
+  //  - Persistierendes Profil im Tool-Default-Dir ($HOME/.cache/chrome-devtools-mcp/chrome-profile):
+  //    getrennt vom echten Chrome, per-User, nicht zwischen Runs geleert → 1× OIDC-Login, dann persistiert.
+  //    Kein maschinen-spezifischer --user-data-dir, damit die committed Team-Config portabel bleibt.
+  //  - Telemetry/CrUX/Update-Check deaktiviert (kein Phone-out, Hardening).
+  //  - npx wird vom OpenCode-Kernel gespawnt, nicht von der Agent-Shell → Shell-`npx`-Deny greift hier nicht.
+  "mcp": {
+    "servers": {
+      // DBHub: read-only Oracle-Zugriff auf die adb-ng-Dev-DB (adb), eine Source für das
+      // App-Schema (fdb=fdbsystem_neu). Doku + Guardrails: .opencode/dbhub.toml.
+      //  - Credentials: .env im Repo-Root (wird von DBHub automatisch geladen),
+      //    Variablennamen identisch zu adb/debug-env/*.yml (DB_USER/DB_PWD) — kein manuelles Exportieren nötig.
+      //  - lazy=true → Server startet auch ohne VPN; Verbindung erst bei erster Query.
+      //  - Sicherheitsmodell: readonly/max_rows/timeout = Guardrails, keine harte DB-Sperre
+      //    (privilegierter Dev-User, Restrisiko akzeptiert).
+      //  - npx wird vom OpenCode-Kernel gespawnt, nicht von der Agent-Shell → Shell-`npx`-Deny greift hier nicht.
+      "dbhub": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@bytebase/dbhub@1.6.1",
+          "--transport",
+          "stdio",
+          "--config",
+          ".opencode/dbhub.toml"
+        ]
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@1.12.0",
+          "--no-usage-statistics",
+          "--no-performance-crux"
+        ],
+        "environment": {
+          "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
+        }
+      }
+    }
+  }
+}
