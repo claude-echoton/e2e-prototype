@@ -24,6 +24,14 @@
       <p class="fehlermeldung">{{ meldung }}</p>
     }
   </div>
+  <section class="report" aria-label="Fehlerreport">
+    <h4>Fehlerreport</h4>
+    <p class="report-hinweis">{{ reportHinweis }}</p>
+    <p>
+      <a class="report-download" [href]="reportUrl()" download>Report herunterladen (ZIP)</a>
+      <a class="report-mail" [href]="mailto()">E-Mail mit Fehlerbeschreibung öffnen</a>
+    </p>
+  </section>
 } @else if (verlauf().status === 'bestanden') {
   <p class="ergebnis">Der Lauf ist bestanden.</p>
 }

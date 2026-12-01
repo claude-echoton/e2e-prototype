@@ -25,7 +25,8 @@ public class KonfigurationResource {
                         .toList(),
                 konfiguration.retentionTage(),
                 konfiguration.szenarioZeitlimitMinuten(),
-                konfiguration.draftSichtbar());
+                konfiguration.draftSichtbar(),
+                konfiguration.supportEmail());
     }
 
     public record Oeffentlich(
@@ -34,7 +35,8 @@ public class KonfigurationResource {
             List<PersonaAnsicht> personas,
             int retentionTage,
             int szenarioZeitlimitMinuten,
-            boolean draftSichtbar) {
+            boolean draftSichtbar,
+            String supportEmail) {
     }
 
     public record PersonaAnsicht(String name, String rolle, String benutzername) {

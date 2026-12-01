@@ -111,6 +111,40 @@ describe('App', () => {
     expect(dom.querySelector('.fehlermeldung')?.textContent).toBe('Status weicht ab');
     expect(quelle.geschlossen).toBe(true);
 
+    http.expectOne('/api/konfiguration').flush({ supportEmail: 'support@echoton.example' });
+    fixture.detectChanges();
+    expect(dom.querySelector('.report-hinweis')?.textContent).toContain('Session-Cookies und Tokens');
+    expect(dom.querySelector('.report-hinweis')?.textContent).toContain('fachliche Daten');
+    const download = dom.querySelector('a.report-download') as HTMLAnchorElement;
+    expect(download.getAttribute('href')).toBe('/api/laeufe/neu/report');
+    expect(download.hasAttribute('download')).toBe(true);
+    const mail = (dom.querySelector('a.report-mail') as HTMLAnchorElement).getAttribute('href') ?? '';
+    expect(mail.startsWith('mailto:support@echoton.example?subject=')).toBe(true);
+    expect(decodeURIComponent(mail)).toContain('Fehlermeldung: Status weicht ab');
+
+    http.expectOne('/api/laeufe/letzte').flush([]);
+  });
+
+  it('bietet bei einem bestandenen Lauf keinen Report an', async () => {
+    const fixture = starten();
+    http.expectOne('/api/szenarien').flush(szenarien);
+    http.expectOne('/api/laeufe/letzte').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dom = fixture.nativeElement as HTMLElement;
+    (dom.querySelector('button.start') as HTMLButtonElement).click();
+    http
+      .expectOne('/api/laeufe')
+      .flush({ id: 'neu', szenarioId: 'a', paketVersion: '1', name: null, status: 'wartend', fehlerklasse: null,
+        fehlermeldung: null, angelegtAm: '2026-12-01T09:00:00Z', gestartetAm: null, beendetAm: null });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    FakeEventSource.alle[0].senden('status', { status: 'bestanden' });
+    fixture.detectChanges();
+
+    expect(dom.querySelector('.report')).toBeNull();
     http.expectOne('/api/laeufe/letzte').flush([]);
   });
 

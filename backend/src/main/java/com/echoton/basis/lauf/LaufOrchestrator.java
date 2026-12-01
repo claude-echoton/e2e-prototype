@@ -295,6 +295,7 @@ public class LaufOrchestrator {
         env.put("BASIS_LOOPBACK_URL", "http://127.0.0.1:" + httpPort());
         env.put("BASIS_LAUF_PFAD", laufPfad.toAbsolutePath().toString());
         env.put("BASIS_SESSIONS_PFAD", Path.of(datenPfad, "sessions").toAbsolutePath().toString());
+        env.put("BASIS_ARTEFAKTE", konfiguration.artefakteAufzeichnen() ? "an" : "aus");
         env.put("BASIS_APP_URL", konfiguration.appUrl().toString());
         env.put("BASIS_IDP_URL", konfiguration.idpUrl().toString());
         env.put("BASIS_PERSONAS", json.writeValueAsString(personas));

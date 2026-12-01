@@ -55,6 +55,8 @@ class KonfigurationLaderTest {
         assertEquals(30, k.retentionTage());
         assertEquals(10, k.szenarioZeitlimitMinuten());
         assertFalse(k.draftSichtbar());
+        assertTrue(k.artefakteAufzeichnen());
+        assertEquals(null, k.supportEmail());
         assertEquals("geheim-persona", k.personas().get(0).passwort());
         assertEquals("geheim-basic", k.basicAuth().passwort());
     }
@@ -209,5 +211,20 @@ class KonfigurationLaderTest {
         String text = k.toString();
         assertFalse(text.contains("geheim-persona"), text);
         assertFalse(text.contains("geheim-basic"), text);
+    }
+
+    @Test
+    void artefakteSindAbschaltbarUndSupportEmailWirdGelesen() {
+        Konfiguration k = KonfigurationLader.parsen(
+                GUELTIG + "artefakteAufzeichnen: false\nsupportEmail: support@echoton.example\n", secrets());
+
+        assertFalse(k.artefakteAufzeichnen());
+        assertEquals("support@echoton.example", k.supportEmail());
+    }
+
+    @Test
+    void ungueltigeSupportEmailWirdAbgelehnt() {
+        assertTrue(fehlerVon(GUELTIG + "supportEmail: kein-mail\n").contains("'supportEmail'"));
+        assertTrue(fehlerVon(GUELTIG + "supportEmail: a@b.example?cc=x@y.example\n").contains("'supportEmail'"));
     }
 }
