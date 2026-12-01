@@ -60,6 +60,11 @@ export async function startDummyApp({ issuerUrl, clientId = 'dummy-app', port = 
     }
 
     const benutzer = sid ? sessions.get(sid) : undefined;
+    if (!benutzer && url.pathname === '/') {
+      // Wie eine App mit OIDC-Pflicht: Wer nicht angemeldet ist, landet in der Login-Maske.
+      res.writeHead(302, { location: '/login' }).end();
+      return;
+    }
     const koerper = benutzer
       ? `<p id="benutzer">Angemeldet als ${benutzer.replace(/[&<>"]/g, (z) => `&#${z.charCodeAt(0)};`)}</p>`
       : '<a href="/login">Anmelden</a>';

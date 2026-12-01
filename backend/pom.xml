@@ -12,6 +12,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <quarkus.platform.version>3.27.1</quarkus.platform.version>
     <quinoa.version>2.6.2</quinoa.version>
+    <sqlite-jdbc.version>3.50.3.0</sqlite-jdbc.version>
     <surefire-plugin.version>3.5.4</surefire-plugin.version>
   </properties>
 
@@ -47,6 +48,19 @@
     <dependency>
       <groupId>com.fasterxml.jackson.dataformat</groupId>
       <artifactId>jackson-dataformat-yaml</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-agroal</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+      <version>${sqlite-jdbc.version}</version>
     </dependency>
     <dependency>
       <groupId>io.quarkiverse.quinoa</groupId>

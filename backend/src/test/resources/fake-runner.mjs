@@ -1,0 +1,41 @@
+// Ersatz für Playwright Test in Backend-Tests: gibt den Inhalt der "Spec-Datei" aus und führt Direktiven aus.
+// Direktiven: #sleep <ms>, #exit <n>, #env <NAME>, #loopback <json>, #loopback-falsches-token <json>
+import { readFileSync } from 'node:fs';
+
+// Das Backend übergibt den Pfad als verankerten Regex (/pfad\.spec\.ts$)
+const spec = process.argv[process.argv.length - 1].replace(/^\//, '').replace(/\$$/, '').replace(/\\(.)/g, '$1');
+const zeilen = readFileSync(spec, 'utf8').split('\n');
+
+const post = (body, token) =>
+  fetch(`${process.env.BASIS_LOOPBACK_URL}/intern/laeufe/${process.env.BASIS_LAUF_ID}/ereignisse`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body,
+  });
+
+for (const zeile of zeilen) {
+  if (zeile.startsWith('#sleep ')) {
+    await new Promise((r) => setTimeout(r, Number(zeile.slice(7))));
+  } else if (zeile.startsWith('#exit ')) {
+    process.exit(Number(zeile.slice(6)));
+  } else if (zeile.startsWith('#env ')) {
+    const name = zeile.slice(5);
+    console.log(JSON.stringify({ basis: 1, typ: 'log', text: `${name}=${process.env[name] ?? '-'}` }));
+  } else if (zeile.startsWith('#loopback ')) {
+    const antwort = await post(zeile.slice(10), process.env.BASIS_LAUF_TOKEN);
+    if (antwort.status !== 204) {
+      console.error(`Loopback lieferte ${antwort.status}`);
+      process.exit(9);
+    }
+  } else if (zeile.startsWith('#loopback-falsches-token ')) {
+    const antwort = await post(zeile.slice(25), 'falsch');
+    if (antwort.status !== 401) {
+      console.error(`Falsches Token lieferte ${antwort.status}`);
+      process.exit(9);
+    }
+  } else if (zeile.startsWith('!')) {
+    console.error(zeile.slice(1));
+  } else if (zeile.trim()) {
+    console.log(zeile);
+  }
+}

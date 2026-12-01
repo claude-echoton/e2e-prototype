@@ -8,7 +8,43 @@ szenarien:
     pfad: [Anträge, Erfassung, Antrag anlegen]
     tags: [smoke]
     text: texte/antrag-anlegen.md
+    spec: specs/antrag-anlegen.spec.ts
   - id: antrag-genehmigen
     titel: Antrag genehmigen
     pfad: [Anträge, Bearbeitung, Antrag genehmigen]
     text: texte/antrag-genehmigen.md
+    spec: specs/antrag-genehmigen.spec.ts
+  - id: umgebung
+    titel: Umgebung prüfen
+    pfad: [Technik, Lauf, Umgebung prüfen]
+    text: texte/antrag-anlegen.md
+    spec: specs/umgebung.spec.ts
+  - id: absturz
+    titel: Absturz
+    pfad: [Technik, Lauf, Absturz]
+    text: texte/antrag-anlegen.md
+    spec: specs/absturz.spec.ts
+  - id: haengt
+    titel: Hängt
+    pfad: [Technik, Lauf, Hängt]
+    text: texte/antrag-anlegen.md
+    spec: specs/haengt.spec.ts
+  - id: langsam
+    titel: Langsam
+    pfad: [Technik, Lauf, Langsam]
+    text: texte/antrag-anlegen.md
+    spec: specs/langsam.spec.ts
+  - id: loopback
+    titel: Loopback
+    pfad: [Technik, Lauf, Loopback]
+    text: texte/antrag-anlegen.md
+    spec: specs/loopback.spec.ts
+  - id: protokoll
+    titel: Protokollverletzung
+    pfad: [Technik, Lauf, Protokollverletzung]
+    text: texte/antrag-anlegen.md
+    spec: specs/protokoll.spec.ts
+  - id: ohne-code
+    titel: Ohne Code
+    pfad: [Technik, Lauf, Ohne Code]
+    text: texte/antrag-anlegen.md

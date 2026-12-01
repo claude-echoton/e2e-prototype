@@ -20,5 +20,12 @@
   },
   "dependencies": {
     "@playwright/test": "^1.65.1"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./reporter": "./dist/reporter.js"
   }
 }

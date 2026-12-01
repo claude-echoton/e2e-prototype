@@ -48,15 +48,38 @@ class PaketLoaderTest {
                     pfad: [A, B, C]
                     tags: [smoke]
                     text: texte/s1.md
+                    spec: specs/s1.spec.ts
                 """));
         text("texte/s1.md", "Beschreibung");
+        text("specs/s1.spec.ts", "// code");
 
         Testpaket geladen = loader.laden(paket);
 
         assertEquals("p", geladen.name());
         assertEquals("1.0.0", geladen.version());
         assertEquals(List.of(new Szenario("s1", "Erster", List.of("A", "B", "C"), List.of("smoke"),
-                "Beschreibung")), geladen.szenarien());
+                "Beschreibung", "specs/s1.spec.ts")), geladen.szenarien());
+    }
+
+    @Test
+    void specIstOptional() throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
+        text("t.md", "x");
+        assertEquals(null, loader.laden(paket).szenarien().get(0).spec());
+    }
+
+    @Test
+    void fehlendeSpecDateiWirdGemeldet() throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    spec: weg.spec.ts\n"));
+        text("t.md", "x");
+        fehlerMit("Code-Datei 'weg.spec.ts' nicht gefunden");
+    }
+
+    @Test
+    void specAusserhalbDesPaketsWirdAbgelehnt() throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    spec: ../x.spec.ts\n"));
+        text("t.md", "x");
+        fehlerMit("außerhalb des Pakets");
     }
 
     @Test

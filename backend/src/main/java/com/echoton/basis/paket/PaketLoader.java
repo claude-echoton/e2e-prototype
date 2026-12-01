@@ -45,7 +45,11 @@ public class PaketLoader {
             List<String> pfad = textListe(knoten.path("pfad"), ort + ": pfad", true);
             List<String> tags = textListe(knoten.path("tags"), ort + ": tags", false);
             String textPfad = pflichtText(knoten, "text", ort + ": text");
-            szenarien.add(new Szenario(id, titel, pfad, tags, szenariotext(verzeichnis, textPfad, ort)));
+            String spec = knoten.path("spec").isMissingNode() ? null : pflichtText(knoten, "spec", ort + ": spec");
+            if (spec != null) {
+                paketDatei(verzeichnis, spec, "Code-Datei", ort);
+            }
+            szenarien.add(new Szenario(id, titel, pfad, tags, szenariotext(verzeichnis, textPfad, ort), spec));
         }
         return new Testpaket(name, version, List.copyOf(szenarien));
     }
@@ -94,20 +98,25 @@ public class PaketLoader {
     }
 
     private String szenariotext(Path verzeichnis, String textPfad, String ort) {
-        Path basis = verzeichnis.toAbsolutePath().normalize();
-        Path datei = basis.resolve(textPfad).normalize();
-        if (!datei.startsWith(basis)) {
-            throw new PaketFehler("Manifest ungültig: " + ort + ": Textdatei '" + textPfad
-                    + "' liegt außerhalb des Pakets");
-        }
-        if (!Files.isRegularFile(datei)) {
-            throw new PaketFehler("Manifest ungültig: " + ort + ": Textdatei '" + textPfad + "' nicht gefunden");
-        }
+        Path datei = paketDatei(verzeichnis, textPfad, "Textdatei", ort);
         try {
             return Files.readString(datei, StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new PaketFehler("Manifest ungültig: " + ort + ": Textdatei '" + textPfad
                     + "' nicht lesbar: " + e.getMessage(), e);
         }
+    }
+
+    private Path paketDatei(Path verzeichnis, String pfad, String art, String ort) {
+        Path basis = verzeichnis.toAbsolutePath().normalize();
+        Path datei = basis.resolve(pfad).normalize();
+        if (!datei.startsWith(basis)) {
+            throw new PaketFehler("Manifest ungültig: " + ort + ": " + art + " '" + pfad
+                    + "' liegt außerhalb des Pakets");
+        }
+        if (!Files.isRegularFile(datei)) {
+            throw new PaketFehler("Manifest ungültig: " + ort + ": " + art + " '" + pfad + "' nicht gefunden");
+        }
+        return datei;
     }
 }

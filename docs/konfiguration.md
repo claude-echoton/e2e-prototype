@@ -26,3 +26,9 @@ draftSichtbar: false                           # Default false
 Die Allowlist-Einträge vergleichen Schema, Host und Port. Ein Eintrag mit Pfad erlaubt nur diesen Pfad und darunterliegende.
 `appUrl` und `idpUrl` müssen darin liegen, sonst startet das Tool nicht. Alle Verstöße stehen gesammelt in der Fehlermeldung
 beim Start (stdout). URLs dürfen keine Zugangsdaten, Query, Fragment oder `..`/kodierte Pfadsegmente enthalten. Healthcheck: `/q/health`. Nicht-geheime Sicht: `GET /api/konfiguration`.
+
+## Betriebs-Properties (Env)
+
+- `BASIS_DATEN_PFAD` (`basis.daten.pfad`, Default `/data`): Volume mit `db.sqlite`, `runs/` und `sessions/`.
+- `BASIS_RUNNER_BEFEHL` (`basis.runner.befehl`): Befehl des Kindprozesses, nur für Tests oder Sonderfälle zu ändern.
+- `basis.lauf.zeitlimit-sekunden` überschreibt `szenarioZeitlimitMinuten` (Tests).

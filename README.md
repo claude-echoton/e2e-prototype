@@ -7,6 +7,7 @@ Monorepo der Basis (siehe `docs/requirements.md`, `GLOSSARY.md`, `docs/adr/`).
 | Backend (Quarkus, Maven) | `backend/` | `mvn verify` | `backend/target/jacoco-report/index.html` |
 | Frontend (Angular) | `frontend/` | `npm run verify` (nach `npm ci`) | Konsole, `frontend/coverage/` |
 | Runtime-Bibliothek | `runtime/` | `npm run verify` (nach `npm ci`) | Konsole (c8), `runtime/coverage/` |
+| Vertrag Backend und Runtime | `contract/` | von Backend- und Runtime-Tests gelesen | |
 | Beispielpaket | `example-package/` | leeres `manifest.yaml` | |
 | Dummy-App (Testhilfe) | `dummy-app/` | startet über `runtime/tests/support/umgebung.ts` | |
 
@@ -17,6 +18,11 @@ Konfiguration einer Instanz: `docs/konfiguration.md`. Der Basic-Auth-Zugang komm
 Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`, Default `/opt/package`). Ein ungültiges Manifest
 bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`, `pfad` (Bereich, Feature, Szenario),
 `text` (Markdown-Datei im Paket), optional `tags`.
+
+Läufe: `POST /api/laeufe` (`{"szenarioId": "...", "name": "..."}`, optional `name` für Nachvollziehbarkeit) startet einen Lauf (`202`),
+`GET /api/laeufe/<id>` liefert Status, Fehlerklasse und Schritte, `GET /api/laeufe/<id>/ereignisse` ist der Live-Strom (SSE) bis zum Endstatus.
+Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manifest. Lauf-Status und Ereignisse liegen in `<basis.daten.pfad>/db.sqlite`
+(Default `/data`, Flyway-Migrationen beim Start), Ergebnisdateien in `<basis.daten.pfad>/runs/<lauf-id>/`. Schnittstelle zur Runtime: ADR 0001, Vertrag: `contract/`.
 
 Basis-Image: `docker build -t basis:dev .`
 

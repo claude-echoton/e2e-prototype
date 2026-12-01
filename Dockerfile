@@ -28,6 +28,8 @@ COPY --from=runtime-build /build/package.json /opt/basis/runtime/package.json
 COPY --from=runtime-build /build/dist /opt/basis/runtime/dist
 COPY --from=runtime-build /build/node_modules /opt/basis/runtime/node_modules
 COPY example-package /opt/package
+# Szenarien importieren @basis/runtime aus dem Paket heraus
+RUN mkdir -p /opt/package/node_modules/@basis && ln -s /opt/basis/runtime /opt/package/node_modules/@basis/runtime
 
 RUN mkdir -p /data /config && chown pwuser:pwuser /data
 USER pwuser

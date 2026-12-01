@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ende, fuehreAus } from './support/lauf.js';
+import { startUmgebung, type Umgebung } from './support/umgebung.js';
+
+// Seam gegen Dummy-App: Kindprozess wie im Backend, Persona-Login über die echte Keycloak-Maske.
+let umgebung: Umgebung;
+
+test.beforeAll(async () => {
+  umgebung = await startUmgebung();
+});
+
+test.afterAll(async () => {
+  await umgebung?.stop();
+});
+
+function laufEnv(passwort = 'geheim-antragsteller', appUrl = umgebung.appUrl): Record<string, string> {
+  return {
+    BASIS_LAUF_ID: 'lauf-test',
+    BASIS_APP_URL: appUrl,
+    BASIS_IDP_URL: 'http://idp.invalid',
+    BASIS_SESSIONS_PFAD: mkdtempSync(join(tmpdir(), 'basis-sessions-')),
+    BASIS_LAUF_PFAD: mkdtempSync(join(tmpdir(), 'basis-lauf-')),
+    BASIS_PERSONAS: JSON.stringify([
+      { name: 'antragsteller', rolle: 'Antragsteller', benutzername: 'antragsteller', passwort },
+    ]),
+  };
+}
+
+test('Szenario meldet sich über die OIDC-Maske an und besteht', async () => {
+  const ergebnis = await fuehreAus('login.spec.ts', laufEnv());
+
+  expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+  expect(ergebnis.exitCode).toBe(0);
+  expect(ergebnis.ereignisse.filter((e) => e.typ === 'schritt').map((e) => `${(e as { name: string }).name}:${(e as { status: string }).status}`)).toEqual([
+    'Als antragsteller anmelden:gestartet',
+    'Als antragsteller anmelden:ok',
+    'Startseite zeigt den Benutzer:gestartet',
+    'Startseite zeigt den Benutzer:ok',
+  ]);
+});
+
+test('Falsches Passwort ist ein Umgebungsfehler und das Passwort steht nicht in der Meldung', async () => {
+  const ergebnis = await fuehreAus('login.spec.ts', laufEnv('falsches-passwort-xyz'));
+
+  const e = ende(ergebnis);
+  expect(e).toMatchObject({ typ: 'ende', status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(JSON.stringify(ergebnis.ereignisse)).not.toContain('falsches-passwort-xyz');
+});
+
+test('Nicht erreichbare App ist ein Umgebungsfehler', async () => {
+  const ergebnis = await fuehreAus('login.spec.ts', laufEnv('x', 'http://127.0.0.1:1'));
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+});
+
+test('Unbekannte Persona ist ein Umgebungsfehler (Voraussetzung)', async () => {
+  const ergebnis = await fuehreAus('login-persona-unbekannt.spec.ts', laufEnv());
+
+  const e = ende(ergebnis);
+  expect(e).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+  expect(JSON.stringify(e)).toContain('Voraussetzung nicht erfüllt');
+});
+
+test('Exception im Szenariocode ist ein Tool-Fehler', async () => {
+  const ergebnis = await fuehreAus('tool-fehler.spec.ts', laufEnv());
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+  expect(JSON.stringify(ende(ergebnis))).toContain('Kaputter Szenariocode');
+});
+
+test('Fehlender Selektor ist ein Tool-Fehler', async () => {
+  const ergebnis = await fuehreAus('selektor-fehler.spec.ts', laufEnv());
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+});
+
+test('Playwright-Zeitlimit des Tests ist ein Umgebungsfehler', async () => {
+  const ergebnis = await fuehreAus('zeitlimit.spec.ts', laufEnv(), ['--timeout=500']);
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'umgebung' } });
+});
+
+test('Eine Datei ohne Test ist ein Tool-Fehler', async () => {
+  const ergebnis = await fuehreAus('leer.spec.ts', laufEnv());
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
+});

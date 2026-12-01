@@ -1,0 +1,212 @@
+package com.echoton.basis.lauf;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+
+/** API-Seam-Test für Läufe: Der Kindprozess ist {@code fake-runner.mjs}, der das "Spec" des Szenarios abspielt. */
+@QuarkusTest
+class LaufApiTest {
+
+    private static io.restassured.specification.RequestSpecification auth() {
+        return given().auth().preemptive().basic("tester", "geheim-basic");
+    }
+
+    private static String starten(String szenarioId) {
+        return auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"" + szenarioId + "\",\"name\":\"Maria\"}")
+                .post("/api/laeufe").then().statusCode(202).extract().path("id");
+    }
+
+    private static Response abwarten(String id) {
+        Instant frist = Instant.now().plus(Duration.ofSeconds(30));
+        while (Instant.now().isBefore(frist)) {
+            Response r = auth().get("/api/laeufe/" + id);
+            String status = r.path("lauf.status");
+            if (status.equals("bestanden") || status.equals("fehlgeschlagen")) {
+                return r;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new AssertionError("Lauf " + id + " wurde nicht rechtzeitig fertig");
+    }
+
+    private static String ereignisse(String id) {
+        return auth().accept("text/event-stream").get("/api/laeufe/" + id + "/ereignisse").then().statusCode(200)
+                .extract().asString();
+    }
+
+    @Test
+    void laeufeVerlangenZugang() {
+        given().contentType(ContentType.JSON).body("{\"szenarioId\":\"antrag-anlegen\"}")
+                .post("/api/laeufe").then().statusCode(401);
+        given().get("/api/laeufe/x").then().statusCode(401);
+    }
+
+    @Test
+    void unbekanntesSzenarioUndFehlendeIdWerdenAbgelehnt() {
+        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"gibt-es-nicht\"}")
+                .post("/api/laeufe").then().statusCode(404);
+        auth().contentType(ContentType.JSON).body("{}").post("/api/laeufe").then().statusCode(400);
+        auth().get("/api/laeufe/gibt-es-nicht").then().statusCode(404);
+    }
+
+    @Test
+    void szenarioOhneCodeKannNichtGestartetWerden() {
+        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"ohne-code\"}")
+                .post("/api/laeufe").then().statusCode(409);
+    }
+
+    @Test
+    void bestandenerLaufLiefertSchritteUndStatus() {
+        String id = starten("antrag-anlegen");
+
+        Response r = abwarten(id);
+
+        r.then().body("lauf.status", equalTo("bestanden"))
+                .body("lauf.szenarioId", equalTo("antrag-anlegen"))
+                .body("lauf.paketVersion", equalTo("1.2.3"))
+                .body("lauf.name", equalTo("Maria"))
+                .body("lauf.fehlerklasse", nullValue())
+                .body("lauf.beendetAm", notNullValue())
+                .body("schritte.name", hasItem("Antrag anlegen"))
+                .body("schritte.status", equalTo(java.util.List.of("gestartet", "ok")));
+    }
+
+    @Test
+    void assertionFehlerWirdMitFehlerklasseGespeichert() {
+        Response r = abwarten(starten("antrag-genehmigen"));
+
+        r.then().body("lauf.status", equalTo("fehlgeschlagen"))
+                .body("lauf.fehlerklasse", equalTo("assertion"))
+                .body("lauf.fehlermeldung", equalTo("Status weicht ab"));
+    }
+
+    @Test
+    void abgestuerzterProzessIstToolFehler() {
+        abwarten(starten("absturz")).then()
+                .body("lauf.status", equalTo("fehlgeschlagen"))
+                .body("lauf.fehlerklasse", equalTo("tool"))
+                .body("lauf.fehlermeldung", containsString("Exit-Code 3"));
+    }
+
+    @Test
+    void zeitlimitBeendetDenLaufAlsUmgebungsfehler() {
+        abwarten(starten("haengt")).then()
+                .body("lauf.fehlerklasse", equalTo("umgebung"))
+                .body("lauf.fehlermeldung", equalTo("Zeitlimit überschritten"));
+    }
+
+    @Test
+    void verletzteSchnittstellenVersionIstToolFehler() {
+        abwarten(starten("protokoll")).then()
+                .body("lauf.fehlerklasse", equalTo("tool"))
+                .body("lauf.fehlermeldung", containsString("Version"));
+    }
+
+    @Test
+    void sseLiefertStatusUndSchritteBisZumEnde() {
+        String id = starten("antrag-anlegen");
+
+        String sse = ereignisse(id);
+
+        assertTrue(sse.contains("event:schritt") || sse.contains("event: schritt"), sse);
+        assertTrue(sse.contains("\"status\":\"wartend\""), sse);
+        assertTrue(sse.contains("\"status\":\"laeuft\""), sse);
+        assertTrue(sse.contains("\"name\":\"Antrag anlegen\""), sse);
+        assertTrue(sse.contains("freie Ausgabe des Szenarios"), sse);
+        assertTrue(sse.contains("Warnung auf stderr"), sse);
+        assertTrue(sse.indexOf("\"status\":\"laeuft\"") < sse.indexOf("\"status\":\"bestanden\""), sse);
+        assertTrue(sse.trim().endsWith("}"), "Der Strom endet mit dem Endstatus: " + sse);
+        assertTrue(sse.lastIndexOf("\"status\":\"bestanden\"") > sse.lastIndexOf("\"name\":\"Antrag anlegen\""), sse);
+    }
+
+    @Test
+    void sseEinesBeendetenLaufsWirdKomplettWiedergegeben() {
+        String id = starten("antrag-genehmigen");
+        abwarten(id);
+
+        String sse = ereignisse(id);
+
+        assertTrue(sse.contains("\"status\":\"fehlgeschlagen\""), sse);
+        assertTrue(sse.contains("\"fehlerklasse\":\"assertion\""), sse);
+    }
+
+    @Test
+    void sseFuerUnbekanntenLaufIst404() {
+        auth().accept("text/event-stream").get("/api/laeufe/gibt-es-nicht/ereignisse").then().statusCode(404);
+    }
+
+    @Test
+    void nurEinLaufZugleichWeitereWartenInDerReihenfolge() {
+        String erster = starten("langsam");
+        String zweiter = starten("antrag-anlegen");
+
+        assertEquals("wartend", auth().get("/api/laeufe/" + zweiter).path("lauf.status"));
+        Response ersterErgebnis = abwarten(erster);
+        Response zweiterErgebnis = abwarten(zweiter);
+
+        Instant ersterEnde = Instant.parse(ersterErgebnis.path("lauf.beendetAm"));
+        Instant zweiterStart = Instant.parse(zweiterErgebnis.path("lauf.gestartetAm"));
+        assertTrue(!zweiterStart.isBefore(ersterEnde), "Zweiter Lauf startete vor dem Ende des ersten");
+    }
+
+    @Test
+    void kindprozessBekommtLaufUmgebungOhneBackendSecrets() {
+        String id = starten("umgebung");
+        abwarten(id);
+
+        String sse = ereignisse(id);
+
+        assertTrue(sse.contains("BASIS_LAUF_ID=" + id), sse);
+        assertTrue(sse.contains("BASIS_APP_URL=https://app.test.example/portal"), sse);
+        assertTrue(sse.contains("BASIS_AUTH_PASSWORD=-"), sse);
+    }
+
+    @Test
+    void loopbackNimmtNurDasTokenDesLaufendenLaufsAn() {
+        String id = starten("loopback");
+
+        Response r = abwarten(id);
+
+        r.then().body("lauf.status", equalTo("bestanden"))
+                .body("schritte.name", hasItem("Über Loopback"));
+        // Nach dem Lauf ist das Token ungültig.
+        given().contentType(ContentType.JSON)
+                .header("Authorization", "Bearer irgendwas")
+                .body("{\"basis\":1,\"typ\":\"schritt\",\"name\":\"x\",\"status\":\"ok\"}")
+                .post("/intern/laeufe/" + id + "/ereignisse").then().statusCode(401);
+    }
+
+    @Test
+    void loopbackOhneOderMitUnbekanntemTokenIstAbgelehnt() {
+        String body = "{\"basis\":1,\"typ\":\"start\"}";
+        given().contentType(ContentType.JSON).body(body).post("/intern/laeufe/unbekannt/ereignisse")
+                .then().statusCode(401);
+        given().contentType(ContentType.JSON).header("Authorization", "Bearer x").body(body)
+                .post("/intern/laeufe/unbekannt/ereignisse").then().statusCode(401);
+        given().contentType(ContentType.JSON).header("Authorization", "Basic dGVzdGVyOmdlaGVpbS1iYXNpYw==")
+                .body(body).post("/intern/laeufe/unbekannt/ereignisse").then().statusCode(401);
+    }
+
+    @Test
+    void ereignisstromIstNichtOeffentlichUndHealthBleibtOffen() {
+        given().get("/q/health").then().statusCode(200);
+        given().get("/api/laeufe/x/ereignisse").then().statusCode(401);
+    }
+}

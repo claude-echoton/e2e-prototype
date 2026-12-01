@@ -1,0 +1,129 @@
+package com.echoton.basis.lauf;
+
+import com.echoton.basis.paket.PaketHolder;
+import com.echoton.basis.paket.Szenario;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.smallrye.mutiny.Multi;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.sse.OutboundSseEvent;
+import jakarta.ws.rs.sse.Sse;
+import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@Path("/api/laeufe")
+public class LaufResource {
+
+    @Inject
+    LaufOrchestrator orchestrator;
+    @Inject
+    LaufRepository repository;
+    @Inject
+    PaketHolder paketHolder;
+    @Inject
+    ObjectMapper json;
+
+    public record StartAnfrage(String szenarioId, String name) {
+    }
+
+    public record Schritt(String name, String status, String zeit, Long dauerMs) {
+    }
+
+    public record LaufAnsicht(Lauf lauf, List<Schritt> schritte) {
+    }
+
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response starten(StartAnfrage anfrage) {
+        if (anfrage == null || anfrage.szenarioId() == null || anfrage.szenarioId().isBlank()) {
+            throw new WebApplicationException("szenarioId fehlt", Response.Status.BAD_REQUEST);
+        }
+        Szenario szenario = paketHolder.paket().szenarien().stream()
+                .filter(s -> s.id().equals(anfrage.szenarioId())).findFirst()
+                .orElseThrow(() -> new NotFoundException("Szenario '" + anfrage.szenarioId() + "' unbekannt"));
+        if (szenario.spec() == null) {
+            throw new WebApplicationException("Szenario '" + szenario.id() + "' hat keinen Code (spec im Manifest)",
+                    Response.Status.CONFLICT);
+        }
+        Lauf lauf = orchestrator.starten(szenario, anfrage.name());
+        return Response.accepted(lauf).location(URI.create("/api/laeufe/" + lauf.id())).build();
+    }
+
+    @GET
+    @Path("{id}")
+    @Produces(MediaType.APPLICATION_JSON)
+    public LaufAnsicht lesen(@PathParam("id") String id) {
+        Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
+        List<Schritt> schritte = new ArrayList<>();
+        for (LaufEreignis e : repository.ereignisseNach(id, 0)) {
+            if (e.typ().equals("schritt")) {
+                schritte.add(schritt(e));
+            }
+        }
+        return new LaufAnsicht(lauf, schritte);
+    }
+
+    /** Live-Fortschritt: erst die bisherigen Ereignisse, dann neue, bis der Lauf einen Endstatus hat. */
+    @GET
+    @Path("{id}/ereignisse")
+    @Produces(MediaType.SERVER_SENT_EVENTS)
+    public Multi<OutboundSseEvent> ereignisse(@PathParam("id") String id, @Context Sse sse) {
+        if (repository.laden(id).isEmpty()) {
+            throw new NotFoundException();
+        }
+        AtomicInteger zuletzt = new AtomicInteger();
+        AtomicBoolean fertig = new AtomicBoolean();
+        return Multi.createFrom().ticks().every(Duration.ofMillis(150))
+                .onOverflow().drop()
+                .select().first(tick -> !fertig.get())
+                .emitOn(Infrastructure.getDefaultWorkerPool())
+                .onItem().transformToMultiAndConcatenate(tick -> {
+                    List<LaufEreignis> neu = repository.ereignisseNach(id, zuletzt.get());
+                    if (!neu.isEmpty()) {
+                        zuletzt.set(neu.get(neu.size() - 1).nr());
+                        fertig.set(neu.stream().anyMatch(this::endstatus));
+                    }
+                    return Multi.createFrom().iterable(neu);
+                })
+                .onItem().transform(e -> sse.newEventBuilder().name(e.typ()).id(String.valueOf(e.nr()))
+                        .mediaType(MediaType.APPLICATION_JSON_TYPE).data(e.daten()).build());
+    }
+
+    private boolean endstatus(LaufEreignis e) {
+        if (!e.typ().equals("status")) {
+            return false;
+        }
+        try {
+            return LaufStatus.von(json.readTree(e.daten()).path("status").asText()).beendet();
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private Schritt schritt(LaufEreignis e) {
+        try {
+            JsonNode k = json.readTree(e.daten());
+            return new Schritt(k.path("name").asText(), k.path("status").asText(), e.zeit().toString(),
+                    k.has("dauerMs") ? k.get("dauerMs").asLong() : null);
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+}
