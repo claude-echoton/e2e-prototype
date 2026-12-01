@@ -24,7 +24,8 @@ Läufe: `POST /api/laeufe` (`{"szenarioId": "...", "name": "..."}`, optional `na
 Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manifest. Lauf-Status und Ereignisse liegen in `<basis.daten.pfad>/db.sqlite`
 (Default `/data`, Flyway-Migrationen beim Start), Ergebnisdateien in `<basis.daten.pfad>/runs/<lauf-id>/`. Schnittstelle zur Runtime: ADR 0001, Vertrag: `contract/`.
 
-Basis-Image: `docker build -t basis:dev .`
+Basis-Image: `docker build -t basis:dev .`. Veröffentlichung per Pipeline (`.github/workflows/basis-image.yml`, Tag `v<version>`),
+Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-paket-image.sh`, Betrieb beim Kunden: `docs/betrieb.md`.
 
 ## Konfiguration
 
