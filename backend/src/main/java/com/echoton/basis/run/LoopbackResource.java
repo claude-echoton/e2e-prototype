@@ -26,6 +26,8 @@ public class LoopbackResource {
     @Inject
     RunOrchestrator orchestrator;
     @Inject
+    RunEvents events;
+    @Inject
     RunLogRepository runLog;
 
     @POST
@@ -35,7 +37,7 @@ public class LoopbackResource {
             @Context HttpServerRequest request, String body) {
         authorize(id, authorization, request);
         try {
-            orchestrator.acceptEvent(id, EventEvaluation.readStrict(body));
+            events.accept(id, RunEvents.Source.LOOPBACK, body);
         } catch (InvalidEventException e) {
             throw new WebApplicationException(e.getMessage(), Response.Status.BAD_REQUEST);
         }

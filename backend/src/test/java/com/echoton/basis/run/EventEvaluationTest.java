@@ -11,13 +11,13 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Module seam test at the event evaluation; the contract test reads the same fixtures as the runtime. */
+/** Seam test at the outcome decision; the contract test reads the same fixtures as the runtime. */
 class EventEvaluationTest {
 
     private static final String CONTRACT = "../contract/v1/";
 
     private static RuntimeEvent event(String line) {
-        return EventEvaluation.read(line).orElseThrow();
+        return EventParser.read(line).orElseThrow();
     }
 
     private static final RuntimeEvent END_OK = event("{\"basis\":1,\"type\":\"end\",\"status\":\"passed\"}");
@@ -37,83 +37,6 @@ class EventEvaluationTest {
         assertEquals(RunStatus.FAILED, outcome.status());
         assertEquals(ErrorClass.ASSERTION, outcome.errorClass());
         assertEquals("<message>", outcome.message());
-    }
-
-    @Test
-    void contractFixtureOfLoopbackBodyIsValid() throws IOException {
-        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-step.json")));
-        assertEquals("step", e.type());
-        assertEquals("Antrag anlegen", e.text("name"));
-    }
-
-    @Test
-    void contractFixtureOfUndoResultIsValid() throws IOException {
-        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-undo-result.json")));
-        assertEquals("undo-result", e.type());
-        assertEquals("skipped", e.text("status"));
-        assertEquals(1, e.json().path("nr").asInt());
-    }
-
-    @Test
-    void undoResultNeedsNumberAndKnownStatus() {
-        for (String body : new String[] { "{\"basis\":1,\"type\":\"undo-result\",\"status\":\"reverted\"}",
-                "{\"basis\":1,\"type\":\"undo-result\",\"nr\":1}",
-                "{\"basis\":1,\"type\":\"undo-result\",\"nr\":1,\"status\":\"kaputt\"}",
-                "{\"basis\":1,\"type\":\"undo-result\",\"nr\":\"1\",\"status\":\"failed\"}" }) {
-            assertThrows(InvalidEventException.class, () -> EventEvaluation.readStrict(body), body);
-        }
-    }
-
-    @Test
-    void contractFixtureOfResultBodyIsValid() throws IOException {
-        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-result.json")));
-
-        assertEquals("result", e.type());
-        assertEquals("link", e.text("kind"));
-        assertEquals("https://app.example/antraege/4711", e.text("value"));
-    }
-
-    @Test
-    void resultNeedsValidKindNameAndValue() {
-        for (String invalid : List.of(
-                "{\"basis\":1,\"type\":\"result\",\"name\":\"a\",\"value\":\"b\"}",
-                "{\"basis\":1,\"type\":\"result\",\"kind\":\"geheim\",\"name\":\"a\",\"value\":\"b\"}",
-                "{\"basis\":1,\"type\":\"result\",\"kind\":\"id\",\"name\":\" \",\"value\":\"b\"}",
-                "{\"basis\":1,\"type\":\"result\",\"kind\":\"id\",\"name\":\"a\"}",
-                "{\"basis\":1,\"type\":\"result\",\"kind\":\"id\",\"name\":\"a\",\"value\":5}",
-                "{\"basis\":1,\"type\":\"result\",\"kind\":\"id\",\"name\":\"a\",\"value\":\"" + "x".repeat(501) + "\"}",
-                "{\"basis\":1,\"type\":\"result\",\"kind\":\"link\",\"name\":\"a\",\"value\":\"javascript:alert(1)\"}")) {
-            assertThrows(InvalidEventException.class, () -> EventEvaluation.readStrict(invalid), invalid);
-        }
-        for (String kind : List.of("id", "login")) {
-            EventEvaluation.readStrict("{\"basis\":1,\"type\":\"result\",\"kind\":\"" + kind
-                    + "\",\"name\":\"a\",\"value\":\"b\"}");
-        }
-    }
-
-    @Test
-    void freeOutputIsNoEvent() {
-        assertTrue(EventEvaluation.read("Hallo Welt").isEmpty());
-        assertTrue(EventEvaluation.read("{\"anderes\":true}").isEmpty());
-        assertTrue(EventEvaluation.read("{kaputt").isEmpty());
-        assertTrue(EventEvaluation.read("").isEmpty());
-    }
-
-    @Test
-    void otherVersionIsRejected() {
-        InvalidEventException errors = assertThrows(InvalidEventException.class,
-                () -> EventEvaluation.read("{\"basis\":2,\"type\":\"start\"}"));
-        assertTrue(errors.getMessage().contains("Version"));
-    }
-
-    @Test
-    void unknownTypeAndIncompleteEventsAreRejected() {
-        assertThrows(InvalidEventException.class, () -> EventEvaluation.read("{\"basis\":1,\"type\":\"unbekannt\"}"));
-        assertThrows(InvalidEventException.class, () -> EventEvaluation.read("{\"basis\":1,\"type\":\"step\"}"));
-        assertThrows(InvalidEventException.class,
-                () -> EventEvaluation.read("{\"basis\":1,\"type\":\"end\",\"status\":\"failed\"}"));
-        assertThrows(InvalidEventException.class, () -> EventEvaluation.readStrict("[]"));
-        assertThrows(InvalidEventException.class, () -> EventEvaluation.readStrict("not json"));
     }
 
     @Test

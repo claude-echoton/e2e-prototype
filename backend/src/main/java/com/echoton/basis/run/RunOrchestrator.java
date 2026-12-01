@@ -6,7 +6,6 @@ import com.echoton.basis.testpackage.Scenario;
 import com.echoton.basis.testpackage.TextVersion;
 import com.echoton.basis.testpackage.PrerequisiteCheck;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.runtime.LaunchMode;
@@ -35,7 +34,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
@@ -48,8 +46,6 @@ import org.jboss.logging.Logger;
 public class RunOrchestrator {
 
     private static final Logger LOG = Logger.getLogger(RunOrchestrator.class);
-    private static final int MAX_LOG_EVENTS = 1000;
-    private static final int MAX_RESULTS = 200;
     private static final Set<String> INHERITED_ENV = Set.of("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR",
             "TZ", "DISPLAY", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy");
 
@@ -65,6 +61,8 @@ public class RunOrchestrator {
     PrerequisiteCheck prerequisiteCheck;
     @Inject
     RunLogRepository runLog;
+    @Inject
+    RunEvents events;
 
     @ConfigProperty(name = "basis.runner.command")
     String runnerCommand;
@@ -113,7 +111,7 @@ public class RunOrchestrator {
 
     void onStart(@Observes StartupEvent event) {
         for (String id : repository.failInterrupted("Backend wurde während des Laufs beendet", Instant.now())) {
-            appendStatusEvent(id, RunStatus.FAILED, ErrorClass.TOOL, "Backend wurde während des Laufs beendet");
+            events.appendStatus(id, RunStatus.FAILED, ErrorClass.TOOL, "Backend wurde während des Laufs beendet");
             LOG.warnf("Interrupted run %s marked as failed", id);
         }
     }
@@ -134,7 +132,7 @@ public class RunOrchestrator {
         QueueEntry queueEntry = new QueueEntry(run, scenario);
         synchronized (lock) {
             repository.create(run);
-            appendStatusEvent(run.id(), RunStatus.WAITING, null, null);
+            events.appendStatus(run.id(), RunStatus.WAITING, null, null);
             activeRuns.put(run.id(), queueEntry);
         }
         worker.execute(() -> execute(queueEntry));
@@ -166,7 +164,7 @@ public class RunOrchestrator {
                 return Optional.empty();
             }
             repository.create(run);
-            appendStatusEvent(run.id(), RunStatus.WAITING, null, null);
+            events.appendStatus(run.id(), RunStatus.WAITING, null, null);
             activeRuns.put(run.id(), queueEntry);
         }
         worker.execute(() -> execute(queueEntry));
@@ -212,16 +210,6 @@ public class RunOrchestrator {
         }
     }
 
-    /**
-     * Accepts an event of the runtime via the loopback endpoint. The caller checks the token with {@link #tokenValid}.
-     */
-    public void acceptEvent(String runId, RuntimeEvent event) {
-        if (event.type().equals("end")) {
-            throw new InvalidEventException("Das Ende eines Laufs meldet nur der Reporter über stdout");
-        }
-        store(runId, event);
-    }
-
     public boolean tokenValid(String runId, String token) {
         String expected = tokens.get(runId);
         return expected != null && token != null && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
@@ -243,7 +231,7 @@ public class RunOrchestrator {
         Process process = null;
         try {
             repository.markRunning(id, Instant.now());
-            appendStatusEvent(id, RunStatus.RUNNING, null, null);
+            events.appendStatus(id, RunStatus.RUNNING, null, null);
             List<String> missing = scenario == null ? List.of() : prerequisiteCheck.missing(scenario);
             if (!missing.isEmpty()) {
                 finish(id, new EventEvaluation.Outcome(RunStatus.FAILED, ErrorClass.ENVIRONMENT,
@@ -313,8 +301,7 @@ public class RunOrchestrator {
                 activeRuns.remove(id);
             }
             tokens.remove(id);
-            logCounter.remove(id);
-            resultCounter.remove(id);
+            events.release(id);
         }
     }
 
@@ -404,57 +391,13 @@ public class RunOrchestrator {
 
     private void finish(String id, EventEvaluation.Outcome outcome) {
         repository.finish(id, outcome.status(), outcome.errorClass(), outcome.message(), Instant.now());
-        appendStatusEvent(id, outcome.status(), outcome.errorClass(), outcome.message());
-    }
-
-    private void appendStatusEvent(String id, RunStatus status, ErrorClass errorClass, String message) {
-        ObjectNode node = json.createObjectNode();
-        node.put("basis", RuntimeEvent.VERSION).put("type", "status").put("status", status.value());
-        if (errorClass != null) {
-            node.put("errorClass", errorClass.value());
-        }
-        if (message != null) {
-            node.put("errorMessage", message);
-        }
-        repository.appendEvent(id, Instant.now(), "status", node.toString());
-    }
-
-    private final Map<String, AtomicInteger> resultCounter = new ConcurrentHashMap<>();
-    private final Map<String, AtomicInteger> logCounter = new ConcurrentHashMap<>();
-
-    private void store(String id, RuntimeEvent event) {
-        if (event.type().equals("undo-result")) {
-            recordUndoResult(id, event);
-        }
-        if (event.type().equals("log")
-                && logCounter.computeIfAbsent(id, k -> new AtomicInteger()).incrementAndGet() > MAX_LOG_EVENTS) {
-            return;
-        }
-        if (event.type().equals("result")
-                && resultCounter.computeIfAbsent(id, k -> new AtomicInteger()).incrementAndGet() > MAX_RESULTS) {
-            throw new InvalidEventException("Zu viele Ergebnisse (höchstens " + MAX_RESULTS + " je Lauf)");
-        }
-        repository.appendEvent(id, Instant.now(), event.type(), event.json().toString());
-    }
-
-    /** Result goes straight into the run log of the original run, even if the undo run aborts afterwards. */
-    private void recordUndoResult(String id, RuntimeEvent event) {
-        Run run = repository.load(id).orElseThrow(() -> new InvalidEventException("Lauf unbekannt"));
-        if (run.mode() != RunMode.UNDO) {
-            throw new InvalidEventException("Ein Undo-Ergebnis meldet nur ein Undo-Lauf");
-        }
-        int nr = event.json().path("nr").asInt();
-        UndoStatus status = UndoStatus.from(event.text("status"));
-        if (!runLog.recordResult(run.undoOf(), nr, status, event.text("message"), Instant.now())) {
-            throw new InvalidEventException("Kein offener Undo-Eintrag mit Nr. " + nr);
-        }
+        events.appendStatus(id, outcome.status(), outcome.errorClass(), outcome.message());
     }
 
     /** Reads stdout (events) and stderr (log lines) of the child process. */
     private final class OutputReader {
         private final String id;
         private final Process process;
-        private final AtomicInteger logs = new AtomicInteger();
         private Thread out;
         private Thread err;
         volatile RuntimeEvent end;
@@ -490,18 +433,8 @@ public class RunOrchestrator {
 
         private void handleLine(String line, String source) {
             try {
-                Optional<RuntimeEvent> event = source.equals("stdout") ? EventEvaluation.read(line)
-                        : Optional.empty();
-                if (event.isPresent()) {
-                    if (event.get().type().equals("end")) {
-                        end = event.get();
-                    }
-                    store(id, event.get());
-                } else if (!line.isBlank() && logs.incrementAndGet() <= MAX_LOG_EVENTS) {
-                    ObjectNode log = json.createObjectNode();
-                    log.put("basis", RuntimeEvent.VERSION).put("type", "log").put("source", source).put("text", line);
-                    repository.appendEvent(id, Instant.now(), "log", log.toString());
-                }
+                RunEvents.Source origin = source.equals("stdout") ? RunEvents.Source.STDOUT : RunEvents.Source.STDERR;
+                events.accept(id, origin, line).filter(e -> e.type().equals("end")).ifPresent(e -> end = e);
             } catch (InvalidEventException e) {
                 if (protocolViolation == null) {
                     protocolViolation = e.getMessage();

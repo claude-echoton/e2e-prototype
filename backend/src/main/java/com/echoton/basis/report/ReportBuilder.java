@@ -1,8 +1,7 @@
 package com.echoton.basis.report;
 
 import com.echoton.basis.run.Run;
-import com.echoton.basis.run.RunEvent;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.echoton.basis.run.RunEvents;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -38,8 +37,8 @@ public final class ReportBuilder {
      * @param scenarioTitle {@code null} if the scenario is no longer in the package
      * @param runPath      directory of the run ({@code runs/<id>}), artifacts lie below it in {@code output/}
      */
-    public record Input(Run run, String scenarioTitle, String scenarioVersion, List<RunEvent> events,
-            Path runPath, Map<String, Object> environment, List<String> secrets) {
+    public record Input(Run run, String scenarioTitle, String scenarioVersion, List<RunEvents.Step> steps,
+            List<RunEvents.LogLine> logs, Path runPath, Map<String, Object> environment, List<String> secrets) {
     }
 
     public void build(Input e, OutputStream target) throws IOException {
@@ -47,8 +46,8 @@ public final class ReportBuilder {
         try (ZipOutputStream zip = new ZipOutputStream(target, StandardCharsets.UTF_8)) {
             Set<String> names = new HashSet<>();
             text(zip, names, "report.json", masker.mask(json.writeValueAsString(summary(e))));
-            text(zip, names, "steps.txt", masker.mask(steps(e.events())));
-            text(zip, names, "logs.txt", masker.mask(logs(e.events())));
+            text(zip, names, "steps.txt", masker.mask(steps(e.steps())));
+            text(zip, names, "logs.txt", masker.mask(logs(e.logs())));
             text(zip, names, "environment.json", masker.mask(json.writeValueAsString(e.environment())));
             artifacts(zip, names, e.runPath().resolve("output"), masker);
         }
@@ -72,42 +71,24 @@ public final class ReportBuilder {
         return n;
     }
 
-    private String steps(List<RunEvent> events) {
+    private String steps(List<RunEvents.Step> steps) {
         StringBuilder sb = new StringBuilder();
-        for (RunEvent ev : events) {
-            if (!ev.type().equals("step")) {
-                continue;
-            }
-            JsonNode k = parseJson(ev.data());
-            sb.append(ev.time()).append(' ').append(k.path("status").asText()).append(' ')
-                    .append(k.path("name").asText());
-            if (k.has("durationMs")) {
-                sb.append(" (").append(k.get("durationMs").asLong()).append(" ms)");
+        for (RunEvents.Step step : steps) {
+            sb.append(step.time()).append(' ').append(step.status()).append(' ').append(step.name());
+            if (step.durationMs() != null) {
+                sb.append(" (").append(step.durationMs()).append(" ms)");
             }
             sb.append('\n');
         }
         return sb.toString();
     }
 
-    private String logs(List<RunEvent> events) {
+    private String logs(List<RunEvents.LogLine> logs) {
         StringBuilder sb = new StringBuilder();
-        for (RunEvent ev : events) {
-            if (!ev.type().equals("log")) {
-                continue;
-            }
-            JsonNode k = parseJson(ev.data());
-            sb.append(ev.time()).append(" [").append(k.path("source").asText("stdout")).append("] ")
-                    .append(k.path("text").asText()).append('\n');
+        for (RunEvents.LogLine log : logs) {
+            sb.append(log.time()).append(" [").append(log.source()).append("] ").append(log.text()).append('\n');
         }
         return sb.toString();
-    }
-
-    private JsonNode parseJson(String data) {
-        try {
-            return json.readTree(data);
-        } catch (IOException ex) {
-            throw new IllegalStateException("Event not readable: " + ex.getMessage(), ex);
-        }
     }
 
     private void artifacts(ZipOutputStream zip, Set<String> names, Path result, Masking masker)

@@ -2,7 +2,7 @@ package com.echoton.basis.report;
 
 import com.echoton.basis.config.Config;
 import com.echoton.basis.run.Run;
-import com.echoton.basis.run.RunRepository;
+import com.echoton.basis.run.RunEvents;
 import com.echoton.basis.testpackage.PackageHolder;
 import com.echoton.basis.testpackage.Scenario;
 import com.echoton.basis.testpackage.TextVersion;
@@ -23,7 +23,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class ReportService {
 
     @Inject
-    RunRepository repository;
+    RunEvents events;
     @Inject
     PackageHolder packageHolder;
     @Inject
@@ -39,7 +39,8 @@ public class ReportService {
                 scenario == null ? null : scenario.title(),
                 run.scenarioVersion() != null ? run.scenarioVersion()
                         : scenario == null ? null : TextVersion.shortHash(scenario.text()),
-                repository.eventsAfter(run.id(), 0),
+                events.steps(run.id()),
+                events.logs(run.id()),
                 Path.of(dataPath, "runs", run.id()),
                 environment(),
                 secrets()), target);

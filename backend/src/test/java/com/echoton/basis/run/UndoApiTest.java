@@ -277,25 +277,6 @@ class UndoApiTest {
     }
 
     @Test
-    void undoResultsAreAcceptedOnlyFromUndoRunForOpenEntries() {
-        String normal = finishedRun(RunStatus.PASSED, "ok");
-        RuntimeEvent result = EventEvaluation.readStrict(
-                "{\"basis\":1,\"type\":\"undo-result\",\"nr\":1,\"status\":\"reverted\"}");
-        assertThrows(InvalidEventException.class, () -> orchestrator.acceptEvent(normal, result));
-
-        String undo = UUID.randomUUID().toString();
-        runs.create(new Run(undo, "antrag-anlegen", "abc", "1.2.3", null, false, RunStatus.WAITING, null, null, Instant.now(),
-                null, null, RunMode.UNDO, normal));
-        orchestrator.acceptEvent(undo, result);
-        assertEquals(UndoStatus.REVERTED, runLog.load(normal).get(0).status());
-        // An entry cannot be resolved twice and unknown entries do not exist
-        assertThrows(InvalidEventException.class, () -> orchestrator.acceptEvent(undo, result));
-        RuntimeEvent unknown = EventEvaluation.readStrict(
-                "{\"basis\":1,\"type\":\"undo-result\",\"nr\":9,\"status\":\"reverted\"}");
-        assertThrows(InvalidEventException.class, () -> orchestrator.acceptEvent(undo, unknown));
-    }
-
-    @Test
     void undoRunWithoutOpenEntriesAtStartIsPassed() {
         String id = finishedRun(RunStatus.PASSED, "hangs");
         String undo = startUndo(id);

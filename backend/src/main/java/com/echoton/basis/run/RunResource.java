@@ -5,8 +5,6 @@ import com.echoton.basis.testpackage.Reversibility;
 import com.echoton.basis.testpackage.Scenario;
 import com.echoton.basis.testpackage.PrerequisiteCheck;
 import com.echoton.basis.report.ReportService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.inject.Inject;
@@ -43,7 +41,7 @@ public class RunResource {
     @Inject
     PackageHolder packageHolder;
     @Inject
-    ObjectMapper json;
+    RunEvents events;
     @Inject
     ReportService reportService;
     @Inject
@@ -52,13 +50,7 @@ public class RunResource {
     public record StartRequest(String scenarioId, String name, Boolean dataMode, Boolean confirmed) {
     }
 
-    public record Step(String name, String status, String time, Long durationMs) {
-    }
-
-    public record Result(String kind, String name, String value) {
-    }
-
-    public record RunView(Run run, List<Step> steps, List<Result> results) {
+    public record RunView(Run run, List<RunEvents.Step> steps, List<RunEvents.Result> results) {
     }
 
     @POST
@@ -137,16 +129,7 @@ public class RunResource {
     @Produces(MediaType.APPLICATION_JSON)
     public RunView read(@PathParam("id") String id) {
         Run run = repository.load(id).orElseThrow(NotFoundException::new);
-        List<Step> steps = new ArrayList<>();
-        List<Result> results = new ArrayList<>();
-        for (RunEvent e : repository.eventsAfter(id, 0)) {
-            if (e.type().equals("step")) {
-                steps.add(toStep(e));
-            } else if (e.type().equals("result")) {
-                results.add(toResult(e));
-            }
-        }
-        return new RunView(run, steps, results);
+        return new RunView(run, events.steps(id), events.results(id));
     }
 
     /** Runs with open undo entries for the hint in the UI. */
@@ -245,44 +228,14 @@ public class RunResource {
                 .select().first(tick -> !done.get())
                 .emitOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToMultiAndConcatenate(tick -> {
-                    List<RunEvent> fresh = repository.eventsAfter(id, lastNr.get());
+                    List<RunEvent> fresh = events.after(id, lastNr.get());
                     if (!fresh.isEmpty()) {
                         lastNr.set(fresh.get(fresh.size() - 1).nr());
-                        done.set(fresh.stream().anyMatch(this::isFinalStatus));
+                        done.set(fresh.stream().anyMatch(RunEvents::isFinalStatus));
                     }
                     return Multi.createFrom().iterable(fresh);
                 })
                 .onItem().transform(e -> sse.newEventBuilder().name(e.type()).id(String.valueOf(e.nr()))
                         .mediaType(MediaType.APPLICATION_JSON_TYPE).data(e.data()).build());
-    }
-
-    private boolean isFinalStatus(RunEvent e) {
-        if (!e.type().equals("status")) {
-            return false;
-        }
-        try {
-            return RunStatus.from(json.readTree(e.data()).path("status").asText()).finished();
-        } catch (java.io.IOException ex) {
-            throw new IllegalStateException(ex);
-        }
-    }
-
-    private Result toResult(RunEvent e) {
-        try {
-            JsonNode k = json.readTree(e.data());
-            return new Result(k.path("kind").asText(), k.path("name").asText(), k.path("value").asText());
-        } catch (java.io.IOException ex) {
-            throw new IllegalStateException(ex);
-        }
-    }
-
-    private Step toStep(RunEvent e) {
-        try {
-            JsonNode k = json.readTree(e.data());
-            return new Step(k.path("name").asText(), k.path("status").asText(), e.time().toString(),
-                    k.has("durationMs") ? k.get("durationMs").asLong() : null);
-        } catch (java.io.IOException ex) {
-            throw new IllegalStateException(ex);
-        }
     }
 }

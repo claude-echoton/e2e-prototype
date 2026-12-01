@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.echoton.basis.run.ErrorClass;
 import com.echoton.basis.run.Run;
-import com.echoton.basis.run.RunEvent;
+import com.echoton.basis.run.RunEvents;
 import com.echoton.basis.run.RunStatus;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -47,15 +47,15 @@ class ReportBuilderTest {
                 Instant.parse("2026-12-01T10:00:01Z"), Instant.parse("2026-12-01T10:00:05Z"));
     }
 
-    private List<RunEvent> events() {
+    private List<RunEvents.Step> steps() {
         return List.of(
-                new RunEvent(1, Instant.parse("2026-12-01T10:00:02Z"), "step",
-                        "{\"basis\":1,\"type\":\"step\",\"name\":\"Antrag anlegen\",\"status\":\"started\"}"),
-                new RunEvent(2, Instant.parse("2026-12-01T10:00:03Z"), "step",
-                        "{\"basis\":1,\"type\":\"step\",\"name\":\"Antrag anlegen\",\"status\":\"error\",\"durationMs\":42}"),
-                new RunEvent(3, Instant.parse("2026-12-01T10:00:03Z"), "log",
-                        "{\"basis\":1,\"type\":\"log\",\"source\":\"stderr\",\"text\":\"Login with " + PASSWORD
-                                + " and Authorization: Basic " + BASIC_BASE64 + "\"}"));
+                new RunEvents.Step("Antrag anlegen", "started", "2026-12-01T10:00:02Z", null),
+                new RunEvents.Step("Antrag anlegen", "error", "2026-12-01T10:00:03Z", 42L));
+    }
+
+    private List<RunEvents.LogLine> logs() {
+        return List.of(new RunEvents.LogLine("2026-12-01T10:00:03Z", "stderr",
+                "Login with " + PASSWORD + " and Authorization: Basic " + BASIC_BASE64));
     }
 
     private Map<String, byte[]> build() throws IOException {
@@ -63,7 +63,7 @@ class ReportBuilderTest {
         environment.put("appUrl", "https://app.example");
         environment.put("java", "21");
         ByteArrayOutputStream bytesOut = new ByteArrayOutputStream();
-        new ReportBuilder().build(new ReportBuilder.Input(run(), "Antrag anlegen", "abc123", events(), runPath,
+        new ReportBuilder().build(new ReportBuilder.Input(run(), "Antrag anlegen", "abc123", steps(), logs(), runPath,
                 environment, ReportBuilder.secretsWithBasicAuth("tester", BASIC, List.of(PASSWORD))), bytesOut);
         return read(bytesOut.toByteArray());
     }
