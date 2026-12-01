@@ -26,13 +26,13 @@ class SzenarioApiTest {
 
     @Test
     void szenarienMitFalschemBenutzerWerdenAbgelehnt() {
-        given().auth().preemptive().basic("anderer", "geheim")
+        given().auth().preemptive().basic("anderer", "geheim-basic")
             .when().get("/api/szenarien").then().statusCode(401);
     }
 
     @Test
     void szenarienLiefernPfadTitelTagsUndText() {
-        given().auth().preemptive().basic("tester", "geheim")
+        given().auth().preemptive().basic("tester", "geheim-basic")
             .when().get("/api/szenarien")
             .then()
             .statusCode(200)
@@ -46,8 +46,8 @@ class SzenarioApiTest {
     }
 
     @Test
-    void statusUndHealthcheckVerlangenZugang() {
+    void statusUndKonfigurationVerlangenZugang() {
         given().when().get("/api/status").then().statusCode(401);
-        given().when().get("/q/health").then().statusCode(401);
+        given().when().get("/api/konfiguration").then().statusCode(401);
     }
 }

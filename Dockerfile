@@ -34,5 +34,5 @@ USER pwuser
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD node -e "fetch('http://localhost:8080/q/health',{headers:{Authorization:'Basic '+Buffer.from(process.env.BASIS_AUTH_USER+':'+process.env.BASIS_AUTH_PASSWORD).toString('base64')}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://localhost:8080/q/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["java", "-jar", "/opt/basis/backend/quarkus-run.jar"]

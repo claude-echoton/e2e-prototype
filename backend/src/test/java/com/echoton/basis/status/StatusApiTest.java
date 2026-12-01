@@ -12,7 +12,7 @@ class StatusApiTest {
 
     @Test
     void statusLiefertPlatzhalter() {
-        given().auth().preemptive().basic("tester", "geheim")
+        given().auth().preemptive().basic("tester", "geheim-basic")
             .when().get("/api/status")
             .then()
             .statusCode(200)
@@ -20,8 +20,8 @@ class StatusApiTest {
     }
 
     @Test
-    void healthcheckIstErreichbar() {
-        given().auth().preemptive().basic("tester", "geheim")
+    void healthcheckIstOhneZugangErreichbar() {
+        given()
             .when().get("/q/health")
             .then()
             .statusCode(200)

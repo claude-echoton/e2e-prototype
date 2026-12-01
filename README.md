@@ -12,6 +12,12 @@ Monorepo der Basis (siehe `docs/requirements.md`, `GLOSSARY.md`, `docs/adr/`).
 
 Die Runtime-Tests brauchen Docker (Keycloak als Testcontainer) und Chromium (`./node_modules/.bin/playwright install chromium`).
 
+Konfiguration einer Instanz: `docs/konfiguration.md`. Der Basic-Auth-Zugang kommt aus `basicAuth` der Konfiguration, alles außer `/q/health` verlangt ihn.
+
+Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`, Default `/opt/package`). Ein ungültiges Manifest
+bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`, `pfad` (Bereich, Feature, Szenario),
+`text` (Markdown-Datei im Paket), optional `tags`.
+
 Basis-Image: `docker build -t basis:dev .`
 
 ## Konfiguration

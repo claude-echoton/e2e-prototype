@@ -1,5 +1,6 @@
 package com.echoton.basis.auth;
 
+import com.echoton.basis.konfiguration.Konfiguration;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.AuthenticationRequestContext;
 import io.quarkus.security.identity.IdentityProvider;
@@ -17,7 +18,7 @@ import java.security.MessageDigest;
 public class ZugangIdentityProvider implements IdentityProvider<UsernamePasswordAuthenticationRequest> {
 
     @Inject
-    AuthKonfiguration konfiguration;
+    Konfiguration konfiguration;
 
     @Override
     public Class<UsernamePasswordAuthenticationRequest> getRequestType() {
@@ -27,8 +28,8 @@ public class ZugangIdentityProvider implements IdentityProvider<UsernamePassword
     @Override
     public Uni<SecurityIdentity> authenticate(UsernamePasswordAuthenticationRequest request,
             AuthenticationRequestContext context) {
-        boolean userOk = gleich(konfiguration.user(), request.getUsername());
-        boolean passwortOk = gleich(konfiguration.password(), new String(request.getPassword().getPassword()));
+        boolean userOk = gleich(konfiguration.basicAuth().benutzer(), request.getUsername());
+        boolean passwortOk = gleich(konfiguration.basicAuth().passwort(), new String(request.getPassword().getPassword()));
         if (!(userOk & passwortOk)) {
             return Uni.createFrom().failure(new AuthenticationFailedException());
         }
