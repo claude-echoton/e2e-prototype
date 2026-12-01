@@ -3,6 +3,7 @@ package com.echoton.basis.lauf;
 import com.echoton.basis.konfiguration.Konfiguration;
 import com.echoton.basis.paket.PaketHolder;
 import com.echoton.basis.paket.Szenario;
+import com.echoton.basis.paket.Textversion;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.quarkus.runtime.ShutdownEvent;
@@ -137,15 +138,9 @@ public class LaufOrchestrator {
         return lauf;
     }
 
-    /** Version eines Szenarios: die ersten 12 Hex-Zeichen des SHA-256 seines Texts (das Manifest führt keine eigene). */
+    /** Version eines Szenarios: Kurzhash seines Texts (das Manifest führt keine eigene). */
     static String szenarioVersion(Szenario szenario) {
-        try {
-            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest((szenario.text() == null ? "" : szenario.text()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(hash, 0, 6);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return Textversion.kurzhash(szenario.text());
     }
 
     public boolean undoLaeuft(String originalId) {

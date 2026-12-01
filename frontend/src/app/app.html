@@ -1,6 +1,17 @@
 <main>
   <h1>Basis für fachliche Tests</h1>
 
+  @if (paketWarnungen().length > 0) {
+    <div class="paket-warnung" role="alert">
+      <h3>Warnung zum Paket-Update</h3>
+      <ul>
+        @for (warnung of paketWarnungen(); track warnung) {
+          <li>{{ warnung }}</li>
+        }
+      </ul>
+    </div>
+  }
+
   @if (laedt()) {
     <p>Szenarien werden geladen …</p>
   } @else if (fehler()) {

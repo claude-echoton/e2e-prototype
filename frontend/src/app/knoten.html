@@ -10,6 +10,12 @@
         >
           {{ szenario.titel }}
         </button>
+        @if (szenario.status === 'draft') {
+          <span class="markierung draft">Entwurf</span>
+        }
+        @if (szenario.veraltet) {
+          <span class="markierung veraltet" title="Der Szenariotext hat sich seit der Erstellung des Codes geändert">Code veraltet</span>
+        }
         @if (laeufe()[szenario.id]; as lauf) {
           <span class="lauf-info" [attr.data-status]="lauf.status">
             {{ statusText[lauf.status] }}{{ lauf.datenModus ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ lauf.angelegtAm | date: 'dd.MM.yyyy HH:mm' }}

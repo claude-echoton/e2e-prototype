@@ -31,6 +31,15 @@ export class App {
   protected readonly verwerfenFuer = signal<string | undefined>(undefined);
   protected readonly verwerfenFehler = signal(false);
 
+  /** Hinweise zum Paket-Update, z. B. ein fehlender Undo-Handler; schlägt der Abruf fehl, bleibt die Liste leer. */
+  protected readonly paketWarnungen = toSignal(
+    this.service.paket().pipe(
+      map((paket) => paket.warnungen),
+      catchError(() => of([] as string[])),
+    ),
+    { initialValue: [] as string[] },
+  );
+
   private readonly zustand = toSignal(
     this.service.laden().pipe(
       map((szenarien) => ({ szenarien, fehler: false })),

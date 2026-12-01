@@ -20,7 +20,7 @@ personas:                                      # optional, Passwort nur per Refe
     passwortRef: secret:persona-antragsteller
 retentionTage: 30                              # Default 30
 szenarioZeitlimitMinuten: 10                   # Default 10
-draftSichtbar: false                           # Default false
+draftSichtbar: false                           # Default false: draft-Szenarien des Pakets sind weder sichtbar noch startbar
 artefakteAufzeichnen: true                     # Default true: Screenshots und Trace bei Fehlschlag
 supportEmail: support@echoton.example          # optional: Empfänger im mailto-Link des Fehlerreports
 ```

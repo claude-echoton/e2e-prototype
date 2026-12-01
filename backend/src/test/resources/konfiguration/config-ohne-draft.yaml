@@ -1,0 +1,16 @@
+appUrl: https://app.test.example/portal
+idpUrl: https://idp.test.example/realms/kunde
+allowlist:
+  - https://app.test.example
+  - https://idp.test.example/realms/kunde
+basicAuth:
+  benutzerRef: secret:basic-benutzer
+  passwortRef: secret:basic-passwort
+personas:
+  - name: antragsteller
+    rolle: Antragsteller
+    benutzername: a.muster
+    passwortRef: secret:persona-antragsteller
+retentionTage: 14
+draftSichtbar: false
+supportEmail: support@echoton.example

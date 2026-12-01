@@ -108,6 +108,26 @@ public class ProtokollRepository {
         return anzahl;
     }
 
+    /** Ein von offenen Einträgen referenzierter Handler mit Anzahl der Einträge und der betroffenen Läufe. */
+    public record OffenerHandler(String handler, int eintraege, int laeufe) {
+    }
+
+    /** Alle Handler, die offene oder fehlgeschlagene Einträge (beendeter und laufender Läufe) referenzieren. */
+    public List<OffenerHandler> offeneHandler() {
+        List<OffenerHandler> liste = new ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement s = c.prepareStatement("SELECT handler, COUNT(*), COUNT(DISTINCT lauf_id) FROM lauf_undo "
+                        + "WHERE status IN ('offen', 'fehlgeschlagen') GROUP BY handler ORDER BY handler");
+                ResultSet r = s.executeQuery()) {
+            while (r.next()) {
+                liste.add(new OffenerHandler(r.getString(1), r.getInt(2), r.getInt(3)));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Protokoll nicht lesbar: " + e.getMessage(), e);
+        }
+        return liste;
+    }
+
     /** Liefert {@code false}, wenn der Eintrag fehlt oder nicht offen ist. */
     public boolean ergebnisSetzen(String laufId, int nr, UndoStatus status, String meldung, Instant zeit) {
         return aendern("UPDATE lauf_undo SET status = ?, meldung = ?, erledigt_am = ? "

@@ -68,7 +68,7 @@ public class LaufResource {
             throw new WebApplicationException("name ist länger als 100 Zeichen", Response.Status.BAD_REQUEST);
         }
         Szenario szenario = paketHolder.paket().szenarien().stream()
-                .filter(s -> s.id().equals(anfrage.szenarioId())).findFirst()
+                .filter(s -> s.id().equals(anfrage.szenarioId())).filter(paketHolder::sichtbar).findFirst()
                 .orElseThrow(() -> new NotFoundException("Szenario '" + anfrage.szenarioId() + "' unbekannt"));
         if (szenario.spec() == null) {
             throw new WebApplicationException("Szenario '" + szenario.id() + "' hat keinen Code (spec im Manifest)",

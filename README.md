@@ -19,6 +19,15 @@ Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`,
 bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`, `pfad` (Bereich, Feature, Szenario),
 `text` (Markdown-Datei im Paket), optional `tags`.
 
+Paketverwaltung und Update-Sicherheit (`docs/betrieb.md`, Abschnitt "Image-Update"):
+- `runtime` (Pflicht, SemVer-Spanne wie `>=0.1.0 <1.0.0`, `^0.1.0`, `~1.2.3`): Passt die Runtime der Basis nicht hinein, startet das Tool nicht.
+  Die Runtime-Version liest das Backend aus `package.json` der Runtime (`basis.runtime.package-json`, im Image `/opt/basis/runtime/package.json`).
+- `status` je Szenario: `released` (Default) oder `draft`. Die UI und `POST /api/laeufe` kennen `draft` nur bei `draftSichtbar: true`.
+- `textHash` je Szenario (optional, in Anführungszeichen): Hash der Textversion, aus der der Code entstand (die ersten 12 Zeichen oder der volle SHA-256 des
+  Szenariotexts, Hex). Weicht er vom aktuellen Text ab, liefert `GET /api/szenarien` `veraltet: true` und die UI zeigt "Code veraltet". Der Lauf ist weiter möglich.
+- `GET /api/paket` liefert Name, Version, Runtime-Spanne und `warnungen`. Fehlt im Paket ein Undo-Handler, den offene Protokolle referenzieren, steht dort
+  eine Warnung, und der Start loggt sie (`WARN`). Die UI zeigt sie oben an.
+
 Läufe: `POST /api/laeufe` (`{"szenarioId": "...", "name": "..."}`, optional `name` für Nachvollziehbarkeit) startet einen Lauf (`202`),
 `GET /api/laeufe/<id>` liefert Status, Fehlerklasse und Schritte, `GET /api/laeufe/<id>/ereignisse` ist der Live-Strom (SSE) bis zum Endstatus, `GET /api/laeufe/letzte` liefert je Szenario den letzten Lauf (Liste in der UI).
 `GET /api/laeufe/historie?limit=` liefert die jüngsten Läufe (Default 100, max. 500, neueste zuerst) mit Name, Zeitpunkt, Ergebnis,
@@ -65,7 +74,7 @@ Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-pake
   Der Healthcheck im Image liest die Env-Variablen, bei Secrets-Betrieb muss er angepasst werden.
 - Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`, Default `/opt/package`).
   Ein ungültiges Manifest bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`,
-  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`, `zeitlimitMinuten`.
+  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`, `zeitlimitMinuten`, `status`, `textHash`; Pflicht im Manifest: `runtime`.
 
 ## Test-Konventionen (TDD)
 

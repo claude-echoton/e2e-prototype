@@ -64,4 +64,13 @@ ungültige Konfiguration, Details stehen in `docker logs basis`.
    Die Datenbank-Migrationen laufen beim Start automatisch (Flyway), Konfiguration und Secrets bleiben gleich.
 3. Healthcheck abwarten. Bei Fehlern mit dem vorherigen Tag zurückgehen; vorher `/data` sichern, weil Migrationen nicht rückwärts laufen.
 
+Beim Start prüft das Tool das neue Paket:
+
+- Passt die `runtime`-Spanne im Manifest nicht zur Runtime der Basis, bricht der Start mit "Testpaket inkompatibel" ab (`docker logs`).
+  Ein Major-Wechsel der Runtime braucht ein neues Paket.
+- Hat sich ein Szenariotext gegenüber dem `textHash` im Manifest geändert, zeigt die UI "Code veraltet" am Szenario.
+- Fehlt ein Undo-Handler, den offene Undo-Einträge referenzieren (entfernt oder umbenannt), warnt das Tool im Log und mit einem Hinweis in der UI.
+  Handler eines Pakets deshalb nicht entfernen, solange offene Protokolle sie brauchen; sonst die Einträge bewusst verwerfen.
+- Offene Undo-Einträge bleiben nach dem Update ausführbar, solange ihr Handler im neuen Paket liegt.
+
 Während eines laufenden Szenarios nicht aktualisieren: Der Lauf bricht beim Stoppen ab und zählt als Fehlschlag.

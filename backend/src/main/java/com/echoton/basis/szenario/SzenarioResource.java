@@ -18,6 +18,6 @@ public class SzenarioResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public List<Szenario> szenarien() {
-        return paketHolder.paket().szenarien();
+        return paketHolder.sichtbareSzenarien();
     }
 }

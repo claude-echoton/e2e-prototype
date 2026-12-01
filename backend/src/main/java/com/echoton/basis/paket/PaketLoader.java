@@ -19,7 +19,11 @@ public class PaketLoader {
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-    public Testpaket laden(Path verzeichnis) {
+    /**
+     * Liest und prüft das Paket. Liegt {@code runtimeVersion} nicht in der Spanne {@code runtime} des Manifests,
+     * wird das Paket abgelehnt.
+     */
+    public Testpaket laden(Path verzeichnis, String runtimeVersion) {
         Path manifestDatei = verzeichnis.resolve("manifest.yaml");
         if (!Files.isRegularFile(manifestDatei)) {
             throw new PaketFehler("Testpaket ungültig: manifest.yaml fehlt in " + verzeichnis.toAbsolutePath());
@@ -27,6 +31,7 @@ public class PaketLoader {
         JsonNode manifest = lesen(manifestDatei);
         String name = pflichtText(manifest.path("paket"), "name", "paket.name");
         String version = pflichtText(manifest.path("paket"), "version", "paket.version");
+        String runtime = runtimePruefen(pflichtText(manifest, "runtime", "runtime"), runtimeVersion);
         JsonNode szenarienKnoten = manifest.path("szenarien");
         if (!szenarienKnoten.isArray()) {
             throw new PaketFehler("Manifest ungültig: 'szenarien' muss eine Liste sein");
@@ -51,10 +56,53 @@ public class PaketLoader {
             }
             Integer zeitlimit = zeitlimitMinuten(knoten.path("zeitlimitMinuten"), ort);
             boolean datenModus = datenModus(knoten.path("datenModus"), ort);
-            szenarien.add(new Szenario(id, titel, pfad, tags, szenariotext(verzeichnis, textPfad, ort), spec,
-                    zeitlimit, datenModus));
+            Freigabe status = freigabe(knoten.path("status"), ort);
+            String text = szenariotext(verzeichnis, textPfad, ort);
+            String textHash = textHash(knoten.path("textHash"), ort);
+            boolean veraltet = textHash != null && !Textversion.hash(text).startsWith(textHash);
+            szenarien.add(new Szenario(id, titel, pfad, tags, text, spec, zeitlimit, datenModus, status, textHash,
+                    veraltet));
         }
-        return new Testpaket(name, version, List.copyOf(szenarien));
+        return new Testpaket(name, version, runtime, List.copyOf(szenarien));
+    }
+
+    private String runtimePruefen(String spanne, String runtimeVersion) {
+        Versionsspanne erlaubt;
+        try {
+            erlaubt = Versionsspanne.parse(spanne);
+        } catch (IllegalArgumentException e) {
+            throw new PaketFehler("Manifest ungültig: 'runtime' ist keine lesbare Versionsspanne ('" + spanne + "'): "
+                    + e.getMessage());
+        }
+        if (!erlaubt.erlaubt(Versionsspanne.Version.parse(runtimeVersion))) {
+            throw new PaketFehler("Testpaket inkompatibel: verlangt Runtime '" + spanne + "', die Basis liefert "
+                    + runtimeVersion + ". Ein Paket für diese Runtime-Version bauen oder die Basis passend wählen.");
+        }
+        return spanne;
+    }
+
+    private Freigabe freigabe(JsonNode knoten, String ort) {
+        if (knoten.isMissingNode() || knoten.isNull()) {
+            return Freigabe.RELEASED;
+        }
+        Freigabe status = knoten.isTextual() ? Freigabe.von(knoten.asText()) : null;
+        if (status == null) {
+            throw new PaketFehler("Manifest ungültig: " + ort + ": status muss 'released' oder 'draft' sein");
+        }
+        return status;
+    }
+
+    /** Kurzhash (12 Zeichen) oder voller SHA-256 in Hex, Kleinbuchstaben. */
+    private String textHash(JsonNode knoten, String ort) {
+        if (knoten.isMissingNode() || knoten.isNull()) {
+            return null;
+        }
+        String wert = knoten.isTextual() ? knoten.asText().strip().toLowerCase(java.util.Locale.ROOT) : "";
+        if (!wert.matches("[0-9a-f]{12,64}")) {
+            throw new PaketFehler("Manifest ungültig: " + ort
+                    + ": textHash muss ein Hex-Hash des Szenariotexts sein (12 bis 64 Zeichen, in Anführungszeichen)");
+        }
+        return wert;
     }
 
     private boolean datenModus(JsonNode knoten, String ort) {

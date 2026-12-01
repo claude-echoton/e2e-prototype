@@ -29,14 +29,15 @@ class PaketLoaderTest {
         Files.writeString(datei, inhalt);
     }
 
-    private static final String KOPF = "paket:\n  name: p\n  version: 1.0.0\n";
+    private static final String KOPF = "paket:\n  name: p\n  version: 1.0.0\nruntime: \">=0.1.0 <1.0.0\"\n";
+    private static final String RUNTIME = "0.1.0";
 
     private String szenario(String zeilen) {
         return KOPF + "szenarien:\n  - id: s1\n" + zeilen;
     }
 
     private void fehlerMit(String erwartet) {
-        PaketFehler fehler = assertThrows(PaketFehler.class, () -> loader.laden(paket));
+        PaketFehler fehler = assertThrows(PaketFehler.class, () -> loader.laden(paket, RUNTIME));
         assertTrue(fehler.getMessage().contains(erwartet),
                 "Meldung war: " + fehler.getMessage());
     }
@@ -53,19 +54,20 @@ class PaketLoaderTest {
         text("texte/s1.md", "Beschreibung");
         text("specs/s1.spec.ts", "// code");
 
-        Testpaket geladen = loader.laden(paket);
+        Testpaket geladen = loader.laden(paket, RUNTIME);
 
         assertEquals("p", geladen.name());
         assertEquals("1.0.0", geladen.version());
         assertEquals(List.of(new Szenario("s1", "Erster", List.of("A", "B", "C"), List.of("smoke"),
-                "Beschreibung", "specs/s1.spec.ts", null, true)), geladen.szenarien());
+                "Beschreibung", "specs/s1.spec.ts", null, true, Freigabe.RELEASED, null, false)), geladen.szenarien());
+        assertEquals(">=0.1.0 <1.0.0", geladen.runtime());
     }
 
     @Test
     void specIstOptional() throws IOException {
         manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
         text("t.md", "x");
-        assertEquals(null, loader.laden(paket).szenarien().get(0).spec());
+        assertEquals(null, loader.laden(paket, RUNTIME).szenarien().get(0).spec());
     }
 
     @Test
@@ -85,7 +87,7 @@ class PaketLoaderTest {
     @Test
     void leereSzenarienlisteIstGueltig() throws IOException {
         manifest(KOPF + "szenarien: []\n");
-        assertTrue(loader.laden(paket).szenarien().isEmpty());
+        assertTrue(loader.laden(paket, RUNTIME).szenarien().isEmpty());
     }
 
     @Test
@@ -151,14 +153,14 @@ class PaketLoaderTest {
     void zeitlimitMinutenWirdAusDemManifestGelesen() throws IOException {
         manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    zeitlimitMinuten: 25\n"));
         text("t.md", "x");
-        assertEquals(25, loader.laden(paket).szenarien().get(0).zeitlimitMinuten());
+        assertEquals(25, loader.laden(paket, RUNTIME).szenarien().get(0).zeitlimitMinuten());
     }
 
     @Test
     void zeitlimitMinutenIstOptional() throws IOException {
         manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
         text("t.md", "x");
-        assertEquals(null, loader.laden(paket).szenarien().get(0).zeitlimitMinuten());
+        assertEquals(null, loader.laden(paket, RUNTIME).szenarien().get(0).zeitlimitMinuten());
     }
 
     @Test
@@ -174,14 +176,14 @@ class PaketLoaderTest {
     void datenModusIstStandardmaessigAngeboten() throws IOException {
         manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
         text("t.md", "x");
-        assertEquals(true, loader.laden(paket).szenarien().get(0).datenModus());
+        assertEquals(true, loader.laden(paket, RUNTIME).szenarien().get(0).datenModus());
     }
 
     @Test
     void datenModusFalseSchaltetDenDatenModusAb() throws IOException {
         manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    datenModus: false\n"));
         text("t.md", "x");
-        assertEquals(false, loader.laden(paket).szenarien().get(0).datenModus());
+        assertEquals(false, loader.laden(paket, RUNTIME).szenarien().get(0).datenModus());
     }
 
     @Test
@@ -202,5 +204,101 @@ class PaketLoaderTest {
                 """);
         text("t.md", "x");
         fehlerMit("doppelt");
+    }
+
+    private void ein(String zeilen) throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n" + zeilen));
+        text("t.md", "Der Text\n");
+    }
+
+    @Test
+    void freigabeStandardIstReleased() throws IOException {
+        ein("");
+        assertEquals(Freigabe.RELEASED, loader.laden(paket, RUNTIME).szenarien().get(0).status());
+    }
+
+    @Test
+    void draftWirdGelesen() throws IOException {
+        ein("    status: draft\n");
+        assertEquals(Freigabe.DRAFT, loader.laden(paket, RUNTIME).szenarien().get(0).status());
+    }
+
+    @Test
+    void unbekannterStatusWirdAbgelehnt() throws IOException {
+        ein("    status: fertig\n");
+        fehlerMit("status muss 'released' oder 'draft' sein");
+    }
+
+    @Test
+    void nichtTextlicherStatusWirdAbgelehnt() throws IOException {
+        ein("    status: [draft]\n");
+        fehlerMit("status muss 'released' oder 'draft' sein");
+    }
+
+    @Test
+    void runtimeFehltImManifest() throws IOException {
+        manifest("paket:\n  name: p\n  version: 1.0.0\nszenarien: []\n");
+        fehlerMit("Pflichtfeld 'runtime' fehlt");
+    }
+
+    @Test
+    void inkompatiblesPaketWirdAbgelehnt() throws IOException {
+        manifest("paket:\n  name: p\n  version: 1.0.0\nruntime: \">=2.0.0 <3.0.0\"\nszenarien: []\n");
+        fehlerMit("verlangt Runtime '>=2.0.0 <3.0.0', die Basis liefert 0.1.0");
+    }
+
+    @Test
+    void obereGrenzeDerSpanneIstAusgeschlossen() throws IOException {
+        manifest("paket:\n  name: p\n  version: 1.0.0\nruntime: \">=0.1.0 <1.0.0\"\nszenarien: []\n");
+        assertThrows(PaketFehler.class, () -> loader.laden(paket, "1.0.0"));
+        assertEquals("p", loader.laden(paket, "0.9.9").name());
+    }
+
+    @Test
+    void unlesbareSpanneWirdGemeldet() throws IOException {
+        manifest("paket:\n  name: p\n  version: 1.0.0\nruntime: \"neuer\"\nszenarien: []\n");
+        fehlerMit("'runtime' ist keine lesbare Versionsspanne");
+    }
+
+    @Test
+    void textHashPasstZumText() throws IOException {
+        ein("    textHash: " + Textversion.kurzhash("Der Text\n") + "\n");
+        Szenario s = loader.laden(paket, RUNTIME).szenarien().get(0);
+        assertEquals(false, s.veraltet());
+        assertEquals(Textversion.kurzhash("Der Text\n"), s.textHash());
+    }
+
+    @Test
+    void vollerHashUndGrossbuchstabenSindGueltig() throws IOException {
+        ein("    textHash: " + Textversion.hash("Der Text\n").toUpperCase() + "\n");
+        assertEquals(false, loader.laden(paket, RUNTIME).szenarien().get(0).veraltet());
+    }
+
+    @Test
+    void geaenderterTextMachtDenCodeVeraltet() throws IOException {
+        ein("    textHash: " + Textversion.kurzhash("Der Text\n") + "\n");
+        text("t.md", "Der geänderte Text\n");
+        assertEquals(true, loader.laden(paket, RUNTIME).szenarien().get(0).veraltet());
+    }
+
+    @Test
+    void ohneTextHashIstNichtsVeraltet() throws IOException {
+        ein("");
+        Szenario s = loader.laden(paket, RUNTIME).szenarien().get(0);
+        assertEquals(false, s.veraltet());
+        assertEquals(null, s.textHash());
+    }
+
+    @Test
+    void ungueltigerTextHashWirdAbgelehnt() throws IOException {
+        ein("    textHash: zu-kurz\n");
+        fehlerMit("textHash muss ein Hex-Hash des Szenariotexts sein");
+    }
+
+    @Test
+    void nichtTextlicherTextHashWirdAbgelehnt() throws IOException {
+        ein("    textHash: 123456789012\n");
+        // YAML liest die Zahl als Zahl, nicht als Text
+        fehlerMit("textHash muss ein Hex-Hash des Szenariotexts sein");
     }
 }

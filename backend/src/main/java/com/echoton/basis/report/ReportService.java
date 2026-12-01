@@ -5,17 +5,14 @@ import com.echoton.basis.lauf.Lauf;
 import com.echoton.basis.lauf.LaufRepository;
 import com.echoton.basis.paket.PaketHolder;
 import com.echoton.basis.paket.Szenario;
+import com.echoton.basis.paket.Textversion;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,22 +38,11 @@ public class ReportService {
         new ReportBuilder().bauen(new ReportBuilder.Eingabe(lauf,
                 szenario == null ? null : szenario.titel(),
                 lauf.szenarioVersion() != null ? lauf.szenarioVersion()
-                        : szenario == null ? null : textVersion(szenario.text()),
+                        : szenario == null ? null : Textversion.kurzhash(szenario.text()),
                 repository.ereignisseNach(lauf.id(), 0),
                 Path.of(datenPfad, "runs", lauf.id()),
                 umgebung(),
                 secrets()), ziel);
-    }
-
-    /** Version des Szenariotexts: Kurzhash, bis das Manifest eine eigene Szenario-Version führt. */
-    static String textVersion(String text) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256")
-                    .digest((text == null ? "" : text).getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash, 0, 6);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private List<String> secrets() {

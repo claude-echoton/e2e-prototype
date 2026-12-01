@@ -9,11 +9,13 @@ szenarien:
     tags: [smoke]
     text: texte/antrag-anlegen.md
     spec: specs/antrag-anlegen.spec.ts
+    textHash: 3bab04333899
   - id: antrag-genehmigen
     titel: Antrag genehmigen
     pfad: [Anträge, Bearbeitung, Antrag genehmigen]
     text: texte/antrag-genehmigen.md
     spec: specs/antrag-genehmigen.spec.ts
+    textHash: aaaaaaaaaaaa
   - id: umgebung
     titel: Umgebung prüfen
     pfad: [Technik, Lauf, Umgebung prüfen]
@@ -64,3 +66,9 @@ szenarien:
     text: texte/antrag-anlegen.md
     spec: specs/daten.spec.ts
     datenModus: false
+  - id: entwurf
+    titel: Entwurf
+    pfad: [Technik, Lauf, Entwurf]
+    text: texte/antrag-anlegen.md
+    spec: specs/umgebung.spec.ts
+    status: draft

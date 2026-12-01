@@ -5,8 +5,8 @@ import { App } from './app';
 import { FakeEventSource, fakeEventSourceBereitstellen } from './testen';
 
 const szenarien = [
-  { id: 'a', titel: 'Antrag anlegen', pfad: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.', datenModus: true },
-  { id: 'b', titel: 'Antrag genehmigen', pfad: ['Anträge', 'Bearbeitung', 'Antrag genehmigen'], tags: [], text: 'Der Sachbearbeiter genehmigt.', datenModus: false },
+  { id: 'a', titel: 'Antrag anlegen', pfad: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.', datenModus: true, status: 'released', veraltet: false },
+  { id: 'b', titel: 'Antrag genehmigen', pfad: ['Anträge', 'Bearbeitung', 'Antrag genehmigen'], tags: [], text: 'Der Sachbearbeiter genehmigt.', datenModus: false, status: 'released', veraltet: false },
 ];
 
 describe('App', () => {
@@ -44,6 +44,50 @@ describe('App', () => {
     expect(summaries).toEqual(['Anträge', 'Erfassung', 'Bearbeitung']);
     const buttons = Array.from(dom.querySelectorAll('button.szenario')).map((b) => b.textContent?.trim());
     expect(buttons).toEqual(['Antrag anlegen', 'Antrag genehmigen']);
+  });
+
+  it('kennzeichnet Entwürfe und veralteten Code', async () => {
+    const fixture = starten();
+    http.expectOne('/api/szenarien').flush([
+      { ...szenarien[0], status: 'draft' },
+      { ...szenarien[1], veraltet: true },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dom = fixture.nativeElement as HTMLElement;
+    expect(dom.querySelector('.markierung.draft')?.textContent).toContain('Entwurf');
+    expect(dom.querySelectorAll('.markierung.veraltet')).toHaveLength(1);
+    expect(dom.querySelector('.markierung.veraltet')?.textContent).toContain('Code veraltet');
+  });
+
+  it('zeigt keine Markierung für freigegebenen, aktuellen Code', async () => {
+    const fixture = starten();
+    http.expectOne('/api/szenarien').flush(szenarien);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.markierung')).toBeNull();
+  });
+
+  it('warnt vor einem fehlenden Undo-Handler', async () => {
+    const fixture = starten();
+    http.expectOne('/api/szenarien').flush(szenarien);
+    http.expectOne('/api/paket').flush({
+      name: 'p', version: '1.0.0', runtime: '>=0.1.0', runtimeVersion: '0.1.0',
+      warnungen: ["Undo-Handler 'undo/alt.ts' fehlt im Paket, 1 offener Eintrag in 1 Lauf lassen sich nicht zurückbauen"],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const warnung = (fixture.nativeElement as HTMLElement).querySelector('.paket-warnung');
+    expect(warnung?.textContent).toContain("Undo-Handler 'undo/alt.ts' fehlt im Paket");
+  });
+
+  it('zeigt keine Paketwarnung ohne Hinweise oder bei Fehler des Abrufs', async () => {
+    const fixture = starten();
+    http.expectOne('/api/szenarien').flush(szenarien);
+    http.expectOne('/api/paket').flush('kaputt', { status: 500, statusText: 'Fehler' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.paket-warnung')).toBeNull();
   });
 
   it('zeigt den Szenariotext als Beschreibung nach Auswahl', async () => {

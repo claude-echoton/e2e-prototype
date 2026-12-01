@@ -5,6 +5,17 @@ export interface Szenario {
   tags: string[];
   text: string;
   datenModus: boolean;
+  status: 'released' | 'draft';
+  /** Der Szenariotext weicht vom Hash im Manifest ab: Der Code stammt aus einer älteren Textversion. */
+  veraltet: boolean;
+}
+
+export interface PaketInfo {
+  name: string;
+  version: string;
+  runtime: string;
+  runtimeVersion: string;
+  warnungen: string[];
 }
 
 export interface BaumKnoten {
