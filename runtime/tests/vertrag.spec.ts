@@ -158,3 +158,17 @@ test('registerUndo wirft, wenn das Backend nicht mit 204 antwortet oder der Loop
   }
   await expect(registerUndo({ typ: 't', id: '1', handler: 'h' }, {})).rejects.toThrow('Loopback nicht verfügbar');
 });
+
+test('Undo-Ergebnis der Runtime entspricht dem Vertrag', async () => {
+  const backend = await fakeBackend();
+  const erwartet = JSON.parse(VERTRAG('loopback-undo-ergebnis.json')) as Exclude<Ereignis, { typ: 'ende' }>;
+  try {
+    await meldeAnBackend(erwartet, backend.env);
+  } finally {
+    backend.stop();
+  }
+
+  expect(backend.empfangen).toEqual([
+    { url: '/intern/laeufe/lauf-1/ereignisse', auth: 'Bearer geheim-token', body: JSON.stringify(erwartet) },
+  ]);
+});

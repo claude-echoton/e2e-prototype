@@ -8,6 +8,7 @@ export { laufKonfiguration } from './umgebung.js';
 export type { LaufKonfiguration, PersonaKonfig } from './umgebung.js';
 export { meldeAnBackend, registerUndo } from './loopback.js';
 export type { UndoEintrag } from './loopback.js';
+export type { UndoKontext, UndoHandler, CheckErgebnis, UndoProtokollEintrag, UndoStatus } from './undo.js';
 export { dataReady, reportResult } from './daten.js';
 export type { Ergebnis, ErgebnisArt } from './daten.js';
 export { UmgebungsFehler, klassifiziereFehler } from './fehlerklasse.js';

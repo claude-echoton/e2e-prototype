@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
 import { Historie } from './historie';
 import { Knoten } from './knoten';
-import { Lauf, Warteschlange } from './lauf';
+import { Lauf, OffenerUndo, Warteschlange } from './lauf';
 import { LaufService } from './lauf.service';
 import { Laufansicht } from './laufansicht';
 import { baueBaum, REVERSIBILITAET_TEXT, smokeSzenarien, Szenario } from './szenario';
@@ -29,6 +29,9 @@ export class App {
   protected readonly name = signal('');
   protected readonly bestaetigung = signal<{ szenario: Szenario; datenModus: boolean } | undefined>(undefined);
   protected readonly reversibilitaetText = REVERSIBILITAET_TEXT;
+  protected readonly offeneUndo = signal<OffenerUndo[]>([]);
+  protected readonly verwerfenFuer = signal<string | undefined>(undefined);
+  protected readonly verwerfenFehler = signal(false);
 
   private readonly zustand = toSignal(
     this.service.laden().pipe(
@@ -53,12 +56,47 @@ export class App {
   constructor() {
     this.laeufeLaden();
     this.historieLaden();
+    this.offeneUndoLaden();
     timer(0, 3000)
       .pipe(
         switchMap(() => this.laufService.warteschlange().pipe(catchError(() => of(undefined)))),
         takeUntilDestroyed(),
       )
       .subscribe((q) => q && this.warteschlangeUebernehmen(q));
+  }
+
+  protected szenarioVon(lauf: Lauf): Szenario | undefined {
+    return this.zustand()?.szenarien.find((s) => s.id === lauf.szenarioId);
+  }
+
+  /** Zeigt einen früheren Lauf, damit sich sein Undo dort starten lässt. */
+  protected anzeigen(szenario: Szenario, lauf: Lauf): void {
+    this.gewaehlt.set(szenario);
+    this.aktiverLauf.set(lauf);
+  }
+
+  protected undoGestartet(undo: Lauf): void {
+    this.aktiverLauf.set(undo);
+    this.warteschlangeLaden();
+  }
+
+  protected verwerfen(lauf: Lauf): void {
+    this.verwerfenFuer.set(undefined);
+    this.verwerfenFehler.set(false);
+    this.laufService.undoVerwerfen(lauf.id).subscribe({
+      next: () => this.offeneUndoLaden(),
+      error: () => {
+        this.verwerfenFehler.set(true);
+        this.offeneUndoLaden();
+      },
+    });
+  }
+
+  protected offeneUndoLaden(): void {
+    this.laufService.offeneUndo().subscribe({
+      next: (liste) => this.offeneUndo.set(liste),
+      error: () => undefined,
+    });
   }
 
   protected titelVon(lauf: Lauf): string {
@@ -80,6 +118,7 @@ export class App {
     this.warteschlangeLaden();
     this.laeufeLaden();
     this.historieLaden();
+    this.offeneUndoLaden();
   }
 
   private historieLaden(): void {

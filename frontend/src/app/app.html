@@ -53,7 +53,7 @@
         }
         @if (warteschlange().aktuell; as lauf) {
           <p class="aktuell">
-            Läuft: {{ titelVon(lauf) }}
+            Läuft: {{ titelVon(lauf) }}{{ lauf.modus === 'undo' ? ' (Undo)' : '' }}
             <button type="button" class="abbrechen" (click)="abbrechen(lauf)">Abbrechen</button>
           </p>
         }
@@ -61,7 +61,7 @@
           <ol class="wartend">
             @for (lauf of warteschlange().wartend; track lauf.id) {
               <li>
-                {{ titelVon(lauf) }}
+                {{ titelVon(lauf) }}{{ lauf.modus === 'undo' ? ' (Undo)' : '' }}
                 <button type="button" class="abbrechen" (click)="abbrechen(lauf)">Abbrechen</button>
               </li>
             }
@@ -72,6 +72,30 @@
         }
       </section>
       <section aria-live="polite">
+        @if (offeneUndo().length > 0) {
+          <div class="offene-undo" role="status">
+            <h3>Offene Undo-Einträge</h3>
+            <ul>
+              @for (offen of offeneUndo(); track offen.lauf.id) {
+                <li>
+                  {{ titelVon(offen.lauf) }}: {{ offen.offen }} {{ offen.offen === 1 ? 'Objekt' : 'Objekte' }} nicht zurückgebaut
+                  @if (szenarioVon(offen.lauf); as szenario) {
+                    <button type="button" class="anzeigen" (click)="anzeigen(szenario, offen.lauf)">Anzeigen</button>
+                  }
+                  @if (verwerfenFuer() === offen.lauf.id) {
+                    <button type="button" class="verwerfen-bestaetigen" (click)="verwerfen(offen.lauf)">Wirklich verwerfen</button>
+                    <button type="button" class="verwerfen-zurueck" (click)="verwerfenFuer.set(undefined)">Zurück</button>
+                  } @else {
+                    <button type="button" class="verwerfen" (click)="verwerfenFuer.set(offen.lauf.id)">Verwerfen</button>
+                  }
+                </li>
+              }
+            </ul>
+            @if (verwerfenFehler()) {
+              <p role="alert">Die Einträge konnten nicht verworfen werden, möglicherweise läuft ein Undo.</p>
+            }
+          </div>
+        }
         @if (gewaehlt(); as szenario) {
           <h2>{{ szenario.titel }}</h2>
           @if (szenario.tags.length > 0) {
@@ -98,7 +122,15 @@
           }
           @if (aktiverLauf(); as lauf) {
             @if (lauf.szenarioId === szenario.id) {
-              <app-laufansicht [laufId]="lauf.id" [szenarioId]="lauf.szenarioId" [paketVersion]="lauf.paketVersion" (beendet)="laufEnde()" />
+              <app-laufansicht
+                [laufId]="lauf.id"
+                [szenarioId]="lauf.szenarioId"
+                [paketVersion]="lauf.paketVersion"
+                [modus]="lauf.modus"
+                (beendet)="laufEnde()"
+                (undoGestartet)="undoGestartet($event)"
+                (undoVerworfen)="offeneUndoLaden()"
+              />
             }
           }
         } @else {

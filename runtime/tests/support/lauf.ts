@@ -13,7 +13,7 @@ export interface LaufErgebnis {
 }
 
 /** Startet ein Fixture-Szenario wie das Backend: Kindprozess mit Playwright Test, Reporter auf stdout, Konfiguration per Env. */
-export function fuehreAus(fixture: string, env: Record<string, string> = {}, extraArgs: string[] = []): Promise<LaufErgebnis> {
+export function fuehreAus(fixture: string | undefined, env: Record<string, string> = {}, extraArgs: string[] = []): Promise<LaufErgebnis> {
   return new Promise((fertig, fehler) => {
     const kindEnv: Record<string, string> = {
       PATH: process.env.PATH ?? '',
@@ -21,7 +21,7 @@ export function fuehreAus(fixture: string, env: Record<string, string> = {}, ext
       ...(process.env.NODE_V8_COVERAGE ? { NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE } : {}),
       ...env,
     };
-    const kind = spawn('node', [CLI, 'test', `--reporter=${REPORTER}`, '--workers=1', ...extraArgs, fixture], {
+    const kind = spawn('node', [CLI, 'test', `--reporter=${REPORTER}`, '--workers=1', ...extraArgs, ...(fixture ? [fixture] : [])], {
       cwd: `${RUNTIME}fixtures`,
       env: kindEnv,
     });

@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
 /** Liest Ereignisse der Runtime und leitet daraus Status und Fehlerklasse eines Laufs ab. */
 public final class EreignisAuswertung {
 
-    public static final Set<String> TYPEN = Set.of("start", "schritt", "log", "ergebnis", "ende");
+    public static final Set<String> TYPEN = Set.of("start", "schritt", "log", "ergebnis", "ende", "undo-ergebnis");
+    private static final Set<String> UNDO_ERGEBNISSE = Set.of("zurueckgebaut", "uebersprungen", "fehlgeschlagen");
 
     private static final Set<String> ERGEBNIS_ARTEN = Set.of("id", "login", "link");
     private static final int MAX_ERGEBNIS_TEXT = 500;
@@ -70,6 +71,10 @@ public final class EreignisAuswertung {
         }
         if (typ.equals("schritt") && (json.path("name").asText("").isBlank() || json.path("status").asText("").isBlank())) {
             throw new EreignisFehler("Schritt-Ereignis braucht 'name' und 'status'");
+        }
+        if (typ.equals("undo-ergebnis")
+                && (!json.path("nr").isInt() || !UNDO_ERGEBNISSE.contains(json.path("status").asText("")))) {
+            throw new EreignisFehler("Undo-Ergebnis braucht 'nr' und Status zurueckgebaut, uebersprungen oder fehlgeschlagen");
         }
         if (typ.equals("ergebnis")) {
             pruefeErgebnis(json);

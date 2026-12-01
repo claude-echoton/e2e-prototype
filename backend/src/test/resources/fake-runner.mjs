@@ -1,6 +1,34 @@
 // Ersatz für Playwright Test in Backend-Tests: gibt den Inhalt der "Spec-Datei" aus und führt Direktiven aus.
 // Direktiven: #sleep <ms>, #exit <n>, #env <NAME>, #loopback <json>, #loopback-falsches-token <json>, #undo <json>, #undo-ablehnung <json> (erwartet 400), #daten-bereit
+// Undo-Lauf (BASIS_UNDO_PROTOKOLL gesetzt): meldet je Eintrag ein Ergebnis nach params.verhalten (ok, abweichend, fehler, haengt).
 import { readFileSync } from 'node:fs';
+
+if (process.env.BASIS_UNDO_PROTOKOLL) {
+  const eintraege = JSON.parse(readFileSync(process.env.BASIS_UNDO_PROTOKOLL, 'utf8'));
+  let fehlgeschlagen = 0;
+  console.log(JSON.stringify({ basis: 1, typ: 'start' }));
+  for (const e of eintraege) {
+    const verhalten = e.params?.verhalten ?? 'ok';
+    if (verhalten === 'haengt') {
+      await new Promise((r) => setTimeout(r, 60_000));
+    }
+    const status = verhalten === 'abweichend' ? 'uebersprungen' : verhalten === 'fehler' ? 'fehlgeschlagen' : 'zurueckgebaut';
+    if (status === 'fehlgeschlagen') fehlgeschlagen++;
+    const antwort = await fetch(`${process.env.BASIS_LOOPBACK_URL}/intern/laeufe/${process.env.BASIS_LAUF_ID}/ereignisse`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.BASIS_LAUF_TOKEN}` },
+      body: JSON.stringify({ basis: 1, typ: 'undo-ergebnis', nr: e.nr, objektTyp: e.typ, id: e.id, status, meldung: status === 'zurueckgebaut' ? undefined : verhalten }),
+    });
+    if (antwort.status !== 204) {
+      console.error(`Undo-Ergebnis lieferte ${antwort.status}`);
+      process.exit(9);
+    }
+  }
+  console.log(JSON.stringify(fehlgeschlagen
+    ? { basis: 1, typ: 'ende', status: 'fehlgeschlagen', fehler: { klasse: 'assertion', nachricht: `${fehlgeschlagen} Objekte nicht zurückgebaut` } }
+    : { basis: 1, typ: 'ende', status: 'bestanden' }));
+  process.exit(fehlgeschlagen ? 1 : 0);
+}
 
 // Das Backend übergibt den Pfad als verankerten Regex (/pfad\.spec\.ts$)
 const spec = process.argv[process.argv.length - 1].replace(/^\//, '').replace(/\$$/, '').replace(/\\(.)/g, '$1');

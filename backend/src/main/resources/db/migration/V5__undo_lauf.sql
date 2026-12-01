@@ -1,0 +1,6 @@
+ALTER TABLE lauf ADD COLUMN modus TEXT NOT NULL DEFAULT 'lauf';
+ALTER TABLE lauf ADD COLUMN undo_von TEXT;
+
+ALTER TABLE lauf_undo ADD COLUMN status TEXT NOT NULL DEFAULT 'offen';
+ALTER TABLE lauf_undo ADD COLUMN meldung TEXT;
+ALTER TABLE lauf_undo ADD COLUMN erledigt_am TEXT;

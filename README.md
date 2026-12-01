@@ -40,6 +40,14 @@ Lauf-Protokoll (ADR 0002): Ein Szenario ruft nach jeder Erzeugung `registerUndo(
 nach dem Schreiben in SQLite (Tabelle `lauf_undo`) zurück und wirft, wenn das Backend den Eintrag ablehnt. `GET /api/laeufe/<id>/protokoll` liefert die Einträge
 je Lauf (Typ, Objekt-ID, Handler, Parameter), die UI zeigt die angelegten Objekte im Lauf. Beispiel: `runtime/fixtures/undo.spec.ts`.
 
+Undo (ADR 0002): `POST /api/laeufe/<id>/undo` startet für einen beendeten Lauf (auch fehlgeschlagen oder abgebrochen, auch nach einem Neustart) einen eigenen Lauf im Modus `undo`
+(`202`, Antwort ist der Undo-Lauf mit `modus: "undo"` und `undoVon`; `409` bei laufendem Lauf, ohne offene Einträge oder wenn schon ein Undo eingereiht ist). Nie automatisch. Bricht ein Undo zwischen Gegenschritt und Meldung ab, bleibt der Eintrag offen und der nächste Undo überspringt ihn mit Warnung, weil der Zustand abweicht.
+Der Undo-Lauf ist ein Spec der Runtime (`dist/undo.config.js`, Property `basis.undo.konfiguration`): Er liest die offenen Einträge in umgekehrter Reihenfolge,
+meldet die Personas aus `params.persona` an und lädt den Handler (`handler` ist ein Pfad relativ zum Paket) mit den benannten Exporten `check(kontext)` und `undo(kontext)`.
+`check` liefert `true` oder `{ ok: false, hinweis }`: bei abweichendem Zustand wird das Objekt übersprungen (Warnung), sonst läuft `undo`. Der Kontext bietet `typ`, `id`, `params` und `als(persona, aktion)`.
+Ergebnis je Objekt: `zurueckgebaut`, `uebersprungen` oder `fehlgeschlagen` (steht im Protokoll und im Live-Strom des Undo-Laufs; fehlgeschlagene Einträge bleiben offen und lassen sich per erneutem Undo wiederholen).
+`GET /api/laeufe/offene-undo` listet Läufe mit offenen Einträgen (Hinweis in der UI), `POST /api/laeufe/<id>/undo/verwerfen` verwirft sie bewusst. Beispiel-Handler: `runtime/fixtures/undo-paket/undo/datei.ts`.
+
 Daten-Modus: Ein Szenario ruft `dataReady()` auf, sobald seine Testdaten stehen, und meldet mit `await reportResult({ art, name, wert })` (`art`: `id`, `login` oder `link`, ein Link beginnt mit `http(s)://`)
 IDs, Logins und Links. Im Daten-Modus (`POST /api/laeufe` mit `"datenModus": true`, Env `BASIS_DATEN_MODUS=1`) endet der Lauf an `dataReady()` als bestanden, im normalen Modus läuft das Szenario weiter.
 Ruft ein Szenario im Daten-Modus `dataReady()` nie auf, scheitert der Lauf als Tool-Fehler. `dataReady()` gehört in den Testkörper, nicht in `schritt()`.

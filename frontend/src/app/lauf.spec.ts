@@ -1,4 +1,4 @@
-import { istWebLink, LaufVerlauf, mailtoLink, reportUrl, START_VERLAUF, wendeAn } from './lauf';
+import { ausProtokoll, istWebLink, LaufVerlauf, mailtoLink, offeneObjekte, reportUrl, START_VERLAUF, wendeAn } from './lauf';
 
 describe('wendeAn', () => {
   it('führt einen gestarteten Schritt bei seinem Ende zu einem Eintrag zusammen', () => {
@@ -33,6 +33,19 @@ describe('wendeAn', () => {
     ]);
   });
 
+  it('hält das Ergebnis je Objekt aus dem Undo-Lauf fest und ersetzt einen früheren Stand', () => {
+    let v = wendeAn(START_VERLAUF, {
+      typ: 'undo-ergebnis',
+      daten: { nr: 2, objektTyp: 'dokument', id: 'd-1', status: 'uebersprungen', meldung: 'Status weicht ab' },
+    });
+    v = wendeAn(v, { typ: 'undo-ergebnis', daten: { nr: 1, objektTyp: 'antrag', id: '4711', status: 'zurueckgebaut' } });
+    v = wendeAn(v, { typ: 'undo-ergebnis', daten: { nr: 1, objektTyp: 'antrag', id: '4711', status: 'fehlgeschlagen', meldung: 'kaputt' } });
+    expect(v.objekte).toEqual([
+      { nr: 2, typ: 'dokument', id: 'd-1', status: 'uebersprungen', meldung: 'Status weicht ab' },
+      { nr: 1, typ: 'antrag', id: '4711', status: 'fehlgeschlagen', meldung: 'kaputt' },
+    ]);
+  });
+
   it('sammelt die gemeldeten Ergebnisse in Reihenfolge', () => {
     let v = wendeAn(START_VERLAUF, { typ: 'ergebnis', daten: { art: 'id', name: 'Antrag', wert: '4711' } });
     v = wendeAn(v, { typ: 'ergebnis', daten: { art: 'link', name: 'Öffnen', wert: 'https://app.example/4711' } });
@@ -40,6 +53,20 @@ describe('wendeAn', () => {
       { art: 'id', name: 'Antrag', wert: '4711' },
       { art: 'link', name: 'Öffnen', wert: 'https://app.example/4711' },
     ]);
+  });
+});
+
+describe('Protokoll', () => {
+  it('offen sind Objekte ohne Stand, offene und fehlgeschlagene', () => {
+    const objekte = ausProtokoll([
+      { nr: 1, typ: 'a', id: '1', status: 'offen', meldung: null },
+      { nr: 2, typ: 'a', id: '2', status: 'zurueckgebaut', meldung: null },
+      { nr: 3, typ: 'a', id: '3', status: 'fehlgeschlagen', meldung: 'x' },
+      { nr: 4, typ: 'a', id: '4', status: 'uebersprungen', meldung: 'y' },
+      { nr: 5, typ: 'a', id: '5', status: 'verworfen', meldung: null },
+    ]);
+    expect(offeneObjekte(objekte).map((o) => o.nr)).toEqual([1, 3]);
+    expect(offeneObjekte([{ nr: 9, typ: 'a', id: '9' }]).map((o) => o.nr)).toEqual([9]);
   });
 });
 

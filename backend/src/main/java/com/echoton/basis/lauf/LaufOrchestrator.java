@@ -62,6 +62,8 @@ public class LaufOrchestrator {
     ObjectMapper json;
     @Inject
     Voraussetzungspruefung pruefung;
+    @Inject
+    ProtokollRepository protokoll;
 
     @ConfigProperty(name = "basis.runner.befehl")
     String runnerBefehl;
@@ -71,6 +73,8 @@ public class LaufOrchestrator {
     String paketVerzeichnis;
     @ConfigProperty(name = "basis.lauf.zeitlimit-sekunden")
     Optional<Integer> zeitlimitSekunden;
+    @ConfigProperty(name = "basis.undo.konfiguration", defaultValue = "/opt/basis/runtime/dist/undo.config.js")
+    String undoKonfiguration;
     @ConfigProperty(name = "basis.lauf.nachfrist-sekunden", defaultValue = "15")
     int nachfristSekunden;
 
@@ -88,6 +92,7 @@ public class LaufOrchestrator {
 
     private static final class Eintrag {
         final Lauf lauf;
+        /** Fehlt bei einem Undo-Lauf: Er braucht das Szenario nicht, nur das Protokoll. */
         final Szenario szenario;
         boolean gestartet;
         volatile boolean abgebrochen;
@@ -144,6 +149,33 @@ public class LaufOrchestrator {
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    public boolean undoLaeuft(String originalId) {
+        synchronized (sperre) {
+            return offene.values().stream().anyMatch(e -> originalId.equals(e.lauf.undoVon()));
+        }
+    }
+
+    /**
+     * Startet den Undo-Lauf für das Protokoll eines beendeten Laufs. Die offenen Einträge liest der Lauf erst beim
+     * Start, nicht beim Einreihen. Ist für diesen Lauf schon ein Undo eingereiht oder aktiv, ist das Ergebnis leer.
+     */
+    public Optional<Lauf> undoStarten(Lauf original) {
+        Lauf lauf = new Lauf(UUID.randomUUID().toString(), original.szenarioId(), null,
+                paketHolder.paket().version(), null, false, LaufStatus.WARTEND, null, null, Instant.now(), null, null,
+                LaufModus.UNDO, original.id());
+        Eintrag eintrag = new Eintrag(lauf, null);
+        synchronized (sperre) {
+            if (offene.values().stream().anyMatch(e -> original.id().equals(e.lauf.undoVon()))) {
+                return Optional.empty();
+            }
+            repository.anlegen(lauf);
+            statusEreignis(lauf.id(), LaufStatus.WARTEND, null, null);
+            offene.put(lauf.id(), eintrag);
+        }
+        worker.execute(() -> ausfuehren(eintrag));
+        return Optional.of(lauf);
     }
 
     public Warteschlange warteschlange() {
@@ -215,21 +247,36 @@ public class LaufOrchestrator {
         try {
             repository.alsLaufendMarkieren(id, Instant.now());
             statusEreignis(id, LaufStatus.LAEUFT, null, null);
-            List<String> fehlend = pruefung.fehlend(szenario);
+            List<String> fehlend = szenario == null ? List.of() : pruefung.fehlend(szenario);
             if (!fehlend.isEmpty()) {
                 abschliessen(id, new EreignisAuswertung.Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.UMGEBUNG,
                         "Voraussetzung nicht erfüllt: " + String.join("; ", fehlend)));
                 return;
             }
-            Duration limit = zeitlimit(zeitlimitSekunden, szenario.zeitlimitMinuten(),
+            Duration limit = zeitlimit(zeitlimitSekunden, szenario == null ? null : szenario.zeitlimitMinuten(),
                     konfiguration.szenarioZeitlimitMinuten());
             Path laufPfad = Path.of(datenPfad, "runs", id);
             Files.createDirectories(laufPfad);
             sessionsVerzeichnisAnlegen();
+            Path undoProtokoll = null;
+            if (szenario == null) {
+                List<UndoEintrag> offene = protokoll.offene(lauf.undoVon());
+                if (offene.isEmpty()) {
+                    abschliessen(id, new EreignisAuswertung.Ergebnis(LaufStatus.BESTANDEN, null, null));
+                    return;
+                }
+                undoProtokoll = laufPfad.resolve("undo-protokoll.json");
+                List<UndoEintrag> umgekehrt = new ArrayList<>(offene);
+                java.util.Collections.reverse(umgekehrt);
+                Files.writeString(undoProtokoll, json.writeValueAsString(umgekehrt));
+            }
 
             ProcessBuilder pb = new ProcessBuilder(befehl(szenario, laufPfad, limit));
             pb.directory(Path.of(paketVerzeichnis).toAbsolutePath().toFile());
             umgebung(pb.environment(), id, token, laufPfad, lauf.datenModus());
+            if (undoProtokoll != null) {
+                pb.environment().put("BASIS_UNDO_PROTOKOLL", undoProtokoll.toAbsolutePath().toString());
+            }
             prozess = pb.start();
             laufenderProzess = prozess;
             synchronized (sperre) {
@@ -296,6 +343,12 @@ public class LaufOrchestrator {
         befehl.add("--workers=1");
         befehl.add("--timeout=" + limit.toMillis());
         befehl.add("--output=" + laufPfad.toAbsolutePath().resolve("ergebnis"));
+        if (szenario == null) {
+            // Der Undo-Lauf ist ein Spec der Runtime, nicht des Pakets: eigene Konfiguration statt Dateifilter
+            befehl.removeIf(arg -> arg.startsWith("--config="));
+            befehl.add("--config=" + undoKonfiguration);
+            return befehl;
+        }
         // Playwright filtert Positionsargumente als Regex auf den Dateipfad, daher exakt verankern
         befehl.add("/" + szenario.spec().replaceAll("[.*+?^${}()|\\[\\]\\\\]", "\\\\$0") + "$");
         return befehl;
@@ -318,6 +371,7 @@ public class LaufOrchestrator {
         env.put("BASIS_LAUF_TOKEN", token);
         env.put("BASIS_LOOPBACK_URL", "http://127.0.0.1:" + httpPort());
         env.put("BASIS_LAUF_PFAD", laufPfad.toAbsolutePath().toString());
+        env.put("BASIS_PAKET_PFAD", Path.of(paketVerzeichnis).toAbsolutePath().toString());
         env.put("BASIS_SESSIONS_PFAD", Path.of(datenPfad, "sessions").toAbsolutePath().toString());
         env.put("BASIS_ARTEFAKTE", konfiguration.artefakteAufzeichnen() ? "an" : "aus");
         env.put("BASIS_APP_URL", konfiguration.appUrl().toString());
@@ -368,6 +422,9 @@ public class LaufOrchestrator {
     private final Map<String, AtomicInteger> logZaehler = new ConcurrentHashMap<>();
 
     private void speichern(String id, Ereignis ereignis) {
+        if (ereignis.typ().equals("undo-ergebnis")) {
+            undoErgebnisFesthalten(id, ereignis);
+        }
         if (ereignis.typ().equals("log")
                 && logZaehler.computeIfAbsent(id, k -> new AtomicInteger()).incrementAndGet() > MAX_LOG_EREIGNISSE) {
             return;
@@ -377,6 +434,19 @@ public class LaufOrchestrator {
             throw new EreignisFehler("Zu viele Ergebnisse (höchstens " + MAX_ERGEBNISSE + " je Lauf)");
         }
         repository.ereignisAnhaengen(id, Instant.now(), ereignis.typ(), ereignis.json().toString());
+    }
+
+    /** Ergebnis sofort im Protokoll des Ursprungslaufs, auch wenn der Undo-Lauf danach abbricht. */
+    private void undoErgebnisFesthalten(String id, Ereignis ereignis) {
+        Lauf lauf = repository.laden(id).orElseThrow(() -> new EreignisFehler("Lauf unbekannt"));
+        if (lauf.modus() != LaufModus.UNDO) {
+            throw new EreignisFehler("Ein Undo-Ergebnis meldet nur ein Undo-Lauf");
+        }
+        int nr = ereignis.json().path("nr").asInt();
+        UndoStatus status = UndoStatus.von(ereignis.text("status"));
+        if (!protokoll.ergebnisSetzen(lauf.undoVon(), nr, status, ereignis.text("meldung"), Instant.now())) {
+            throw new EreignisFehler("Kein offener Undo-Eintrag mit Nr. " + nr);
+        }
     }
 
     /** Liest stdout (Ereignisse) und stderr (Logzeilen) des Kindprozesses. */
