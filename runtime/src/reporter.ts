@@ -1,43 +1,43 @@
 import type { FullResult, Reporter, TestCase, TestError, TestResult, TestStep } from '@playwright/test/reporter';
-import { ereignisZeile, type ErrorClass, type RunEvent } from './ereignis.js';
-import { DATEN_BEREIT_MARKE, istDatenModus } from './datenmodus.js';
-import { classifyError, ohneFarben } from './fehlerklasse.js';
+import { eventLine, type ErrorClass, type RunEvent } from './event.js';
+import { DATA_READY_MARKER, isDataMode } from './data-mode.js';
+import { classifyError, stripColors } from './error-class.js';
 
-const MAX_NACHRICHT = 2000;
+const MAX_MESSAGE = 2000;
 
-const endetAmDataReady = (test: TestCase) =>
-  test.annotations.some((a) => a.type === 'skip' && a.description === DATEN_BEREIT_MARKE);
+const endsAtDataReady = (test: TestCase) =>
+  test.annotations.some((a) => a.type === 'skip' && a.description === DATA_READY_MARKER);
 
 /**
- * Reporter für Playwright Test: schreibt Schritte, Logs und das Ende als JSON-Zeilen auf stdout,
- * die das Backend auswertet (Format: ADR 0001, Vertrag: `contract/v1/`).
+ * Reporter for Playwright Test: writes steps, logs and the end as JSON lines to stdout,
+ * which the backend evaluates (format: ADR 0001, contract: `contract/v1/`).
  */
 export default class BasisReporter implements Reporter {
-  private fehler?: { errorClass: ErrorClass; message: string };
-  private fehlschlaege = new Map<string, TestError>();
+  private error?: { errorClass: ErrorClass; message: string };
+  private failures = new Map<string, TestError>();
   private tests = 0;
-  private datenBereit = false;
+  private dataReached = false;
 
   printsToStdio(): boolean {
     return true;
   }
 
   onBegin(): void {
-    this.senden({ basis: 1, type: 'start' });
+    this.send({ basis: 1, type: 'start' });
   }
 
   onStepBegin(_test: TestCase, _result: TestResult, step: TestStep): void {
     if (step.category !== 'test.step') return;
-    this.senden({ basis: 1, type: 'step', name: step.title, status: 'started' });
+    this.send({ basis: 1, type: 'step', name: step.title, status: 'started' });
   }
 
   onStepEnd(_test: TestCase, _result: TestResult, step: TestStep): void {
     if (step.category !== 'test.step') return;
-    this.senden({
+    this.send({
       basis: 1,
       type: 'step',
       name: step.title,
-      status: step.error && !step.error.message?.includes(DATEN_BEREIT_MARKE) ? 'error' : 'ok',
+      status: step.error && !step.error.message?.includes(DATA_READY_MARKER) ? 'error' : 'ok',
       durationMs: Math.round(step.duration),
     });
   }
@@ -52,55 +52,55 @@ export default class BasisReporter implements Reporter {
 
   onTestEnd(test: TestCase, result: TestResult): void {
     this.tests++;
-    if (result.status === 'skipped' && endetAmDataReady(test)) {
-      this.datenBereit = true;
+    if (result.status === 'skipped' && endsAtDataReady(test)) {
+      this.dataReached = true;
     }
-    // Ein späterer Versuch (Retry) überschreibt den Fehlschlag eines früheren
+    // A later retry overrides the failure of an earlier attempt
     if (result.status === 'passed' || result.status === 'skipped') {
-      this.fehlschlaege.delete(test.id);
+      this.failures.delete(test.id);
       return;
     }
-    this.fehlschlaege.set(test.id, result.errors[0] ?? { message: `Test endete mit Status ${result.status}` });
+    this.failures.set(test.id, result.errors[0] ?? { message: `Test endete mit Status ${result.status}` });
   }
 
   onError(error: TestError): void {
-    this.merke(error);
+    this.remember(error);
   }
 
   onEnd(result: FullResult): void {
-    const erster = this.fehlschlaege.values().next();
-    if (!erster.done) this.merke(erster.value);
-    if (!this.fehler && result.status === 'passed' && this.tests === 0) {
-      this.fehler = { errorClass: 'tool', message: 'Kein Test ausgeführt (Spec-Datei nicht gefunden oder leer)' };
+    const first = this.failures.values().next();
+    if (!first.done) this.remember(first.value);
+    if (!this.error && result.status === 'passed' && this.tests === 0) {
+      this.error = { errorClass: 'tool', message: 'Kein Test ausgeführt (Spec-Datei nicht gefunden oder leer)' };
     }
-    if (!this.fehler && result.status === 'passed' && istDatenModus() && !this.datenBereit) {
-      this.fehler = { errorClass: 'tool', message: 'Daten-Modus: Das Szenario hat dataReady() nicht erreicht' };
+    if (!this.error && result.status === 'passed' && isDataMode() && !this.dataReached) {
+      this.error = { errorClass: 'tool', message: 'Daten-Modus: Das Szenario hat dataReady() nicht erreicht' };
     }
-    if (!this.fehler && result.status !== 'passed') {
-      this.fehler = { errorClass: 'tool', message: `Lauf endete mit Status ${result.status}` };
+    if (!this.error && result.status !== 'passed') {
+      this.error = { errorClass: 'tool', message: `Lauf endete mit Status ${result.status}` };
     }
-    this.senden(
-      this.fehler
-        ? { basis: 1, type: 'end', status: 'failed', error: this.fehler }
+    this.send(
+      this.error
+        ? { basis: 1, type: 'end', status: 'failed', error: this.error }
         : { basis: 1, type: 'end', status: 'passed' },
     );
   }
 
-  private merke(fehler: TestError): void {
-    if (this.fehler) return;
-    this.fehler = {
-      errorClass: classifyError(fehler),
-      message: ohneFarben(fehler.message ?? 'Unbekannter Fehler').slice(0, MAX_NACHRICHT),
+  private remember(error: TestError): void {
+    if (this.error) return;
+    this.error = {
+      errorClass: classifyError(error),
+      message: stripColors(error.message ?? 'Unbekannter Fehler').slice(0, MAX_MESSAGE),
     };
   }
 
-  private log(quelle: 'stdout' | 'stderr', chunk: string | Buffer): void {
-    for (const zeile of chunk.toString().split('\n')) {
-      if (zeile.trim()) this.senden({ basis: 1, type: 'log', source: quelle, text: zeile });
+  private log(source: 'stdout' | 'stderr', chunk: string | Buffer): void {
+    for (const line of chunk.toString().split('\n')) {
+      if (line.trim()) this.send({ basis: 1, type: 'log', source, text: line });
     }
   }
 
-  private senden(ereignis: RunEvent): void {
-    process.stdout.write(ereignisZeile(ereignis));
+  private send(event: RunEvent): void {
+    process.stdout.write(eventLine(event));
   }
 }

@@ -1,32 +1,32 @@
-import type { RunEvent } from './ereignis.js';
+import type { RunEvent } from './event.js';
 
-/** POST an den Loopback-Endpunkt des laufenden Laufs (Token je Lauf, ADR 0001). Kehrt erst nach der Antwort zurück. */
-export async function sendeAnLoopback(ziel: 'events' | 'undo', body: unknown, env: NodeJS.ProcessEnv): Promise<void> {
+/** POST to the loopback endpoint of the running run (one token per run, ADR 0001). Returns only after the response. */
+export async function postToLoopback(target: 'events' | 'undo', body: unknown, env: NodeJS.ProcessEnv): Promise<void> {
   const url = env.BASIS_LOOPBACK_URL;
-  const laufId = env.BASIS_RUN_ID;
+  const runId = env.BASIS_RUN_ID;
   const token = env.BASIS_RUN_TOKEN;
-  if (!url || !laufId || !token) {
+  if (!url || !runId || !token) {
     throw new Error('Loopback nicht verfügbar: BASIS_LOOPBACK_URL, BASIS_RUN_ID oder BASIS_RUN_TOKEN fehlt');
   }
-  const antwort = await fetch(`${url}/internal/runs/${encodeURIComponent(laufId)}/${ziel}`, {
+  const response = await fetch(`${url}/internal/runs/${encodeURIComponent(runId)}/${target}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
-  if (antwort.status !== 204) {
-    throw new Error(`Backend hat den Aufruf abgelehnt (HTTP ${antwort.status})`);
+  if (response.status !== 204) {
+    throw new Error(`Backend hat den Aufruf abgelehnt (HTTP ${response.status})`);
   }
 }
 
 /**
- * Meldet ein Ereignis über den Loopback-Endpunkt an das Backend.
- * Das Ende eines Laufs meldet nur der Reporter.
+ * Reports an event to the backend through the loopback endpoint.
+ * Only the reporter reports the end of a run.
  */
-export function reportToBackend(ereignis: Exclude<RunEvent, { type: 'end' }>, env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  return sendeAnLoopback('events', ereignis, env);
+export function reportToBackend(event: Exclude<RunEvent, { type: 'end' }>, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  return postToLoopback('events', event, env);
 }
 
-/** Ein Undo-Eintrag: das angelegte Objekt, der Name des Undo-Handlers im Testpaket und dessen Parameter (ADR 0002). */
+/** An undo entry: the created object, the name of the undo handler in the test package and its parameters (ADR 0002). */
 export interface UndoEntry {
   objectType: string;
   id: string;
@@ -35,19 +35,18 @@ export interface UndoEntry {
 }
 
 /**
- * Registriert den Undo-Eintrag für ein soeben angelegtes Objekt. Der Aufruf kehrt erst zurück, nachdem das Backend
- * den Eintrag in SQLite geschrieben hat, und wirft, wenn das Schreiben scheitert: Ohne Eintrag darf der nächste
- * Schritt nicht weiterlaufen.
+ * Registers the undo entry for an object that was just created. The call returns only after the backend has
+ * written the entry to SQLite and throws if writing fails: without an entry the next step must not continue.
  */
-export function registerUndo(eintrag: UndoEntry, env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  for (const feld of ['objectType', 'id', 'handler'] as const) {
-    if (typeof eintrag[feld] !== 'string' || eintrag[feld].trim() === '') {
-      return Promise.reject(new Error(`registerUndo: '${feld}' muss ein nicht leerer Text sein`));
+export function registerUndo(entry: UndoEntry, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  for (const field of ['objectType', 'id', 'handler'] as const) {
+    if (typeof entry[field] !== 'string' || entry[field].trim() === '') {
+      return Promise.reject(new Error(`registerUndo: '${field}' muss ein nicht leerer Text sein`));
     }
   }
-  const params = eintrag.params ?? {};
+  const params = entry.params ?? {};
   if (typeof params !== 'object' || params === null || Array.isArray(params)) {
     return Promise.reject(new Error("registerUndo: 'params' muss ein Objekt sein"));
   }
-  return sendeAnLoopback('undo', { basis: 1, objectType: eintrag.objectType, id: eintrag.id, handler: eintrag.handler, params }, env);
+  return postToLoopback('undo', { basis: 1, objectType: entry.objectType, id: entry.id, handler: entry.handler, params }, env);
 }

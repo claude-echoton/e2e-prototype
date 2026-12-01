@@ -1,15 +1,15 @@
-# Vorlage für ein Projektpaket-Image: baut auf dem veröffentlichten Basis-Image auf.
-# Build und Betrieb: docs/betrieb.md
+# Template for a project package image: builds on the published Basis image.
+# Build and operation: docs/betrieb.md
 ARG BASIS_IMAGE
 FROM ${BASIS_IMAGE}
 
 USER root
-# Ersetzt das Beispielpaket der Basis.
+# Replaces the example package of the Basis.
 RUN rm -rf /opt/package && mkdir -p /opt/package
 COPY . /opt/package
-# Zusätzliche npm-Abhängigkeiten eines Pakets gehören hierher (Build, nie beim Kunden):
+# Additional npm dependencies of a package belong here (build time, never at the customer):
 # RUN cd /opt/package && npm ci --omit=dev --ignore-scripts
-# Der Runtime-Symlink kommt zuletzt, weil npm ci node_modules ersetzt.
+# The runtime symlink comes last because npm ci replaces node_modules.
 RUN mkdir -p /opt/package/node_modules/@basis \
  && ln -s /opt/basis/runtime /opt/package/node_modules/@basis/runtime
 USER pwuser

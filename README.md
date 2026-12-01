@@ -9,7 +9,7 @@ Monorepo der Basis (siehe `docs/requirements.md`, `GLOSSARY.md`, `docs/adr/`).
 | Runtime-Bibliothek | `runtime/` | `npm run verify` (nach `npm ci`) | Konsole (c8), `runtime/coverage/` |
 | Vertrag Backend und Runtime | `contract/` | von Backend- und Runtime-Tests gelesen | |
 | Beispielpaket | `example-package/` | leeres `manifest.yaml` | |
-| Dummy-App (Testhilfe) | `dummy-app/` | startet über `runtime/tests/support/umgebung.ts` | |
+| Dummy-App (Testhilfe) | `dummy-app/` | startet über `runtime/tests/support/environment.ts` | |
 
 Die Runtime-Tests brauchen Docker (Keycloak als Testcontainer) und Chromium (`./node_modules/.bin/playwright install chromium`).
 
@@ -42,7 +42,7 @@ Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manif
 Personas in Szenarien: `const p = await personas(browser, ['antragsteller', 'sachbearbeiter'])` deklariert die benötigten Personas
 (unbekannte scheitern sofort als Umgebungsfehler), `p.as('sachbearbeiter', async (page) => ...)` öffnet je Aufruf einen eigenen
 Browser-Kontext. Der `storageState` je Persona liegt in `<basis.data.path>/sessions/<persona>.json` und wird bis zum Ablauf
-weiterverwendet, danach folgt ein neuer Login. Beispiel: `runtime/fixtures/personas-wechsel.spec.ts`.
+weiterverwendet, danach folgt ein neuer Login. Beispiel: `runtime/fixtures/personas-switch.spec.ts`.
 
 Lauf-Protokoll (ADR 0002): Ein Szenario ruft nach jeder Erzeugung `registerUndo({ objectType, id, handler, params })` aus der Runtime auf. Der Aufruf kehrt erst
 nach dem Schreiben in SQLite (Tabelle `run_log`) zurück und wirft, wenn das Backend den Eintrag ablehnt. `GET /api/runs/<id>/run-log` liefert die Einträge
@@ -54,14 +54,14 @@ Der Undo-Lauf ist ein Spec der Runtime (`dist/undo.config.js`, Property `basis.u
 meldet die Personas aus `params.persona` an und lädt den Handler (`handler` ist ein Pfad relativ zum Paket) mit den benannten Exporten `check(context)` und `undo(context)`.
 `check` liefert `true` oder `{ ok: false, hint }`: bei abweichendem Zustand wird das Objekt übersprungen (Warnung), sonst läuft `undo`. Der Kontext bietet `objectType`, `id`, `params` und `as(persona, action)`.
 Ergebnis je Objekt: `reverted`, `skipped` oder `failed` (steht im Protokoll und im Live-Strom des Undo-Laufs; fehlgeschlagene Einträge bleiben offen und lassen sich per erneutem Undo wiederholen).
-`GET /api/runs/open-undo` listet Läufe mit offenen Einträgen (Hinweis in der UI), `POST /api/runs/<id>/undo/discard` verwirft sie bewusst. Beispiel-Handler: `runtime/fixtures/undo-paket/undo/datei.ts`.
+`GET /api/runs/open-undo` listet Läufe mit offenen Einträgen (Hinweis in der UI), `POST /api/runs/<id>/undo/discard` verwirft sie bewusst. Beispiel-Handler: `runtime/fixtures/undo-package/undo/file.ts`.
 
 Daten-Modus: Ein Szenario ruft `dataReady()` auf, sobald seine Testdaten stehen, und meldet mit `await reportResult({ kind, name, value })` (`kind`: `id`, `login` oder `link`, ein Link beginnt mit `http(s)://`)
 IDs, Logins und Links. Im Daten-Modus (`POST /api/runs` mit `"dataMode": true`, Env `BASIS_DATA_MODE=1`) endet der Lauf an `dataReady()` als bestanden, im normalen Modus läuft das Szenario weiter.
 Ruft ein Szenario im Daten-Modus `dataReady()` nie auf, scheitert der Lauf als Tool-Fehler. `dataReady()` gehört in den Testkörper, nicht in `step()`.
 Das Manifest schaltet den Daten-Modus mit `dataMode: false` je Szenario ab (Default `true`), die UI bietet "Nur Daten anlegen" dann nicht an und die API lehnt den Start mit `400` ab.
 Die Ergebnisse liefert `GET /api/runs/<id>` als `results` und der Live-Strom als Ereignis `result`, die UI zeigt sie im Lauf. Ein Lauf im Daten-Modus trägt `dataMode: true`, ein automatisches Undo gibt es dort nie. Je Lauf sind höchstens 200 Ergebnisse mit je 500 Zeichen Name und Wert erlaubt.
-Beispiele: `runtime/fixtures/daten.spec.ts`, `runtime/fixtures/daten-dummy-app.spec.ts`.
+Beispiele: `runtime/fixtures/data.spec.ts`, `runtime/fixtures/data-dummy-app.spec.ts`.
 
 Basis-Image: `docker build -t basis:dev .`. Veröffentlichung per Pipeline (`.github/workflows/basis-image.yml`, Tag `v<version>`),
 Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-package-image.sh`, Betrieb beim Kunden: `docs/betrieb.md`.

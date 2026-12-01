@@ -4,78 +4,78 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ende, fuehreAus } from './support/lauf.js';
-import { startUmgebung, type Umgebung } from './support/umgebung.js';
+import { endOf, runScenario } from './support/run.js';
+import { startEnvironment, type Environment } from './support/environment.js';
 
-// Seam gegen Dummy-App: Der Undo-Lauf loggt die Persona aus dem Protokoll über die echte Keycloak-Maske ein.
-let umgebung: Umgebung;
+// Seam against the dummy app: the undo run signs in the persona from the run log through the real Keycloak form.
+let environment: Environment;
 
 test.beforeAll(async () => {
-  umgebung = await startUmgebung();
+  environment = await startEnvironment();
 });
 
 test.afterAll(async () => {
-  await umgebung?.stop();
+  await environment?.stop();
 });
 
-const KONFIG = fileURLToPath(new URL('../src/undo.config.ts', import.meta.url));
-const PAKET = fileURLToPath(new URL('../fixtures/undo-paket', import.meta.url));
+const CONFIG = fileURLToPath(new URL('../src/undo.config.ts', import.meta.url));
+const PACKAGE_DIR = fileURLToPath(new URL('../fixtures/undo-package', import.meta.url));
 
-async function undoLauf(persona: string, passwort: string) {
-  const ereignisse: Record<string, unknown>[] = [];
+async function undoRun(persona: string, password: string) {
+  const events: Record<string, unknown>[] = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (d) => (body += d));
     req.on('end', () => {
-      ereignisse.push(JSON.parse(body));
+      events.push(JSON.parse(body));
       res.writeHead(204).end();
     });
   });
-  await new Promise<void>((fertig) => server.listen(0, '127.0.0.1', fertig));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as { port: number }).port;
-  const verzeichnis = mkdtempSync(join(tmpdir(), 'basis-undo-'));
-  const protokoll = join(verzeichnis, 'undo-protokoll.json');
+  const directory = mkdtempSync(join(tmpdir(), 'basis-undo-'));
+  const runLog = join(directory, 'undo-run-log.json');
   writeFileSync(
-    protokoll,
-    JSON.stringify([{ nr: 1, objectType: 'antrag', id: 'A1', handler: 'undo/persona.ts', params: { persona, appUrl: umgebung.appUrl } }]),
+    runLog,
+    JSON.stringify([{ nr: 1, objectType: 'antrag', id: 'A1', handler: 'undo/persona.ts', params: { persona, appUrl: environment.appUrl } }]),
   );
   try {
-    const ergebnis = await fuehreAus(undefined, {
+    const result = await runScenario(undefined, {
       BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`,
       BASIS_RUN_TOKEN: 't',
-      BASIS_RUN_ID: 'undo-lauf',
-      BASIS_UNDO_RUN_LOG: protokoll,
-      BASIS_PACKAGE_PATH: PAKET,
-      BASIS_SESSIONS_PATH: join(verzeichnis, 'sessions'),
-      BASIS_RUN_PATH: verzeichnis,
-      BASIS_APP_URL: umgebung.appUrl,
+      BASIS_RUN_ID: 'undo-run',
+      BASIS_UNDO_RUN_LOG: runLog,
+      BASIS_PACKAGE_PATH: PACKAGE_DIR,
+      BASIS_SESSIONS_PATH: join(directory, 'sessions'),
+      BASIS_RUN_PATH: directory,
+      BASIS_APP_URL: environment.appUrl,
       BASIS_IDP_URL: 'http://idp.invalid',
-      BASIS_PERSONAS: JSON.stringify([{ name: 'antragsteller', role: 'Antragsteller', username: 'antragsteller', password: passwort }]),
-    }, [`--config=${KONFIG}`]);
-    return { ergebnis, ereignisse };
+      BASIS_PERSONAS: JSON.stringify([{ name: 'antragsteller', role: 'Antragsteller', username: 'antragsteller', password: password }]),
+    }, [`--config=${CONFIG}`]);
+    return { result, events };
   } finally {
     server.close();
   }
 }
 
-test('Der Undo-Lauf loggt die Persona des Eintrags ein und der Handler arbeitet in ihrer Session', async () => {
-  const { ergebnis, ereignisse } = await undoLauf('antragsteller', 'geheim-antragsteller');
+test('The undo run signs in the entry persona and the handler works in its session', async () => {
+  const { result, events } = await undoRun('antragsteller', 'geheim-antragsteller');
 
-  expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
-  expect(ereignisse).toEqual([{ basis: 1, type: 'undo-result', nr: 1, objectType: 'antrag', id: 'A1', status: 'reverted' }]);
+  expect(endOf(result)).toEqual({ basis: 1, type: 'end', status: 'passed' });
+  expect(events).toEqual([{ basis: 1, type: 'undo-result', nr: 1, objectType: 'antrag', id: 'A1', status: 'reverted' }]);
 });
 
-test('Scheitert der Login der Persona, läuft kein Gegenschritt und der Lauf ist ein Umgebungsfehler', async () => {
-  const { ergebnis, ereignisse } = await undoLauf('antragsteller', 'falsches-passwort-xyz');
+test('If the persona login fails, no compensating action runs and the run is an environment error', async () => {
+  const { result, events } = await undoRun('antragsteller', 'wrong-password-xyz');
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
-  expect(ereignisse).toEqual([]);
-  expect(JSON.stringify(ergebnis.ereignisse)).not.toContain('falsches-passwort-xyz');
+  expect(endOf(result)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
+  expect(events).toEqual([]);
+  expect(JSON.stringify(result.events)).not.toContain('wrong-password-xyz');
 });
 
-test('Eine nicht konfigurierte Persona ist ein Umgebungsfehler vor dem ersten Gegenschritt', async () => {
-  const { ergebnis, ereignisse } = await undoLauf('unbekannt', 'x');
+test('An unconfigured persona is an environment error before the first compensating action', async () => {
+  const { result, events } = await undoRun('unbekannt', 'x');
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
-  expect(ereignisse).toEqual([]);
+  expect(endOf(result)).toMatchObject({ status: 'failed', error: { errorClass: 'environment' } });
+  expect(events).toEqual([]);
 });

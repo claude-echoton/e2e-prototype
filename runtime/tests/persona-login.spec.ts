@@ -3,24 +3,24 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loginPersona } from '../src/index.js';
-import { startUmgebung, type Umgebung } from './support/umgebung.js';
+import { startEnvironment, type Environment } from './support/environment.js';
 
-// Seam-Test gegen Dummy-App, siehe README "Test-Konventionen".
-let umgebung: Umgebung;
+// Seam test against the dummy app, see README "Test-Konventionen".
+let environment: Environment;
 
 test.beforeAll(async () => {
-  umgebung = await startUmgebung();
+  environment = await startEnvironment();
 });
 
 test.afterAll(async () => {
-  await umgebung?.stop();
+  await environment?.stop();
 });
 
-test('Persona meldet sich über Keycloak an der Dummy-App an', async ({ browser }) => {
+test('Persona signs in to the dummy app through Keycloak', async ({ browser }) => {
   const sessionPath = join(mkdtempSync(join(tmpdir(), 'basis-sessions-')), 'antragsteller.json');
 
   await loginPersona(browser, {
-    loginUrl: `${umgebung.appUrl}/login`,
+    loginUrl: `${environment.appUrl}/login`,
     username: 'antragsteller',
     password: 'geheim-antragsteller',
     sessionPath,
@@ -28,9 +28,9 @@ test('Persona meldet sich über Keycloak an der Dummy-App an', async ({ browser 
 
   expect(JSON.parse(readFileSync(sessionPath, 'utf8')).cookies.length).toBeGreaterThan(0);
 
-  const kontext = await browser.newContext({ storageState: sessionPath });
-  const seite = await kontext.newPage();
-  await seite.goto(umgebung.appUrl);
-  await expect(seite.locator('#benutzer')).toHaveText('Angemeldet als antragsteller');
-  await kontext.close();
+  const context = await browser.newContext({ storageState: sessionPath });
+  const page = await context.newPage();
+  await page.goto(environment.appUrl);
+  await expect(page.locator('#benutzer')).toHaveText('Angemeldet als antragsteller');
+  await context.close();
 });

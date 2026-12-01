@@ -4,119 +4,119 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ende, fuehreAus } from './support/lauf.js';
+import { endOf, runScenario } from './support/run.js';
 import {
-  benoetigtePersonas,
-  fuehreUndoAus,
-  ladeHandlerAusPaket,
-  type UndoAbhaengigkeiten,
+  requiredPersonas,
+  runUndo,
+  loadHandlerFromPackage,
+  type UndoDependencies,
   type UndoRunLogEntry,
 } from '../src/undo.js';
 
-const KONFIG = fileURLToPath(new URL('../src/undo.config.ts', import.meta.url));
-const PAKET = fileURLToPath(new URL('../fixtures/undo-paket', import.meta.url));
+const CONFIG = fileURLToPath(new URL('../src/undo.config.ts', import.meta.url));
+const PACKAGE_DIR = fileURLToPath(new URL('../fixtures/undo-package', import.meta.url));
 
-function eintrag(nr: number, handler: string, params: Record<string, unknown> = {}): UndoRunLogEntry {
+function entry(nr: number, handler: string, params: Record<string, unknown> = {}): UndoRunLogEntry {
   return { nr, objectType: 'antrag', id: `A${nr}`, handler, params };
 }
 
-interface Gemeldet {
+interface Reported {
   nr: number;
   status: string;
-  meldung?: string;
+  message?: string;
 }
 
-function deps(handler: Record<string, unknown>, gemeldet: Gemeldet[], reihenfolge: string[] = []): UndoAbhaengigkeiten {
+function deps(handler: Record<string, unknown>, reported: Reported[], order: string[] = []): UndoDependencies {
   return {
-    ladeHandler: async (pfad) => {
-      if (!(pfad in handler)) throw new Error(`Handler '${pfad}' nicht ladbar`);
-      return handler[pfad];
+    loadHandler: async (path) => {
+      if (!(path in handler)) throw new Error(`Handler '${path}' nicht ladbar`);
+      return handler[path];
     },
-    kontext: (e) => ({ objectType: e.objectType, id: e.id, params: e.params, as: () => Promise.reject(new Error('keine Persona')) }),
-    melde: async (e, status, meldung) => {
-      gemeldet.push({ nr: e.nr, status, ...(meldung ? { meldung } : {}) });
+    context: (e) => ({ objectType: e.objectType, id: e.id, params: e.params, as: () => Promise.reject(new Error('no persona')) }),
+    report: async (e, status, message) => {
+      reported.push({ nr: e.nr, status, ...(message ? { message } : {}) });
     },
-    schritt: async (name, ausfuehren) => {
-      reihenfolge.push(name);
-      return ausfuehren();
+    step: async (name, body) => {
+      order.push(name);
+      return body();
     },
   };
 }
 
-test('check läuft vor jedem Gegenschritt, bei abweichendem Zustand wird übersprungen', async () => {
-  const aufrufe: string[] = [];
+test('check runs before each compensating action, a deviating state is skipped', async () => {
+  const calls: string[] = [];
   const handler = {
     ok: {
-      check: () => (aufrufe.push('check ok'), true),
-      undo: () => void aufrufe.push('undo ok'),
+      check: () => (calls.push('check ok'), true),
+      undo: () => void calls.push('undo ok'),
     },
-    abweichend: {
-      check: () => (aufrufe.push('check abweichend'), { ok: false, hint: 'Status ist nicht mehr neu' }),
-      undo: () => void aufrufe.push('undo abweichend'),
+    deviating: {
+      check: () => (calls.push('check deviating'), { ok: false, hint: 'Status ist nicht mehr neu' }),
+      undo: () => void calls.push('undo deviating'),
     },
-    ohneHinweis: { check: async () => false, undo: () => void aufrufe.push('undo ohneHinweis') },
+    withoutHint: { check: async () => false, undo: () => void calls.push('undo withoutHint') },
   };
-  const gemeldet: Gemeldet[] = [];
+  const reported: Reported[] = [];
 
-  const z = await fuehreUndoAus([eintrag(3, 'ok'), eintrag(2, 'abweichend'), eintrag(1, 'ohneHinweis')], deps(handler, gemeldet));
+  const summary = await runUndo([entry(3, 'ok'), entry(2, 'deviating'), entry(1, 'withoutHint')], deps(handler, reported));
 
-  expect(aufrufe).toEqual(['check ok', 'undo ok', 'check abweichend']);
-  expect(gemeldet).toEqual([
+  expect(calls).toEqual(['check ok', 'undo ok', 'check deviating']);
+  expect(reported).toEqual([
     { nr: 3, status: 'reverted' },
-    { nr: 2, status: 'skipped', meldung: 'Status ist nicht mehr neu' },
-    { nr: 1, status: 'skipped', meldung: 'Zustand weicht vom erwarteten ab' },
+    { nr: 2, status: 'skipped', message: 'Status ist nicht mehr neu' },
+    { nr: 1, status: 'skipped', message: 'Zustand weicht vom erwarteten ab' },
   ]);
-  expect(z).toEqual({ zurueckgebaut: 1, uebersprungen: 2, fehlgeschlagen: [] });
+  expect(summary).toEqual({ reverted: 1, skipped: 2, failed: [] });
 });
 
-test('ein fehlgeschlagener Gegenschritt stoppt die übrigen nicht und wird gemeldet', async () => {
+test('a failed compensating action does not stop the others and is reported', async () => {
   const handler = {
-    kaputt: { check: () => true, undo: () => Promise.reject(new Error('Gegenschritt kaputt\nStack')) },
-    pruefungKaputt: {
+    broken: { check: () => true, undo: () => Promise.reject(new Error('Gegenschritt kaputt\nStack')) },
+    checkBroken: {
       check: () => {
-        throw new Error('check kaputt');
+        throw new Error('check broken');
       },
       undo: () => {},
     },
     ok: { check: () => true, undo: () => {} },
-    unvollstaendig: { check: () => true },
+    incomplete: { check: () => true },
   };
-  const gemeldet: Gemeldet[] = [];
+  const reported: Reported[] = [];
 
-  const z = await fuehreUndoAus(
-    [eintrag(1, 'kaputt'), eintrag(2, 'pruefungKaputt'), eintrag(3, 'unvollstaendig'), eintrag(4, 'fehlt'), eintrag(5, 'ok')],
-    deps(handler, gemeldet),
+  const summary = await runUndo(
+    [entry(1, 'broken'), entry(2, 'checkBroken'), entry(3, 'incomplete'), entry(4, 'missing'), entry(5, 'ok')],
+    deps(handler, reported),
   );
 
-  expect(gemeldet.map((g) => `${g.nr}:${g.status}`)).toEqual(['1:failed', '2:failed', '3:failed', '4:failed', '5:reverted']);
-  expect(gemeldet[0].meldung).toBe('Gegenschritt kaputt');
-  expect(gemeldet[2].meldung).toContain("nicht beide Funktionen 'check' und 'undo'");
-  expect(z.zurueckgebaut).toBe(1);
-  expect(z.fehlgeschlagen.map((f) => f.nr)).toEqual([1, 2, 3, 4]);
+  expect(reported.map((g) => `${g.nr}:${g.status}`)).toEqual(['1:failed', '2:failed', '3:failed', '4:failed', '5:reverted']);
+  expect(reported[0].message).toBe('Gegenschritt kaputt');
+  expect(reported[2].message).toContain("nicht beide Funktionen 'check' und 'undo'");
+  expect(summary.reverted).toBe(1);
+  expect(summary.failed.map((f) => f.nr)).toEqual([1, 2, 3, 4]);
 });
 
-test('kann das Backend das Ergebnis nicht annehmen, bricht der Undo-Lauf ab', async () => {
+test('if the backend cannot accept the result, the undo run aborts', async () => {
   const d = deps({ ok: { check: () => true, undo: () => {} } }, []);
-  d.melde = () => Promise.reject(new Error('Backend hat den Aufruf abgelehnt (HTTP 400)'));
+  d.report = () => Promise.reject(new Error('Backend hat den Aufruf abgelehnt (HTTP 400)'));
 
-  await expect(fuehreUndoAus([eintrag(1, 'ok')], d)).rejects.toThrow('HTTP 400');
+  await expect(runUndo([entry(1, 'ok')], d)).rejects.toThrow('HTTP 400');
 });
 
-test('benötigte Personas stammen aus params.persona und sind eindeutig', () => {
+test('required personas come from params.persona and are unique', () => {
   expect(
-    benoetigtePersonas([
-      eintrag(1, 'h', { persona: 'antragsteller' }),
-      eintrag(2, 'h', { persona: 'antragsteller' }),
-      eintrag(3, 'h', { persona: 'sachbearbeiter' }),
-      eintrag(4, 'h', { persona: '' }),
-      eintrag(5, 'h', { persona: 5 }),
-      eintrag(6, 'h'),
+    requiredPersonas([
+      entry(1, 'h', { persona: 'antragsteller' }),
+      entry(2, 'h', { persona: 'antragsteller' }),
+      entry(3, 'h', { persona: 'sachbearbeiter' }),
+      entry(4, 'h', { persona: '' }),
+      entry(5, 'h', { persona: 5 }),
+      entry(6, 'h'),
     ]),
   ).toEqual(['antragsteller', 'sachbearbeiter']);
 });
 
-test('Handler-Pfade dürfen das Paket nicht verlassen', async () => {
-  const lade = ladeHandlerAusPaket(PAKET);
+test('Handler paths must not leave the package', async () => {
+  const lade = loadHandlerFromPackage(PACKAGE_DIR);
 
   await expect(lade('../../src/index.ts')).rejects.toThrow('außerhalb des Pakets');
   await expect(lade('/etc/passwd')).rejects.toThrow('außerhalb des Pakets');
@@ -126,106 +126,106 @@ test('Handler-Pfade dürfen das Paket nicht verlassen', async () => {
 
 interface FakeBackend {
   env: Record<string, string>;
-  ereignisse: Record<string, unknown>[];
+  events: Record<string, unknown>[];
   stop: () => void;
 }
 
 async function fakeBackend(): Promise<FakeBackend> {
-  const ereignisse: Record<string, unknown>[] = [];
+  const events: Record<string, unknown>[] = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (d) => (body += d));
     req.on('end', () => {
-      if (req.headers.authorization === 'Bearer undo-token') ereignisse.push(JSON.parse(body));
+      if (req.headers.authorization === 'Bearer undo-token') events.push(JSON.parse(body));
       res.writeHead(req.headers.authorization === 'Bearer undo-token' ? 204 : 401).end();
     });
   });
-  await new Promise<void>((fertig) => server.listen(0, '127.0.0.1', fertig));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as { port: number }).port;
   return {
-    ereignisse,
+    events,
     stop: () => server.close(),
     env: { BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`, BASIS_RUN_TOKEN: 'undo-token' },
   };
 }
 
-function undoEnv(backend: FakeBackend, eintraege: UndoRunLogEntry[]): Record<string, string> {
-  const verzeichnis = mkdtempSync(join(tmpdir(), 'basis-undo-'));
-  const protokoll = join(verzeichnis, 'undo-protokoll.json');
-  writeFileSync(protokoll, JSON.stringify(eintraege));
+function undoEnv(backend: FakeBackend, entries: UndoRunLogEntry[]): Record<string, string> {
+  const directory = mkdtempSync(join(tmpdir(), 'basis-undo-'));
+  const runLog = join(directory, 'undo-run-log.json');
+  writeFileSync(runLog, JSON.stringify(entries));
   return {
     ...backend.env,
-    BASIS_RUN_ID: 'undo-lauf',
-    BASIS_UNDO_RUN_LOG: protokoll,
-    BASIS_PACKAGE_PATH: PAKET,
-    BASIS_SESSIONS_PATH: join(verzeichnis, 'sessions'),
-    BASIS_RUN_PATH: verzeichnis,
+    BASIS_RUN_ID: 'undo-run',
+    BASIS_UNDO_RUN_LOG: runLog,
+    BASIS_PACKAGE_PATH: PACKAGE_DIR,
+    BASIS_SESSIONS_PATH: join(directory, 'sessions'),
+    BASIS_RUN_PATH: directory,
     BASIS_APP_URL: 'http://127.0.0.1:1',
     BASIS_IDP_URL: 'http://idp.invalid',
   };
 }
 
-function datei(): string {
-  const pfad = join(mkdtempSync(join(tmpdir(), 'basis-objekt-')), 'objekt.txt');
-  writeFileSync(pfad, 'angelegt');
-  return pfad;
+function createFile(): string {
+  const path = join(mkdtempSync(join(tmpdir(), 'basis-object-')), 'object.txt');
+  writeFileSync(path, 'created');
+  return path;
 }
 
-test('Undo-Lauf der Runtime ruft die Handler des Pakets und meldet je Objekt das Ergebnis', async () => {
+test('The runtime undo run calls the package handlers and reports the result per object', async () => {
   const backend = await fakeBackend();
-  const vorhanden = datei();
-  const geloescht = join(mkdtempSync(join(tmpdir(), 'basis-objekt-')), 'weg.txt');
-  const eintraege = [
-    eintrag(3, 'undo/datei.ts', { datei: vorhanden }),
-    eintrag(2, 'undo/datei.ts', { datei: geloescht }),
+  const existing = createFile();
+  const deleted = join(mkdtempSync(join(tmpdir(), 'basis-object-')), 'gone.txt');
+  const entries = [
+    entry(3, 'undo/file.ts', { file: existing }),
+    entry(2, 'undo/file.ts', { file: deleted }),
   ];
 
-  let ergebnis;
+  let result;
   try {
-    ergebnis = await fuehreAus(undefined, undoEnv(backend, eintraege), [`--config=${KONFIG}`]);
+    result = await runScenario(undefined, undoEnv(backend, entries), [`--config=${CONFIG}`]);
   } finally {
     backend.stop();
   }
 
-  expect(ende(ergebnis)).toEqual({ basis: 1, type: 'end', status: 'passed' });
-  expect(ergebnis.exitCode).toBe(0);
-  expect(existsSync(vorhanden)).toBe(false);
-  expect(backend.ereignisse).toEqual([
+  expect(endOf(result)).toEqual({ basis: 1, type: 'end', status: 'passed' });
+  expect(result.exitCode).toBe(0);
+  expect(existsSync(existing)).toBe(false);
+  expect(backend.events).toEqual([
     { basis: 1, type: 'undo-result', nr: 3, objectType: 'antrag', id: 'A3', status: 'reverted' },
     { basis: 1, type: 'undo-result', nr: 2, objectType: 'antrag', id: 'A2', status: 'skipped', message: 'Datei existiert nicht mehr' },
   ]);
-  expect(ergebnis.ereignisse.filter((e) => e.type === 'step' && e.status === 'ok').map((e) => (e as { name: string }).name)).toEqual([
+  expect(result.events.filter((e) => e.type === 'step' && e.status === 'ok').map((e) => (e as { name: string }).name)).toEqual([
     'Undo antrag A3',
     'Undo antrag A2',
   ]);
 });
 
-test('Ein fehlgeschlagener Gegenschritt macht den Undo-Lauf fehlgeschlagen, die übrigen laufen weiter', async () => {
+test('A failed compensating action fails the undo run, the others keep running', async () => {
   const backend = await fakeBackend();
-  const vorhanden = datei();
-  const eintraege = [eintrag(2, 'undo/kaputt-undo.ts'), eintrag(1, 'undo/datei.ts', { datei: vorhanden })];
+  const existing = createFile();
+  const entries = [entry(2, 'undo/broken-undo.ts'), entry(1, 'undo/file.ts', { file: existing })];
 
-  let ergebnis;
+  let result;
   try {
-    ergebnis = await fuehreAus(undefined, undoEnv(backend, eintraege), [`--config=${KONFIG}`]);
+    result = await runScenario(undefined, undoEnv(backend, entries), [`--config=${CONFIG}`]);
   } finally {
     backend.stop();
   }
 
-  expect(ende(ergebnis)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
-  expect(JSON.stringify(ende(ergebnis))).toContain('1 Objekte nicht zurückgebaut (antrag A2: Gegenschritt kaputt)');
-  expect(existsSync(vorhanden)).toBe(false);
-  expect(backend.ereignisse.map((e) => e.status)).toEqual(['failed', 'reverted']);
+  expect(endOf(result)).toMatchObject({ status: 'failed', error: { errorClass: 'tool' } });
+  expect(JSON.stringify(endOf(result))).toContain('1 Objekte nicht zurückgebaut (antrag A2: Gegenschritt kaputt)');
+  expect(existsSync(existing)).toBe(false);
+  expect(backend.events.map((e) => e.status)).toEqual(['failed', 'reverted']);
 });
 
-test('Ohne Protokoll-Pfad scheitert der Undo-Lauf mit klarer Meldung', async () => {
+test('Without a run log path the undo run fails with a clear message', async () => {
   const backend = await fakeBackend();
-  let ergebnis;
+  let result;
   try {
-    ergebnis = await fuehreAus(undefined, backend.env, [`--config=${KONFIG}`]);
+    result = await runScenario(undefined, backend.env, [`--config=${CONFIG}`]);
   } finally {
     backend.stop();
   }
 
-  expect(JSON.stringify(ende(ergebnis))).toContain('BASIS_UNDO_RUN_LOG fehlt');
+  expect(JSON.stringify(endOf(result))).toContain('BASIS_UNDO_RUN_LOG fehlt');
 });
