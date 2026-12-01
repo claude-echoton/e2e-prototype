@@ -1,41 +1,41 @@
 import { test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { personas, type Personas } from './anmelden.js';
+import { personas, type Personas } from './sign-in.js';
 import { reportToBackend } from './loopback.js';
-import { step } from './schritt.js';
-import { benoetigtePersonas, fuehreUndoAus, ladeHandlerAusPaket, type UndoRunLogEntry } from './undo.js';
+import { step } from './step.js';
+import { requiredPersonas, runUndo, loadHandlerFromPackage, type UndoRunLogEntry } from './undo.js';
 
-function pflicht(name: string): string {
-  const wert = process.env[name];
-  if (!wert) throw new Error(`Umgebungsvariable ${name} fehlt: Der Undo-Lauf läuft nicht unter der Basis`);
-  return wert;
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Umgebungsvariable ${name} fehlt: Der Undo-Lauf läuft nicht unter der Basis`);
+  return value;
 }
 
-/** Der Undo-Lauf (ADR 0002): liest das Protokoll, loggt die Personas ein und ruft je Eintrag `check` und `undo` des Pakets. */
+/** The undo run (ADR 0002): reads the run log, signs the personas in and calls `check` and `undo` of the package for each entry. */
 test('Undo', async ({ browser }) => {
-  const eintraege = JSON.parse(await readFile(pflicht('BASIS_UNDO_RUN_LOG'), 'utf8')) as UndoRunLogEntry[];
-  const namen = benoetigtePersonas(eintraege);
-  // Ohne Login einer benötigten Persona läuft kein Gegenschritt: Der Lauf scheitert als Umgebungsfehler, alle Einträge bleiben offen
-  const sitzungen: Personas | undefined = namen.length > 0 ? await step('Personas anmelden', () => personas(browser, namen)) : undefined;
+  const entries = JSON.parse(await readFile(required('BASIS_UNDO_RUN_LOG'), 'utf8')) as UndoRunLogEntry[];
+  const names = requiredPersonas(entries);
+  // Without a login of a required persona no compensating action runs: the run fails as an environment error, all entries stay open
+  const sessions: Personas | undefined = names.length > 0 ? await step('Personas anmelden', () => personas(browser, names)) : undefined;
 
-  const zusammenfassung = await fuehreUndoAus(eintraege, {
-    ladeHandler: ladeHandlerAusPaket(pflicht('BASIS_PACKAGE_PATH')),
-    kontext: (e) => ({
+  const summary = await runUndo(entries, {
+    loadHandler: loadHandlerFromPackage(required('BASIS_PACKAGE_PATH')),
+    context: (e) => ({
       objectType: e.objectType,
       id: e.id,
       params: e.params,
       as: (persona, action) => {
-        if (!sitzungen) throw new Error(`Persona '${persona}' fehlt: params.persona des Eintrags nennt sie nicht`);
-        return sitzungen.as(persona, action);
+        if (!sessions) throw new Error(`Persona '${persona}' fehlt: params.persona des Eintrags nennt sie nicht`);
+        return sessions.as(persona, action);
       },
     }),
-    melde: (e, status, meldung) =>
-      reportToBackend({ basis: 1, type: 'undo-result', nr: e.nr, objectType: e.objectType, id: e.id, status, ...(meldung ? { message: meldung } : {}) }),
-    schritt: step,
+    report: (e, status, message) =>
+      reportToBackend({ basis: 1, type: 'undo-result', nr: e.nr, objectType: e.objectType, id: e.id, status, ...(message ? { message } : {}) }),
+    step,
   });
 
-  if (zusammenfassung.fehlgeschlagen.length > 0) {
-    const f = zusammenfassung.fehlgeschlagen.map((x) => `${x.objectType} ${x.id}: ${x.meldung}`).join('; ');
-    throw new Error(`${zusammenfassung.fehlgeschlagen.length} Objekte nicht zurückgebaut (${f})`);
+  if (summary.failed.length > 0) {
+    const f = summary.failed.map((x) => `${x.objectType} ${x.id}: ${x.message}`).join('; ');
+    throw new Error(`${summary.failed.length} Objekte nicht zurückgebaut (${f})`);
   }
 });

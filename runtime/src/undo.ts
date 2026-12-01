@@ -4,7 +4,7 @@ import type { Page, BrowserContext } from '@playwright/test';
 
 export type UndoStatus = 'reverted' | 'skipped' | 'failed';
 
-/** Ein Eintrag des Lauf-Protokolls, wie das Backend ihn dem Undo-Lauf übergibt (ADR 0002). */
+/** An entry of the run log as the backend hands it to the undo run (ADR 0002). */
 export interface UndoRunLogEntry {
   nr: number;
   objectType: string;
@@ -13,112 +13,112 @@ export interface UndoRunLogEntry {
   params: Record<string, unknown>;
 }
 
-/** Alles, was ein Handler über das Objekt weiß: nur das Protokoll, nie Zustand aus dem Szenario (ADR 0002). */
+/** Everything a handler knows about the object: only the run log, never state from the scenario (ADR 0002). */
 export interface UndoContext {
   objectType: string;
   id: string;
   params: Record<string, unknown>;
-  /** Führt `action` in einem eigenen Browser-Kontext der Persona aus, die der Eintrag in `params.persona` nennt oder die der Aufruf wählt. */
+  /** Runs `action` in a dedicated browser context of the persona that the entry names in `params.persona` or that the call chooses. */
   as<T>(personaName: string, action: (page: Page, context: BrowserContext) => Promise<T>): Promise<T>;
 }
 
-/** Ergebnis von `check`: `true` oder `{ ok: true }`, wenn der erwartete Zustand vorliegt, sonst mit optionalem Hinweis. */
+/** Result of `check`: `true` or `{ ok: true }` if the expected state holds, otherwise with an optional hint. */
 export type CheckResult = boolean | { ok: boolean; hint?: string };
 
-/** Ein Undo-Handler im Testpaket: ein Modul mit den benannten Exporten `check` und `undo`. */
+/** An undo handler in the test package: a module with the named exports `check` and `undo`. */
 export interface UndoHandler {
   check(context: UndoContext): CheckResult | Promise<CheckResult>;
   undo(context: UndoContext): void | Promise<void>;
 }
 
-export interface UndoAbhaengigkeiten {
-  /** Lädt das Handler-Modul des Pakets, `handler` ist der Pfad relativ zum Paket. */
-  ladeHandler(handler: string): Promise<unknown>;
-  kontext(eintrag: UndoRunLogEntry): UndoContext;
-  /** Meldet das Ergebnis an das Backend. Wirft, wenn das Backend es nicht annimmt. */
-  melde(eintrag: UndoRunLogEntry, status: UndoStatus, meldung?: string): Promise<void>;
-  /** Fasst einen Gegenschritt als Schritt im Live-Fortschritt zusammen. */
-  schritt<T>(name: string, ausfuehren: () => Promise<T>): Promise<T>;
+export interface UndoDependencies {
+  /** Loads the package's handler module, `handler` is the path relative to the package. */
+  loadHandler(handler: string): Promise<unknown>;
+  context(entry: UndoRunLogEntry): UndoContext;
+  /** Reports the result to the backend. Throws if the backend does not accept it. */
+  report(entry: UndoRunLogEntry, status: UndoStatus, message?: string): Promise<void>;
+  /** Wraps a compensating action as a step in the live progress. */
+  step<T>(name: string, body: () => Promise<T>): Promise<T>;
 }
 
-export interface UndoZusammenfassung {
-  zurueckgebaut: number;
-  uebersprungen: number;
-  fehlgeschlagen: { nr: number; objectType: string; id: string; meldung: string }[];
+export interface UndoSummary {
+  reverted: number;
+  skipped: number;
+  failed: { nr: number; objectType: string; id: string; message: string }[];
 }
 
-function pruefeHandler(modul: unknown, pfad: string): UndoHandler {
-  const m = modul as Partial<UndoHandler> | null;
+function validateHandler(module: unknown, path: string): UndoHandler {
+  const m = module as Partial<UndoHandler> | null;
   if (typeof m?.check !== 'function' || typeof m?.undo !== 'function') {
-    throw new Error(`Handler '${pfad}' exportiert nicht beide Funktionen 'check' und 'undo'`);
+    throw new Error(`Handler '${path}' exportiert nicht beide Funktionen 'check' und 'undo'`);
   }
   return m as UndoHandler;
 }
 
-function normalisiere(ergebnis: CheckResult): { ok: boolean; hint?: string } {
-  return typeof ergebnis === 'boolean' ? { ok: ergebnis } : ergebnis;
+function normalize(result: CheckResult): { ok: boolean; hint?: string } {
+  return typeof result === 'boolean' ? { ok: result } : result;
 }
 
-function fehlertext(fehler: unknown): string {
-  return (fehler instanceof Error ? fehler.message : String(fehler)).split('\n')[0].slice(0, 500);
+function errorText(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).split('\n')[0].slice(0, 500);
 }
 
 /**
- * Baut die Objekte des Protokolls in der übergebenen Reihenfolge zurück. Vor jedem Gegenschritt läuft `check`: Weicht der
- * Zustand ab, wird das Objekt übersprungen und der Hinweis gemeldet. Ein fehlgeschlagener Gegenschritt stoppt die übrigen
- * nicht, sein Ergebnis steht im Protokoll und der Eintrag bleibt offen.
+ * Reverts the objects of the run log in the given order. `check` runs before each compensating action: if the
+ * state deviates, the object is skipped and the hint is reported. A failed compensating action does not stop the
+ * others, its result goes into the run log and the entry stays open.
  */
-export async function fuehreUndoAus(eintraege: UndoRunLogEntry[], deps: UndoAbhaengigkeiten): Promise<UndoZusammenfassung> {
-  const zusammenfassung: UndoZusammenfassung = { zurueckgebaut: 0, uebersprungen: 0, fehlgeschlagen: [] };
-  for (const eintrag of eintraege) {
+export async function runUndo(entries: UndoRunLogEntry[], deps: UndoDependencies): Promise<UndoSummary> {
+  const summary: UndoSummary = { reverted: 0, skipped: 0, failed: [] };
+  for (const entry of entries) {
     let status: UndoStatus;
-    let meldung: string | undefined;
+    let message: string | undefined;
     try {
-      const handler = pruefeHandler(await deps.ladeHandler(eintrag.handler), eintrag.handler);
-      const kontext = deps.kontext(eintrag);
-      const ergebnis = await deps.schritt(`Undo ${eintrag.objectType} ${eintrag.id}`, async () => {
-        const pruefung = normalisiere(await handler.check(kontext));
-        if (!pruefung.ok) return { uebersprungen: pruefung.hint ?? 'Zustand weicht vom erwarteten ab' };
-        await handler.undo(kontext);
+      const handler = validateHandler(await deps.loadHandler(entry.handler), entry.handler);
+      const context = deps.context(entry);
+      const outcome = await deps.step(`Undo ${entry.objectType} ${entry.id}`, async () => {
+        const check = normalize(await handler.check(context));
+        if (!check.ok) return { skipped: check.hint ?? 'Zustand weicht vom erwarteten ab' };
+        await handler.undo(context);
         return {};
       });
-      if ('uebersprungen' in ergebnis) {
+      if ('skipped' in outcome) {
         status = 'skipped';
-        meldung = ergebnis.uebersprungen;
+        message = outcome.skipped;
       } else {
         status = 'reverted';
       }
-    } catch (fehler) {
+    } catch (error) {
       status = 'failed';
-      meldung = fehlertext(fehler);
+      message = errorText(error);
     }
-    if (status === 'reverted') zusammenfassung.zurueckgebaut++;
-    else if (status === 'skipped') zusammenfassung.uebersprungen++;
-    else zusammenfassung.fehlgeschlagen.push({ nr: eintrag.nr, objectType: eintrag.objectType, id: eintrag.id, meldung: meldung ?? '' });
-    await deps.melde(eintrag, status, meldung);
+    if (status === 'reverted') summary.reverted++;
+    else if (status === 'skipped') summary.skipped++;
+    else summary.failed.push({ nr: entry.nr, objectType: entry.objectType, id: entry.id, message: message ?? '' });
+    await deps.report(entry, status, message);
   }
-  return zusammenfassung;
+  return summary;
 }
 
-/** Löst den Handler-Pfad innerhalb des Pakets auf und lädt das Modul. Pfade aus dem Protokoll dürfen das Paket nicht verlassen. */
-export function ladeHandlerAusPaket(paketPfad: string): (handler: string) => Promise<unknown> {
-  const wurzel = resolve(paketPfad);
+/** Resolves the handler path inside the package and loads the module. Paths from the run log must not leave the package. */
+export function loadHandlerFromPackage(packagePath: string): (handler: string) => Promise<unknown> {
+  const root = resolve(packagePath);
   return async (handler) => {
-    const ziel = resolve(wurzel, handler);
-    const rel = relative(wurzel, ziel);
+    const target = resolve(root, handler);
+    const rel = relative(root, target);
     if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
       throw new Error(`Handler '${handler}' liegt außerhalb des Pakets`);
     }
     try {
-      return await import(pathToFileURL(ziel).href);
-    } catch (fehler) {
-      throw new Error(`Handler '${handler}' nicht ladbar: ${fehlertext(fehler)}`);
+      return await import(pathToFileURL(target).href);
+    } catch (error) {
+      throw new Error(`Handler '${handler}' nicht ladbar: ${errorText(error)}`);
     }
   };
 }
 
-/** Die Personas, die die Handler brauchen: `params.persona` jedes Eintrags, ohne Duplikate. */
-export function benoetigtePersonas(eintraege: UndoRunLogEntry[]): string[] {
-  const namen = eintraege.map((e) => e.params.persona).filter((p): p is string => typeof p === 'string' && p !== '');
-  return [...new Set(namen)];
+/** The personas the handlers need: `params.persona` of each entry, without duplicates. */
+export function requiredPersonas(entries: UndoRunLogEntry[]): string[] {
+  const names = entries.map((e) => e.params.persona).filter((p): p is string => typeof p === 'string' && p !== '');
+  return [...new Set(names)];
 }
