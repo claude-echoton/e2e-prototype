@@ -24,6 +24,11 @@ Läufe: `POST /api/laeufe` (`{"szenarioId": "...", "name": "..."}`, optional `na
 Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manifest. Lauf-Status und Ereignisse liegen in `<basis.daten.pfad>/db.sqlite`
 (Default `/data`, Flyway-Migrationen beim Start), Ergebnisdateien in `<basis.daten.pfad>/runs/<lauf-id>/`. Schnittstelle zur Runtime: ADR 0001, Vertrag: `contract/`.
 
+Personas in Szenarien: `const p = await personas(browser, ['antragsteller', 'sachbearbeiter'])` deklariert die benötigten Personas
+(unbekannte scheitern sofort als Umgebungsfehler), `p.als('sachbearbeiter', async (seite) => ...)` öffnet je Aufruf einen eigenen
+Browser-Kontext. Der `storageState` je Persona liegt in `<basis.daten.pfad>/sessions/<persona>.json` und wird bis zum Ablauf
+weiterverwendet, danach folgt ein neuer Login. Beispiel: `runtime/fixtures/personas-wechsel.spec.ts`.
+
 Basis-Image: `docker build -t basis:dev .`
 
 ## Konfiguration

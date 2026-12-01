@@ -17,6 +17,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -128,7 +129,7 @@ public class LaufOrchestrator {
             Duration limit = zeitlimit();
             Path laufPfad = Path.of(datenPfad, "runs", id);
             Files.createDirectories(laufPfad);
-            Files.createDirectories(Path.of(datenPfad, "sessions"));
+            sessionsVerzeichnisAnlegen();
 
             ProcessBuilder pb = new ProcessBuilder(befehl(szenario, laufPfad, limit));
             pb.directory(Path.of(paketVerzeichnis).toAbsolutePath().toFile());
@@ -163,6 +164,17 @@ public class LaufOrchestrator {
             laufenderProzess = null;
             tokens.remove(id);
             logZaehler.remove(id);
+        }
+    }
+
+    /** Die gespeicherten Sessions der Personas darf nur der Container-Benutzer lesen. */
+    private void sessionsVerzeichnisAnlegen() throws IOException {
+        Path sessions = Path.of(datenPfad, "sessions");
+        Files.createDirectories(sessions);
+        try {
+            Files.setPosixFilePermissions(sessions, PosixFilePermissions.fromString("rwx------"));
+        } catch (UnsupportedOperationException e) {
+            LOG.warnf("Dateirechte für %s nicht setzbar", sessions);
         }
     }
 
