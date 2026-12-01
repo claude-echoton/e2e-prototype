@@ -45,4 +45,4 @@ Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-pake
   `frontend/src/app/app.spec.ts`.
 - **Seam gegen Dummy-App**: Persona-Login über die echte OIDC-Maske, Keycloak als Testcontainer.
   Beispiel: `runtime/tests/persona-login.spec.ts`.
-- Testnamen beschreiben das Verhalten auf Deutsch. Zielwert Coverage: 80 % je Teilprojekt, das Gate folgt in der CI.
+- Testnamen beschreiben das Verhalten auf Deutsch. Coverage: mindestens 80 % je Teilprojekt, erzwungen von der CI (`docs/coverage.md`).
