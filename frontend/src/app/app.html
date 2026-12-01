@@ -10,7 +10,14 @@
   } @else {
     <div class="inhalt">
       <nav aria-label="Szenarien">
-        <app-knoten [knoten]="baum()" [gewaehlt]="gewaehlt()" (wahl)="gewaehlt.set($event)" />
+        <app-knoten
+          [knoten]="baum()"
+          [gewaehlt]="gewaehlt()"
+          [laeufe]="laeufe()"
+          [startGesperrt]="startGesperrt()"
+          (wahl)="gewaehlt.set($event)"
+          (start)="starten($event)"
+        />
       </nav>
       <section aria-live="polite">
         @if (gewaehlt(); as szenario) {
@@ -19,6 +26,14 @@
             <p class="tags">Tags: {{ szenario.tags.join(', ') }}</p>
           }
           <pre class="beschreibung">{{ szenario.text }}</pre>
+          @if (startFehler()) {
+            <p role="alert">Der Lauf konnte nicht gestartet werden.</p>
+          }
+          @if (aktiverLauf(); as lauf) {
+            @if (lauf.szenarioId === szenario.id) {
+              <app-laufansicht [laufId]="lauf.id" (beendet)="laufEnde()" />
+            }
+          }
         } @else {
           <p>Szenario aus der Liste wählen.</p>
         }

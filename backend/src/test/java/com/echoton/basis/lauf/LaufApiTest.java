@@ -152,6 +152,21 @@ class LaufApiTest {
     }
 
     @Test
+    void letzterLaufJeSzenarioWirdGeliefert() {
+        starten("antrag-genehmigen");
+        String neuester = starten("antrag-genehmigen");
+        abwarten(neuester);
+
+        var antwort = auth().get("/api/laeufe/letzte").then().statusCode(200).extract().response();
+
+        java.util.List<java.util.Map<String, Object>> laeufe = antwort.path("findAll { it.szenarioId == 'antrag-genehmigen' }");
+        assertEquals(1, laeufe.size());
+        assertEquals(neuester, laeufe.get(0).get("id"));
+        assertEquals("fehlgeschlagen", laeufe.get(0).get("status"));
+        given().get("/api/laeufe/letzte").then().statusCode(401);
+    }
+
+    @Test
     void sseFuerUnbekanntenLaufIst404() {
         auth().accept("text/event-stream").get("/api/laeufe/gibt-es-nicht/ereignisse").then().statusCode(404);
     }

@@ -1,0 +1,40 @@
+<h3>Lauf: <span class="lauf-status" [attr.data-status]="verlauf().status">{{ statusText() }}</span></h3>
+
+@if (verlauf().schritte.length > 0) {
+  <ol class="schritte">
+    @for (schritt of verlauf().schritte; track $index) {
+      <li [attr.data-status]="schritt.status">
+        {{ schritt.name }}
+        @switch (schritt.status) {
+          @case ('laeuft') { <span>(läuft …)</span> }
+          @case ('ok') { <span>(ok)</span> }
+          @case ('fehler') { <span>(Fehler)</span> }
+        }
+      </li>
+    }
+  </ol>
+}
+
+@if (verlauf().status === 'fehlgeschlagen') {
+  <div class="ergebnis" role="alert">
+    @if (fehlerklasseText(); as klasse) {
+      <p class="fehlerklasse">{{ klasse }}</p>
+    }
+    @if (verlauf().fehlermeldung; as meldung) {
+      <p class="fehlermeldung">{{ meldung }}</p>
+    }
+  </div>
+} @else if (verlauf().status === 'bestanden') {
+  <p class="ergebnis">Der Lauf ist bestanden.</p>
+}
+
+@if (verbindungsfehler()) {
+  <p role="alert">Der Live-Fortschritt ist abgebrochen. Der Status in der Liste wird beim Neuladen aktualisiert.</p>
+}
+
+@if (verlauf().log.length > 0) {
+  <details>
+    <summary>Ausgabe ({{ verlauf().log.length }})</summary>
+    <pre class="log">{{ verlauf().log.join('\n') }}</pre>
+  </details>
+}

@@ -1,0 +1,56 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, InjectionToken } from '@angular/core';
+import { Observable } from 'rxjs';
+import { istBeendet, Lauf, LaufEreignis, LaufStatus } from './lauf';
+
+/** Erzeugt die EventSource, austauschbar für Tests. */
+export const EVENT_SOURCE_FACTORY = new InjectionToken<(url: string) => EventSource>('EVENT_SOURCE_FACTORY', {
+  providedIn: 'root',
+  factory: () => (url) => new EventSource(url),
+});
+
+const EREIGNIS_TYPEN = ['status', 'schritt', 'log'];
+
+@Injectable({ providedIn: 'root' })
+export class LaufService {
+  private readonly http = inject(HttpClient);
+  private readonly eventSource = inject(EVENT_SOURCE_FACTORY);
+
+  letzte(): Observable<Lauf[]> {
+    return this.http.get<Lauf[]>('/api/laeufe/letzte');
+  }
+
+  starten(szenarioId: string): Observable<Lauf> {
+    return this.http.post<Lauf>('/api/laeufe', { szenarioId });
+  }
+
+  /** Nach dem Endstatus wird die EventSource geschlossen, sonst öffnet der Browser sie erneut und spielt alles nochmal ab. */
+  ereignisse(id: string): Observable<LaufEreignis> {
+    return new Observable<LaufEreignis>((abo) => {
+      const quelle = this.eventSource(`/api/laeufe/${encodeURIComponent(id)}/ereignisse`);
+      const beenden = () => quelle.close();
+      for (const typ of EREIGNIS_TYPEN) {
+        quelle.addEventListener(typ, (e) => {
+          let daten: Record<string, unknown>;
+          try {
+            daten = JSON.parse((e as MessageEvent<string>).data) as Record<string, unknown>;
+          } catch {
+            beenden();
+            abo.error(new Error('Ungültiges Ereignis im Live-Strom'));
+            return;
+          }
+          abo.next({ typ, daten });
+          if (typ === 'status' && istBeendet(daten['status'] as LaufStatus)) {
+            beenden();
+            abo.complete();
+          }
+        });
+      }
+      quelle.onerror = () => {
+        beenden();
+        abo.error(new Error('Verbindung zum Live-Strom abgebrochen'));
+      };
+      return beenden;
+    });
+  }
+}
