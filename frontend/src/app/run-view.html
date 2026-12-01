@@ -1,0 +1,105 @@
+<h3>Lauf: <span class="run-status" [attr.data-status]="progress().status">{{ statusText() }}</span></h3>
+
+@if (progress().steps.length > 0) {
+  <ol class="steps">
+    @for (step of progress().steps; track $index) {
+      <li [attr.data-status]="step.status">
+        {{ step.name }}
+        @switch (step.status) {
+          @case ('running') { <span>(läuft …)</span> }
+          @case ('ok') { <span>(ok)</span> }
+          @case ('error') { <span>(Fehler)</span> }
+        }
+      </li>
+    }
+  </ol>
+}
+
+@if (progress().objects.length > 0) {
+  <h4>{{ mode() === 'undo' ? 'Zurückgebaute Objekte' : 'Angelegte Objekte' }}</h4>
+  <ul class="objects">
+    @for (item of progress().objects; track item.nr) {
+      <li [attr.data-status]="item.status ?? null">
+        {{ item.objectType }} {{ item.id }}
+        @if (item.status; as status) {
+          @if (status !== 'open' || mode() === 'run') {
+            <span class="undo-status">({{ undoStatusText[status] }})</span>
+          }
+        }
+        @if (item.message) {
+          <span class="undo-message">– {{ item.message }}</span>
+        }
+      </li>
+    }
+  </ul>
+}
+
+@if (undoPossible()) {
+  <div class="undo">
+    <p class="undo-notice">
+      {{ pendingObjects().length }} {{ pendingObjects().length === 1 ? 'Objekt ist' : 'Objekte sind' }} noch nicht zurückgebaut. Ein
+      Undo läuft nie automatisch.
+    </p>
+    <button type="button" class="undo-start" (click)="startUndo()">Undo starten</button>
+    @if (discardQuestion()) {
+      <span class="discard-question">
+        Die Objekte bleiben in der Umgebung, der Hinweis verschwindet.
+        <button type="button" class="discard-confirm" (click)="discard()">Wirklich verwerfen</button>
+        <button type="button" class="discard-back" (click)="discardQuestion.set(false)">Zurück</button>
+      </span>
+    } @else {
+      <button type="button" class="discard" (click)="discardQuestion.set(true)">Verwerfen</button>
+    }
+  </div>
+}
+@if (undoError(); as error) {
+  <p role="alert" class="undo-error">{{ error }}</p>
+}
+
+@if (progress().results.length > 0) {
+  <h4>Ergebnisse</h4>
+  <ul class="results">
+    @for (result of progress().results; track $index) {
+      <li [attr.data-kind]="result.kind">
+        {{ result.name }}:
+        @if (result.kind === 'link' && isWebLink(result.value)) {
+          <a [href]="result.value" target="_blank" rel="noopener noreferrer">{{ result.value }}</a>
+        } @else {
+          <code>{{ result.value }}</code>
+        }
+      </li>
+    }
+  </ul>
+}
+
+@if (progress().status === 'failed') {
+  <div class="result" role="alert">
+    @if (errorClassText(); as errorClassLabel) {
+      <p class="error-class">{{ errorClassLabel }}</p>
+    }
+    @if (progress().errorMessage; as message) {
+      <p class="error-message">{{ message }}</p>
+    }
+  </div>
+  <section class="report" aria-label="Fehlerreport">
+    <h4>Fehlerreport</h4>
+    <p class="report-notice">{{ reportNotice }}</p>
+    <p>
+      <a class="report-download" [href]="reportUrl()" download>Report herunterladen (ZIP)</a>
+      <a class="report-mail" [href]="mailto()">E-Mail mit Fehlerbeschreibung öffnen</a>
+    </p>
+  </section>
+} @else if (progress().status === 'passed') {
+  <p class="result">Der Lauf ist bestanden.</p>
+}
+
+@if (connectionError()) {
+  <p role="alert">Der Live-Fortschritt ist abgebrochen. Der Status in der Liste wird beim Neuladen aktualisiert.</p>
+}
+
+@if (progress().log.length > 0) {
+  <details>
+    <summary>Ausgabe ({{ progress().log.length }})</summary>
+    <pre class="log">{{ progress().log.join('\n') }}</pre>
+  </details>
+}

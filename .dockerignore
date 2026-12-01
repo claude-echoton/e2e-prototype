@@ -1,0 +1,9 @@
+**/node_modules
+**/target
+**/dist
+**/coverage
+**/test-results
+**/.angular
+.git
+example-package/Dockerfile
+example-package/.dockerignore

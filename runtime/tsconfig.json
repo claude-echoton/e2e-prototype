@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "declaration": true,
+    "allowJs": true,
+    "noEmit": true
+  },
+  "include": ["src", "tests", "playwright.config.ts", "../dummy-app/server.mjs"]
+}

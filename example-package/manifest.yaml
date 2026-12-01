@@ -1,0 +1,6 @@
+# Example package with an empty manifest: serves as a template and as a test package of the Basis.
+package:
+  name: beispiel
+  version: 0.1.0
+runtime: ">=0.1.0 <1.0.0"
+scenarios: []

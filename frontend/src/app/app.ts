@@ -1,0 +1,213 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
+import { RunHistory } from './history';
+import { TreeNodes } from './tree-nodes';
+import { Run, OpenUndo, RunQueue } from './run';
+import { RunService } from './run.service';
+import { RunView } from './run-view';
+import { buildTree, REVERSIBILITY_TEXT, smokeScenarios, Scenario } from './scenario';
+import { ScenarioService } from './scenario.service';
+
+@Component({
+  imports: [RunHistory, TreeNodes, RunView],
+  selector: 'app-root',
+  styleUrl: './app.css',
+  templateUrl: './app.html',
+})
+export class App {
+  private readonly service = inject(ScenarioService);
+  private readonly runService = inject(RunService);
+
+  protected readonly selected = signal<Scenario | undefined>(undefined);
+  protected readonly runs = signal<Record<string, Run>>({});
+  protected readonly activeRun = signal<Run | undefined>(undefined);
+  protected readonly startError = signal(false);
+  protected readonly queue = signal<RunQueue>({ current: null, waiting: [] });
+  protected readonly abortError = signal(false);
+  protected readonly history = signal<Run[]>([]);
+  protected readonly name = signal('');
+  protected readonly confirmation = signal<{ scenario: Scenario; dataMode: boolean } | undefined>(undefined);
+  protected readonly reversibilityText = REVERSIBILITY_TEXT;
+  protected readonly openUndo = signal<OpenUndo[]>([]);
+  protected readonly discardFor = signal<string | undefined>(undefined);
+  protected readonly discardError = signal(false);
+
+  /** Notices about the package update, e.g. a missing undo handler; if the request fails, the list stays empty. */
+  protected readonly packageWarnings = toSignal(
+    this.service.packageInfo().pipe(
+      map((packageInfo) => packageInfo.warnings),
+      catchError(() => of([] as string[])),
+    ),
+    { initialValue: [] as string[] },
+  );
+
+  private readonly state = toSignal(
+    this.service.load().pipe(
+      map((scenarios) => ({ scenarios, error: false })),
+      catchError(() => of({ scenarios: [] as Scenario[], error: true })),
+      startWith(undefined),
+    ),
+  );
+
+  protected readonly loading = computed(() => this.state() === undefined);
+  protected readonly error = computed(() => this.state()?.error ?? false);
+  protected readonly tree = computed(() => buildTree(this.state()?.scenarios ?? []));
+  protected readonly smoke = computed(() => smokeScenarios(this.state()?.scenarios ?? []).filter((s) => s.available));
+  protected readonly titles = computed(
+    () => new Map((this.state()?.scenarios ?? []).map((s) => [s.id, s.title] as const)),
+  );
+  protected readonly busy = computed(() => {
+    const q = this.queue();
+    return q.current !== null || q.waiting.length > 0;
+  });
+
+  constructor() {
+    this.loadRuns();
+    this.loadHistory();
+    this.loadOpenUndo();
+    timer(0, 3000)
+      .pipe(
+        switchMap(() => this.runService.queue().pipe(catchError(() => of(undefined)))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((q) => q && this.applyQueue(q));
+  }
+
+  protected scenarioOf(run: Run): Scenario | undefined {
+    return this.state()?.scenarios.find((s) => s.id === run.scenarioId);
+  }
+
+  /** Shows an earlier run so that its undo can be started there. */
+  protected show(scenario: Scenario, run: Run): void {
+    this.selected.set(scenario);
+    this.activeRun.set(run);
+  }
+
+  protected undoStarted(undo: Run): void {
+    this.activeRun.set(undo);
+    this.loadQueue();
+  }
+
+  protected discard(run: Run): void {
+    this.discardFor.set(undefined);
+    this.discardError.set(false);
+    this.runService.discardUndo(run.id).subscribe({
+      next: () => this.loadOpenUndo(),
+      error: () => {
+        this.discardError.set(true);
+        this.loadOpenUndo();
+      },
+    });
+  }
+
+  protected loadOpenUndo(): void {
+    this.runService.openUndo().subscribe({
+      next: (list) => this.openUndo.set(list),
+      error: () => undefined,
+    });
+  }
+
+  protected titleOf(run: Run): string {
+    return this.titles().get(run.scenarioId) ?? run.scenarioId;
+  }
+
+  protected abort(run: Run): void {
+    this.abortError.set(false);
+    this.runService.abort(run.id).subscribe({
+      next: () => this.refresh(),
+      error: () => {
+        this.abortError.set(true);
+        this.refresh();
+      },
+    });
+  }
+
+  private refresh(): void {
+    this.loadQueue();
+    this.loadRuns();
+    this.loadHistory();
+    this.loadOpenUndo();
+  }
+
+  private loadHistory(): void {
+    this.runService.history().subscribe({
+      next: (list) => this.history.set(list),
+      error: () => undefined,
+    });
+  }
+
+  protected loadQueue(): void {
+    this.runService.queue().subscribe({
+      next: (q) => this.applyQueue(q),
+      error: () => undefined,
+    });
+  }
+
+  /** A run that disappears from the queue has finished, so the tree's status list is refreshed. */
+  private applyQueue(q: RunQueue): void {
+    const ids = (snapshot: RunQueue) => [snapshot.current, ...snapshot.waiting].flatMap((r) => (r ? [r.id] : []));
+    const incomingIds = new Set(ids(q));
+    if (ids(this.queue()).some((id) => !incomingIds.has(id))) {
+      this.loadRuns();
+      this.loadHistory();
+    }
+    this.queue.set(q);
+  }
+
+  protected start(scenario: Scenario, dataMode = false): void {
+    this.selected.set(scenario);
+    this.startError.set(false);
+    if (scenario.reversibility === 'none') {
+      this.confirmation.set({ scenario, dataMode });
+      return;
+    }
+    this.confirmation.set(undefined);
+    this.launch(scenario, dataMode, false);
+  }
+
+  protected confirm(): void {
+    const pending = this.confirmation();
+    if (pending) {
+      this.confirmation.set(undefined);
+      this.launch(pending.scenario, pending.dataMode, true);
+    }
+  }
+
+  protected dismissConfirmation(): void {
+    this.confirmation.set(undefined);
+  }
+
+  private launch(scenario: Scenario, dataMode: boolean, confirmed: boolean): void {
+    this.runService.start(scenario.id, this.name(), dataMode, confirmed).subscribe({
+      next: (run) => {
+        this.loadHistory();
+        this.activeRun.set(run);
+        this.runs.update((l) => ({ ...l, [run.scenarioId]: run }));
+        this.loadQueue();
+      },
+      error: () => this.startError.set(true),
+    });
+  }
+
+  protected runFinished(): void {
+    this.refresh();
+  }
+
+  protected loadRuns(): void {
+    this.runService.latest().subscribe({
+      next: (list) =>
+        this.runs.update((current) => {
+          const updated = { ...current };
+          for (const run of list) {
+            const existing = updated[run.scenarioId];
+            if (!existing || existing.createdAt <= run.createdAt) {
+              updated[run.scenarioId] = run;
+            }
+          }
+          return updated;
+        }),
+      error: () => undefined,
+    });
+  }
+}

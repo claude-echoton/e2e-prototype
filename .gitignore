@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+coverage/
+test-results/
+playwright-report/
+.angular/
+.DS_Store
+.quinoa/
+.idea
