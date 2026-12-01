@@ -36,8 +36,18 @@
         <section class="main" aria-live="polite">
           @if (selected(); as scenario) {
             <article class="details">
-              <h2>{{ scenario.title }}</h2>
-              <p class="path">{{ scenario.path.slice(0, -1).join(' › ') }}</p>
+              <header class="title-row">
+                <h2>{{ scenario.title }}</h2>
+                @if (scenario.tags.includes('smoke')) {
+                  <mat-chip class="badge smoke-chip" title="Smoke-Lauf, empfohlen als erster Lauf">Smoke</mat-chip>
+                }
+              </header>
+              <p class="path">
+                {{ scenario.path.slice(0, -1).join(' › ') }}
+                <mat-chip class="badge reversibility" [attr.data-reversibility]="scenario.reversibility">
+                  <span class="visually-hidden">Rückbau: </span>{{ reversibilityText[scenario.reversibility] }}
+                </mat-chip>
+              </p>
               <p class="chips">
                 @if (scenario.status === 'draft') {
                   <mat-chip class="badge draft">Entwurf</mat-chip>
@@ -48,17 +58,11 @@
                 @if (!scenario.available) {
                   <mat-chip class="badge unavailable-badge unavailable" role="status">nicht verfügbar: {{ scenario.unavailableReason }}</mat-chip>
                 }
-                @if (scenario.tags.includes('smoke')) {
-                  <span class="smoke">Smoke-Lauf, empfohlen als erster Lauf</span>
-                }
               </p>
               @if (scenario.tags.length > 0) {
                 <p class="tags">Tags: {{ scenario.tags.join(', ') }}</p>
               }
               <pre class="description">{{ scenario.text }}</pre>
-              <p class="reversibility-detail">
-                Rückbau: <span class="reversibility" [attr.data-reversibility]="scenario.reversibility">{{ reversibilityText[scenario.reversibility] }}</span>
-              </p>
               @if (runs()[scenario.id]; as last) {
                 <p class="run-info" [class]="'run-info status-' + last.status" [attr.data-status]="last.status">
                   {{ statusText[last.status] }}{{ last.dataMode ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ last.createdAt | date: 'dd.MM.yyyy HH:mm' }}
@@ -67,9 +71,9 @@
                 <p class="run-info">noch nicht gelaufen</p>
               }
               <div class="actions">
-                <mat-form-field class="start-name" subscriptSizing="dynamic">
-                  <mat-label>Name (optional)</mat-label>
-                  <input matInput type="text" name="name" maxlength="100" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+                <mat-form-field class="start-name" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Name des Laufs (optional)</mat-label>
+                  <input matInput type="text" name="name" maxlength="100" autocomplete="off" placeholder="z. B. Release 1.4" [value]="name()" (input)="name.set($any($event.target).value)" />
                 </mat-form-field>
                 <button
                   type="button"

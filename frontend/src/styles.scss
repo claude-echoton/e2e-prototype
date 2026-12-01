@@ -13,6 +13,7 @@ html {
   /* Colours without a matching --mat-sys-* token. */
   --color-success: #1e7d3a;
   --color-warning: #8a5100;
+  --color-success-container: #c8f0d2;
   --color-warning-container: #ffddb8;
   --color-on-warning-container: #2b1700;
   --color-warning-border: #e6c28f;
@@ -49,6 +50,22 @@ mat-icon.material-symbols-outlined {
 .badge.outdated, .badge.unavailable-badge {
   --mat-chip-elevated-container-color: var(--mat-sys-error-container);
   --mat-chip-label-text-color: var(--mat-sys-on-error-container);
+}
+
+.badge.smoke-chip {
+  --mat-chip-elevated-container-color: var(--mat-sys-secondary-container);
+  --mat-chip-label-text-color: var(--mat-sys-on-secondary-container);
+}
+.badge.reversibility {
+  --mat-chip-elevated-container-color: var(--color-success-container);
+  --mat-chip-label-text-color: var(--color-success);
+}
+.badge.reversibility[data-reversibility='none'] {
+  --mat-chip-elevated-container-color: var(--mat-sys-error-container);
+  --mat-chip-label-text-color: var(--mat-sys-on-error-container);
+}
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 
 .mat-mdc-tab-group { flex: 1; min-height: 0; }

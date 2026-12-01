@@ -69,7 +69,7 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     selectScenarioAt(fixture, 0);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.badge')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.badge:not(.reversibility):not(.smoke-chip)')).toBeNull();
   });
 
   it('warns about a missing undo handler', async () => {
@@ -615,7 +615,7 @@ describe('App', () => {
 
       const texts = [0, 1, 2, 3].map((i) => {
         selectScenarioAt(fixture, i);
-        return dom.querySelector('.reversibility')?.textContent?.trim();
+        return dom.querySelector('.reversibility')?.textContent?.replace('Rückbau:', '').trim();
       });
       expect(texts).toEqual(['vollständig rückbaubar', 'teilweise rückbaubar', 'nicht rückbaubar', 'vollständig rückbaubar']);
     });
@@ -630,7 +630,7 @@ describe('App', () => {
       expect(Array.from(recommendation.querySelectorAll('li')).map((l) => l.textContent?.replace('Starten', '').trim())).toEqual(['Antrag anlegen']);
       await openTabByLabel(fixture, 'Szenarien');
       selectScenarioAt(fixture, 0);
-      expect(dom.querySelector('article.details .smoke')?.textContent).toContain('Smoke-Lauf');
+      expect(dom.querySelector('article.details .smoke-chip')?.getAttribute('title')).toContain('Smoke-Lauf');
       await openTabByLabel(fixture, 'Hinweise');
       (dom.querySelector('.smoke-recommendation button.smoke-start') as HTMLButtonElement).click();
       expect(http.expectOne('/api/runs').request.body).toEqual({ scenarioId: 'a' });
