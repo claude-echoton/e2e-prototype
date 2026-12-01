@@ -1,3 +1,11 @@
+export type Reversibilitaet = 'vollstaendig' | 'teilweise' | 'nicht-moeglich';
+
+export const REVERSIBILITAET_TEXT: Record<Reversibilitaet, string> = {
+  vollstaendig: 'vollständig rückbaubar',
+  teilweise: 'teilweise rückbaubar',
+  'nicht-moeglich': 'nicht rückbaubar',
+};
+
 export interface Szenario {
   id: string;
   titel: string;
@@ -5,6 +13,9 @@ export interface Szenario {
   tags: string[];
   text: string;
   datenModus: boolean;
+  reversibilitaet: Reversibilitaet;
+  verfuegbar: boolean;
+  nichtVerfuegbarGrund: string | null;
   status: 'released' | 'draft';
   /** Der Szenariotext weicht vom Hash im Manifest ab: Der Code stammt aus einer älteren Textversion. */
   veraltet: boolean;
@@ -16,6 +27,10 @@ export interface PaketInfo {
   runtime: string;
   runtimeVersion: string;
   warnungen: string[];
+}
+
+export function smokeSzenarien(szenarien: Szenario[]): Szenario[] {
+  return szenarien.filter((s) => s.tags.includes('smoke'));
 }
 
 export interface BaumKnoten {

@@ -57,7 +57,7 @@ describe('Historie in der App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     http.expectOne('/api/szenarien').flush([
-      { id: 'a', titel: 'Antrag anlegen', pfad: ['X', 'Y', 'Antrag anlegen'], tags: [], text: 't' },
+      { id: 'a', titel: 'Antrag anlegen', pfad: ['X', 'Y', 'Antrag anlegen'], tags: [], text: 't', datenModus: false, reversibilitaet: 'vollstaendig', verfuegbar: true, nichtVerfuegbarGrund: null },
     ]);
     http.expectOne('/api/laeufe/historie').flush([lauf('alt')]);
     await fixture.whenStable();

@@ -52,7 +52,11 @@ public class PaketHolder {
         }
         LOG.infof("Testpaket geladen: %s %s (Runtime %s), %d Szenarien", paket.name(), paket.version(), runtimeVersion,
                 paket.szenarien().size());
-        undoWarnungen().forEach(w -> LOG.warn("Paket-Update: " + w));
+        try {
+            undoWarnungen().forEach(w -> LOG.warn("Paket-Update: " + w));
+        } catch (RuntimeException e) {
+            LOG.warn("Undo-Handler konnten nicht geprüft werden: " + e.getMessage());
+        }
     }
 
     private String runtimeVersionLesen(Path datei) {

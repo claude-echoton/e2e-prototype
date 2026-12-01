@@ -5,8 +5,8 @@ import { App } from './app';
 import { FakeEventSource, fakeEventSourceBereitstellen } from './testen';
 
 const szenarien = [
-  { id: 'a', titel: 'Antrag anlegen', pfad: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.', datenModus: true, status: 'released', veraltet: false },
-  { id: 'b', titel: 'Antrag genehmigen', pfad: ['Anträge', 'Bearbeitung', 'Antrag genehmigen'], tags: [], text: 'Der Sachbearbeiter genehmigt.', datenModus: false, status: 'released', veraltet: false },
+  { id: 'a', titel: 'Antrag anlegen', pfad: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.', datenModus: true, reversibilitaet: 'vollstaendig', verfuegbar: true, nichtVerfuegbarGrund: null, status: 'released', veraltet: false },
+  { id: 'b', titel: 'Antrag genehmigen', pfad: ['Anträge', 'Bearbeitung', 'Antrag genehmigen'], tags: [], text: 'Der Sachbearbeiter genehmigt.', datenModus: false, reversibilitaet: 'teilweise', verfuegbar: true, nichtVerfuegbarGrund: null, status: 'released', veraltet: false },
 ];
 
 describe('App', () => {
@@ -455,6 +455,119 @@ describe('App', () => {
       const fertig = await mitOffenemUndo();
       const dom2 = anzeigen(fertig, 'zurueckgebaut');
       expect(dom2.querySelector('.undo-starten')).toBeNull();
+    });
+  });
+
+  describe('Reversibilität, Smoke-Empfehlung und Verfügbarkeit', () => {
+    const weitere = [
+      { ...szenarien[0], id: 'u', titel: 'Unwiderruflich', tags: [], pfad: ['Technik', 'Unwiderruflich'], reversibilitaet: 'nicht-moeglich' },
+      { ...szenarien[0], id: 'db', titel: 'Mit DB', tags: ['smoke'], pfad: ['Technik', 'Mit DB'], verfuegbar: false, nichtVerfuegbarGrund: 'Kein Zugang zur Kunden-DB konfiguriert' },
+    ];
+
+    async function mitWeiteren() {
+      const fixture = starten();
+      http.expectOne('/api/szenarien').flush([...szenarien, ...weitere]);
+      http.expectOne('/api/laeufe/letzte').flush([]);
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('zeigt die Reversibilität jedes Szenarios', async () => {
+      const dom = (await mitWeiteren()).nativeElement as HTMLElement;
+
+      const texte = Array.from(dom.querySelectorAll('.reversibilitaet')).map((e) => e.textContent?.trim());
+      expect(texte).toEqual(['vollständig rückbaubar', 'teilweise rückbaubar', 'nicht rückbaubar', 'vollständig rückbaubar']);
+    });
+
+    it('empfiehlt verfügbare Smoke-Szenarien als ersten Lauf und startet sie', async () => {
+      const fixture = await mitWeiteren();
+      const dom = fixture.nativeElement as HTMLElement;
+
+      const empfehlung = dom.querySelector('.smoke-empfehlung') as HTMLElement;
+      expect(empfehlung.textContent).toContain('Empfohlener erster Lauf');
+      expect(Array.from(empfehlung.querySelectorAll('li')).map((l) => l.textContent?.replace('Starten', '').trim())).toEqual(['Antrag anlegen']);
+      expect(dom.querySelector('button.szenario + .reversibilitaet + .smoke')?.textContent).toContain('Smoke-Lauf');
+      (empfehlung.querySelector('button.smoke-start') as HTMLButtonElement).click();
+      expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a' });
+      http.match('/api/laeufe/warteschlange');
+    });
+
+    it('zeigt keine Smoke-Empfehlung, wenn kein Smoke-Szenario verfügbar ist', async () => {
+      const fixture = starten();
+      http.expectOne('/api/szenarien').flush([weitere[1]]);
+      http.expectOne('/api/laeufe/letzte').flush([]);
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.smoke-empfehlung')).toBeNull();
+    });
+
+    it('markiert nicht verfügbare Szenarien und sperrt ihre Start-Buttons', async () => {
+      const fixture = await mitWeiteren();
+      const dom = fixture.nativeElement as HTMLElement;
+
+      expect(dom.querySelector('.nicht-verfuegbar')?.textContent).toContain('Kein Zugang zur Kunden-DB konfiguriert');
+      const start = Array.from(dom.querySelectorAll('button.start')) as HTMLButtonElement[];
+      expect(start.map((b) => b.disabled)).toEqual([false, false, false, true]);
+      const daten = Array.from(dom.querySelectorAll('button.daten-start')) as HTMLButtonElement[];
+      expect(daten.map((b) => b.disabled)).toEqual([false, false, true]);
+      (dom.querySelectorAll('button.szenario')[3] as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(dom.querySelector('section[aria-live=polite] .nicht-verfuegbar')?.textContent).toContain('Nicht verfügbar');
+    });
+
+    it('verlangt bei nicht möglichem Undo eine Bestätigung vor dem Start', async () => {
+      const fixture = await mitWeiteren();
+      const dom = fixture.nativeElement as HTMLElement;
+
+      (dom.querySelectorAll('button.start')[2] as HTMLButtonElement).click();
+      fixture.detectChanges();
+      http.expectNone('/api/laeufe');
+      expect(dom.querySelector('.bestaetigung')?.textContent).toContain('nicht rückbaubar');
+
+      (dom.querySelector('.bestaetigung .bestaetigen') as HTMLButtonElement).click();
+      const start = http.expectOne('/api/laeufe');
+      expect(start.request.body).toEqual({ szenarioId: 'u', bestaetigt: true });
+      start.flush(lauf('eins', 'u', 'wartend'));
+      http.match('/api/laeufe/warteschlange');
+      fixture.detectChanges();
+      expect(dom.querySelector('.bestaetigung')).toBeNull();
+    });
+
+    it('zeigt die Bestätigung nur beim betroffenen Szenario', async () => {
+      const fixture = await mitWeiteren();
+      const dom = fixture.nativeElement as HTMLElement;
+
+      (dom.querySelectorAll('button.start')[2] as HTMLButtonElement).click();
+      (dom.querySelectorAll('button.szenario')[0] as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dom.querySelector('.bestaetigung')).toBeNull();
+    });
+
+    it('startet nicht, wenn die Bestätigung verworfen wird', async () => {
+      const fixture = await mitWeiteren();
+      const dom = fixture.nativeElement as HTMLElement;
+
+      (dom.querySelectorAll('button.start')[2] as HTMLButtonElement).click();
+      fixture.detectChanges();
+      (dom.querySelector('.bestaetigung .verwerfen') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      http.expectNone('/api/laeufe');
+      expect(dom.querySelector('.bestaetigung')).toBeNull();
+    });
+
+    it('ignoriert eine Bestätigung, wenn nichts offen ist', async () => {
+      const fixture = await mitWeiteren();
+      (fixture.componentInstance as unknown as { bestaetigen(): void }).bestaetigen();
+
+      http.expectNone('/api/laeufe');
     });
   });
 });

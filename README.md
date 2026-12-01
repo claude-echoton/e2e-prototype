@@ -24,7 +24,7 @@ Paketverwaltung und Update-Sicherheit (`docs/betrieb.md`, Abschnitt "Image-Updat
   Die Runtime-Version liest das Backend aus `package.json` der Runtime (`basis.runtime.package-json`, im Image `/opt/basis/runtime/package.json`).
 - `status` je Szenario: `released` (Default) oder `draft`. Die UI und `POST /api/laeufe` kennen `draft` nur bei `draftSichtbar: true`.
 - `textHash` je Szenario (optional, in Anführungszeichen): Hash der Textversion, aus der der Code entstand (die ersten 12 Zeichen oder der volle SHA-256 des
-  Szenariotexts, Hex). Weicht er vom aktuellen Text ab, liefert `GET /api/szenarien` `veraltet: true` und die UI zeigt "Code veraltet". Der Lauf ist weiter möglich.
+  Szenariotexts als Hex, über die Bytes der Datei: Zeilenenden und Leerzeichen zählen). Weicht er vom aktuellen Text ab, liefert `GET /api/szenarien` `veraltet: true` und die UI zeigt "Code veraltet". Der Lauf ist weiter möglich.
 - `GET /api/paket` liefert Name, Version, Runtime-Spanne und `warnungen`. Fehlt im Paket ein Undo-Handler, den offene Protokolle referenzieren, steht dort
   eine Warnung, und der Start loggt sie (`WARN`). Die UI zeigt sie oben an.
 
@@ -74,7 +74,15 @@ Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-pake
   Der Healthcheck im Image liest die Env-Variablen, bei Secrets-Betrieb muss er angepasst werden.
 - Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`, Default `/opt/package`).
   Ein ungültiges Manifest bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`,
-  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`, `zeitlimitMinuten`, `status`, `textHash`; Pflicht im Manifest: `runtime`.
+  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`, `zeitlimitMinuten`, `status`, `textHash`,
+  `reversibilitaet` (`vollstaendig`, `teilweise`, `nicht-moeglich`, Default `nicht-moeglich`) und `voraussetzungen`
+  (`personas`: Namen, `stammdaten`: Namen, `datenbank`: true/false). Bei `nicht-moeglich` verlangt der Start in der UI eine
+  Bestätigung, die API antwortet ohne `"bestaetigt": true` mit `409`. Vor dem Start des Testprozesses prüft das Backend
+  Personas gegen `personas` und Stammdaten gegen `stammdaten` der Instanzkonfiguration. Fehlt etwas, endet der Lauf als
+  Umgebungsfehler "Voraussetzung nicht erfüllt: …", ohne dass Daten angelegt werden. Szenarien mit `datenbank: true` sind ohne
+  `datenbankZugang: true` in der Konfiguration "nicht verfügbar" (`GET /api/szenarien`: `verfuegbar`, `nichtVerfuegbarGrund`)
+  und nicht startbar (`409`). Szenarien mit Tag `smoke` empfiehlt die UI als ersten Lauf.
+  Pflicht im Manifest: `runtime`.
 
 ## Test-Konventionen (TDD)
 

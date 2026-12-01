@@ -10,11 +10,18 @@
         >
           {{ szenario.titel }}
         </button>
+        <span class="reversibilitaet" [attr.data-reversibilitaet]="szenario.reversibilitaet">{{ reversibilitaetText[szenario.reversibilitaet] }}</span>
         @if (szenario.status === 'draft') {
           <span class="markierung draft">Entwurf</span>
         }
         @if (szenario.veraltet) {
           <span class="markierung veraltet" title="Der Szenariotext hat sich seit der Erstellung des Codes geändert">Code veraltet</span>
+        }
+        @if (szenario.tags.includes('smoke')) {
+          <span class="smoke">Smoke-Lauf, empfohlen als erster Lauf</span>
+        }
+        @if (!szenario.verfuegbar) {
+          <span class="nicht-verfuegbar">nicht verfügbar: {{ szenario.nichtVerfuegbarGrund }}</span>
         }
         @if (laeufe()[szenario.id]; as lauf) {
           <span class="lauf-info" [attr.data-status]="lauf.status">
@@ -23,13 +30,14 @@
         } @else {
           <span class="lauf-info">noch nicht gelaufen</span>
         }
-        <button type="button" class="start" [attr.aria-label]="'Szenario starten: ' + szenario.titel" (click)="start.emit(szenario)">
+        <button type="button" class="start" [disabled]="!szenario.verfuegbar" [attr.aria-label]="'Szenario starten: ' + szenario.titel" (click)="start.emit(szenario)">
           Starten
         </button>
         @if (szenario.datenModus) {
           <button
             type="button"
             class="daten-start"
+            [disabled]="!szenario.verfuegbar"
             [attr.aria-label]="'Szenario im Daten-Modus starten: ' + szenario.titel"
             (click)="datenStart.emit(szenario)"
           >

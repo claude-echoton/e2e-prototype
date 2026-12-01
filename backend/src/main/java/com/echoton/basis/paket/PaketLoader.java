@@ -60,8 +60,9 @@ public class PaketLoader {
             String text = szenariotext(verzeichnis, textPfad, ort);
             String textHash = textHash(knoten.path("textHash"), ort);
             boolean veraltet = textHash != null && !Textversion.hash(text).startsWith(textHash);
-            szenarien.add(new Szenario(id, titel, pfad, tags, text, spec, zeitlimit, datenModus, status, textHash,
-                    veraltet));
+            szenarien.add(new Szenario(id, titel, pfad, tags, text, spec, zeitlimit, datenModus,
+                    reversibilitaet(knoten.path("reversibilitaet"), ort),
+                    voraussetzungen(knoten.path("voraussetzungen"), ort), status, textHash, veraltet));
         }
         return new Testpaket(name, version, runtime, List.copyOf(szenarien));
     }
@@ -103,6 +104,34 @@ public class PaketLoader {
                     + ": textHash muss ein Hex-Hash des Szenariotexts sein (12 bis 64 Zeichen, in Anführungszeichen)");
         }
         return wert;
+    }
+
+    private Reversibilitaet reversibilitaet(JsonNode knoten, String ort) {
+        if (knoten.isMissingNode() || knoten.isNull()) {
+            return Reversibilitaet.NICHT_MOEGLICH;
+        }
+        Reversibilitaet wert = knoten.isTextual() ? Reversibilitaet.von(knoten.asText()) : null;
+        if (wert == null) {
+            throw new PaketFehler("Manifest ungültig: " + ort
+                    + ": reversibilitaet muss vollstaendig, teilweise oder nicht-moeglich sein");
+        }
+        return wert;
+    }
+
+    private Voraussetzungen voraussetzungen(JsonNode knoten, String ort) {
+        if (knoten.isMissingNode() || knoten.isNull()) {
+            return Voraussetzungen.KEINE;
+        }
+        if (!knoten.isObject()) {
+            throw new PaketFehler("Manifest ungültig: " + ort + ": voraussetzungen muss eine Map sein");
+        }
+        JsonNode datenbank = knoten.path("datenbank");
+        if (!datenbank.isMissingNode() && !datenbank.isNull() && !datenbank.isBoolean()) {
+            throw new PaketFehler("Manifest ungültig: " + ort + ": voraussetzungen.datenbank muss true oder false sein");
+        }
+        return new Voraussetzungen(textListe(knoten.path("personas"), ort + ": voraussetzungen.personas", false),
+                textListe(knoten.path("stammdaten"), ort + ": voraussetzungen.stammdaten", false),
+                datenbank.asBoolean(false));
     }
 
     private boolean datenModus(JsonNode knoten, String ort) {

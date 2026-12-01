@@ -36,13 +36,38 @@ class SzenarioApiTest {
             .when().get("/api/szenarien")
             .then()
             .statusCode(200)
-            .body("", hasSize(13))
+            .body("", hasSize(20))
             .body("[0].id", equalTo("antrag-anlegen"))
             .body("[0].titel", equalTo("Antrag anlegen"))
             .body("[0].pfad", contains("Anträge", "Erfassung", "Antrag anlegen"))
             .body("[0].tags", contains("smoke"))
             .body("[0].text", equalTo("Der Antragsteller legt einen neuen Antrag an.\n"))
+            .body("[0].reversibilitaet", equalTo("vollstaendig"))
+            .body("[0].verfuegbar", equalTo(true))
+            .body("[0].nichtVerfuegbarGrund", org.hamcrest.Matchers.nullValue())
             .body("[1].tags", empty());
+    }
+
+    @Test
+    void szenarienZeigenReversibilitaetUndVoraussetzungen() {
+        var r = given().auth().preemptive().basic("tester", "geheim-basic")
+            .when().get("/api/szenarien").then().statusCode(200);
+        r.body("find { it.id == 'unwiderruflich' }.reversibilitaet", equalTo("nicht-moeglich"))
+            .body("find { it.id == 'ohne-angabe' }.reversibilitaet", equalTo("nicht-moeglich"))
+            .body("find { it.id == 'teilweise' }.reversibilitaet", equalTo("teilweise"))
+            .body("find { it.id == 'persona-fehlt' }.voraussetzungen.personas", contains("antragsteller", "sachbearbeiter"))
+            .body("find { it.id == 'stammdatum-fehlt' }.voraussetzungen.stammdaten", contains("kundenstamm", "mandant-x"));
+    }
+
+    @Test
+    void szenarioMitDbVoraussetzungIstOhneDbZugangNichtVerfuegbar() {
+        given().auth().preemptive().basic("tester", "geheim-basic")
+            .when().get("/api/szenarien")
+            .then().statusCode(200)
+            .body("find { it.id == 'mit-db' }.verfuegbar", equalTo(false))
+            .body("find { it.id == 'mit-db' }.nichtVerfuegbarGrund", equalTo("Kein Zugang zur Kunden-DB konfiguriert"))
+            .body("find { it.id == 'mit-db' }.voraussetzungen.datenbank", equalTo(true))
+            .body("findAll { it.verfuegbar == false }", hasSize(1));
     }
 
     @Test

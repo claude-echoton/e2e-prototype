@@ -89,8 +89,8 @@ class PaketApiTest {
 
     @Test
     void draftLaesstSichtbarStarten() {
-        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"entwurf\"}")
+        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"entwurf\",\"bestaetigt\":true}")
                 .post("/api/laeufe").then().statusCode(202);
-        auth().get("/api/szenarien").then().body("", hasSize(13));
+        auth().get("/api/szenarien").then().body("", hasSize(20));
     }
 }

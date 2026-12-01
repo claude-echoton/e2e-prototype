@@ -15,7 +15,6 @@ public final class Versionsspanne {
     private static final Pattern VERGLEICH = Pattern
             .compile("\\s*(>=|<=|>|<|=|\\^|~)?\\s*(\\d+)\\.(\\d+)\\.(\\d+)\\s*,?");
 
-    /** Eine Version im Format major.minor.patch. */
     public record Version(int major, int minor, int patch) implements Comparable<Version> {
 
         public static Version parse(String text) {
@@ -62,7 +61,6 @@ public final class Versionsspanne {
         this.alternativen = alternativen;
     }
 
-    /** @throws IllegalArgumentException wenn die Spanne nicht lesbar ist */
     public static Versionsspanne parse(String text) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("leer");

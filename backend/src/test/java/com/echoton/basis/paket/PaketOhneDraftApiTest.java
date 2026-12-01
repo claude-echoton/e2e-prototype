@@ -32,7 +32,7 @@ class PaketOhneDraftApiTest {
     @Test
     void draftSzenarienSindVerborgen() {
         auth().get("/api/szenarien").then().statusCode(200)
-                .body("", hasSize(12))
+                .body("", hasSize(19))
                 .body("id", not(hasItem("entwurf")))
                 .body("[0].status", equalTo("released"));
     }

@@ -8,7 +8,6 @@ import java.util.HexFormat;
 /** Hash eines Szenariotexts: Grundlage der Szenario-Version und der Erkennung veralteten Codes. */
 public final class Textversion {
 
-    /** Länge des Kurzhashs in Hex-Zeichen. */
     public static final int KURZ = 12;
 
     private Textversion() {

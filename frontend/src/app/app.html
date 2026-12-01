@@ -30,6 +30,20 @@
           (datenStart)="starten($event, true)"
         />
       </nav>
+      @if (smoke().length > 0) {
+        <section class="smoke-empfehlung" aria-label="Empfohlener erster Lauf">
+          <h3>Empfohlener erster Lauf: Smoke-Lauf</h3>
+          <p>Prüft Login, Personas und Stammdaten, bevor fachlich getestet wird.</p>
+          <ul>
+            @for (s of smoke(); track s.id) {
+              <li>
+                {{ s.titel }}
+                <button type="button" class="smoke-start" [attr.aria-label]="'Smoke-Lauf starten: ' + s.titel" (click)="starten(s)">Starten</button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
       <section class="start-name">
         <label>
           Name (optional)
@@ -99,6 +113,21 @@
             <p class="tags">Tags: {{ szenario.tags.join(', ') }}</p>
           }
           <pre class="beschreibung">{{ szenario.text }}</pre>
+          @if (bestaetigung(); as offen) {
+            @if (offen.szenario.id === szenario.id) {
+            <div class="bestaetigung" role="alertdialog" aria-label="Start bestätigen">
+              <p>
+                Dieses Szenario ist nicht rückbaubar: Die angelegten Daten bleiben nach dem Lauf in der Umgebung bestehen.
+              </p>
+              <button type="button" class="bestaetigen" (click)="bestaetigen()">Trotzdem starten</button>
+              <button type="button" class="verwerfen" (click)="bestaetigungVerwerfen()">Nicht starten</button>
+            </div>
+            }
+          }
+          <p class="reversibilitaet-detail">Rückbau: {{ reversibilitaetText[szenario.reversibilitaet] }}</p>
+          @if (!szenario.verfuegbar) {
+            <p class="nicht-verfuegbar" role="status">Nicht verfügbar: {{ szenario.nichtVerfuegbarGrund }}</p>
+          }
           @if (startFehler()) {
             <p role="alert">Der Lauf konnte nicht gestartet werden.</p>
           }

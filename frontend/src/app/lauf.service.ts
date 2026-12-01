@@ -55,12 +55,13 @@ export class LaufService {
     return this.http.post<{ verworfen: number }>(`/api/laeufe/${encodeURIComponent(id)}/undo/verwerfen`, null);
   }
 
-  starten(szenarioId: string, name?: string, datenModus = false): Observable<Lauf> {
+  starten(szenarioId: string, name?: string, datenModus = false, bestaetigt = false): Observable<Lauf> {
     const wer = name?.trim();
     return this.http.post<Lauf>('/api/laeufe', {
       szenarioId,
       ...(wer ? { name: wer } : {}),
       ...(datenModus ? { datenModus } : {}),
+      ...(bestaetigt ? { bestaetigt } : {}),
     });
   }
 

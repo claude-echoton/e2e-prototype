@@ -5,6 +5,7 @@ runtime: ">=0.1.0 <1.0.0"
 szenarien:
   - id: antrag-anlegen
     titel: Antrag anlegen
+    reversibilitaet: vollstaendig
     pfad: [Anträge, Erfassung, Antrag anlegen]
     tags: [smoke]
     text: texte/antrag-anlegen.md
@@ -12,60 +13,121 @@ szenarien:
     textHash: 3bab04333899
   - id: antrag-genehmigen
     titel: Antrag genehmigen
+    reversibilitaet: vollstaendig
     pfad: [Anträge, Bearbeitung, Antrag genehmigen]
     text: texte/antrag-genehmigen.md
     spec: specs/antrag-genehmigen.spec.ts
     textHash: aaaaaaaaaaaa
   - id: umgebung
     titel: Umgebung prüfen
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Umgebung prüfen]
     text: texte/antrag-anlegen.md
     spec: specs/umgebung.spec.ts
   - id: absturz
     titel: Absturz
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Absturz]
     text: texte/antrag-anlegen.md
     spec: specs/absturz.spec.ts
   - id: haengt
     titel: Hängt
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Hängt]
     text: texte/antrag-anlegen.md
     spec: specs/haengt.spec.ts
   - id: langsam
     titel: Langsam
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Langsam]
     text: texte/antrag-anlegen.md
     spec: specs/langsam.spec.ts
   - id: loopback
     titel: Loopback
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Loopback]
     text: texte/antrag-anlegen.md
     spec: specs/loopback.spec.ts
   - id: undo
     titel: Undo registrieren
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Undo registrieren]
     text: texte/antrag-anlegen.md
     spec: specs/undo.spec.ts
   - id: protokoll
     titel: Protokollverletzung
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Protokollverletzung]
     text: texte/antrag-anlegen.md
     spec: specs/protokoll.spec.ts
   - id: ohne-code
     titel: Ohne Code
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Ohne Code]
     text: texte/antrag-anlegen.md
   - id: daten
     titel: Daten anlegen
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Daten anlegen]
     text: texte/antrag-anlegen.md
     spec: specs/daten.spec.ts
   - id: ohne-daten-modus
     titel: Ohne Daten-Modus
+    reversibilitaet: vollstaendig
     pfad: [Technik, Lauf, Ohne Daten-Modus]
     text: texte/antrag-anlegen.md
     spec: specs/daten.spec.ts
     datenModus: false
+  - id: unwiderruflich
+    titel: Unwiderruflich
+    pfad: [Technik, Lauf, Unwiderruflich]
+    reversibilitaet: nicht-moeglich
+    text: texte/antrag-anlegen.md
+    spec: specs/antrag-anlegen.spec.ts
+  - id: ohne-angabe
+    titel: Ohne Reversibilität
+    pfad: [Technik, Lauf, Ohne Reversibilität]
+    text: texte/antrag-anlegen.md
+    spec: specs/antrag-anlegen.spec.ts
+  - id: teilweise
+    titel: Teilweise rückbaubar
+    pfad: [Technik, Lauf, Teilweise]
+    reversibilitaet: teilweise
+    text: texte/antrag-anlegen.md
+    spec: specs/antrag-anlegen.spec.ts
+  - id: persona-fehlt
+    titel: Persona fehlt
+    pfad: [Technik, Voraussetzung, Persona fehlt]
+    reversibilitaet: vollstaendig
+    voraussetzungen:
+      personas: [antragsteller, sachbearbeiter]
+    text: texte/antrag-anlegen.md
+    spec: specs/voraussetzung.spec.ts
+  - id: stammdatum-fehlt
+    titel: Stammdatum fehlt
+    pfad: [Technik, Voraussetzung, Stammdatum fehlt]
+    reversibilitaet: vollstaendig
+    voraussetzungen:
+      stammdaten: [kundenstamm, mandant-x]
+    text: texte/antrag-anlegen.md
+    spec: specs/voraussetzung.spec.ts
+  - id: voraussetzung-erfuellt
+    titel: Voraussetzung erfüllt
+    pfad: [Technik, Voraussetzung, Erfüllt]
+    reversibilitaet: vollstaendig
+    voraussetzungen:
+      personas: [antragsteller]
+      stammdaten: [kundenstamm]
+    text: texte/antrag-anlegen.md
+    spec: specs/antrag-anlegen.spec.ts
+  - id: mit-db
+    titel: Mit DB-Voraussetzung
+    pfad: [Technik, Voraussetzung, Mit DB]
+    reversibilitaet: vollstaendig
+    voraussetzungen:
+      datenbank: true
+    text: texte/antrag-anlegen.md
+    spec: specs/antrag-anlegen.spec.ts
   - id: entwurf
     titel: Entwurf
     pfad: [Technik, Lauf, Entwurf]

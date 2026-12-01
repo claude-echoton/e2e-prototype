@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import { Lauf, STATUS_TEXT } from './lauf';
-import { BaumKnoten, Szenario } from './szenario';
+import { BaumKnoten, REVERSIBILITAET_TEXT, Szenario } from './szenario';
 
 @Component({
   imports: [DatePipe],
@@ -10,6 +10,7 @@ import { BaumKnoten, Szenario } from './szenario';
 })
 export class Knoten {
   protected readonly statusText = STATUS_TEXT;
+  protected readonly reversibilitaetText = REVERSIBILITAET_TEXT;
 
   readonly knoten = input.required<BaumKnoten[]>();
   readonly gewaehlt = input<Szenario | undefined>();
