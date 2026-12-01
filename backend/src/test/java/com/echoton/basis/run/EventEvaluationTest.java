@@ -26,7 +26,7 @@ class EventEvaluationTest {
 
     @Test
     void contractFixtureContainsOnlyValidEventsAndEndsWithAssertion() throws IOException {
-        List<String> lines = Files.readAllLines(Path.of(CONTRACT + "reporter-ereignisse.jsonl"));
+        List<String> lines = Files.readAllLines(Path.of(CONTRACT + "reporter-events.jsonl"));
 
         List<RuntimeEvent> events = lines.stream().map(EventEvaluationTest::event).toList();
 
@@ -41,14 +41,14 @@ class EventEvaluationTest {
 
     @Test
     void contractFixtureOfLoopbackBodyIsValid() throws IOException {
-        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-schritt.json")));
+        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-step.json")));
         assertEquals("step", e.type());
         assertEquals("Antrag anlegen", e.text("name"));
     }
 
     @Test
     void contractFixtureOfUndoResultIsValid() throws IOException {
-        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-undo-ergebnis.json")));
+        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-undo-result.json")));
         assertEquals("undo-result", e.type());
         assertEquals("skipped", e.text("status"));
         assertEquals(1, e.json().path("nr").asInt());
@@ -66,7 +66,7 @@ class EventEvaluationTest {
 
     @Test
     void contractFixtureOfResultBodyIsValid() throws IOException {
-        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-ergebnis.json")));
+        RuntimeEvent e = EventEvaluation.readStrict(Files.readString(Path.of(CONTRACT + "loopback-result.json")));
 
         assertEquals("result", e.type());
         assertEquals("link", e.text("kind"));

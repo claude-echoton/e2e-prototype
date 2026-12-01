@@ -11,7 +11,7 @@ const CONTRACT = (file: string) => readFileSync(fileURLToPath(new URL(`../../con
 test('Reporter writes exactly the events of the contract', async () => {
   const result = await runScenario('contract.spec.ts');
 
-  const expected = CONTRACT('reporter-ereignisse.jsonl').trim().split('\n').map((line) => JSON.parse(line));
+  const expected = CONTRACT('reporter-events.jsonl').trim().split('\n').map((line) => JSON.parse(line));
   const actual = result.events.map((e) => {
     const k: Record<string, unknown> = { ...e };
     if ('durationMs' in k) k.durationMs = 0;
@@ -34,7 +34,7 @@ test('Loopback call of the runtime matches the contract', async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as { port: number }).port;
-  const event = JSON.parse(CONTRACT('loopback-schritt.json')) as RunEvent;
+  const event = JSON.parse(CONTRACT('loopback-step.json')) as RunEvent;
 
   try {
     await reportToBackend(event as Exclude<RunEvent, { type: 'end' }>, {
@@ -110,7 +110,7 @@ test('registerUndo sends the entry as in the contract and returns after the resp
 
 test('reportResult sends the result as in the contract', async () => {
   const backend = await fakeBackend();
-  const result = JSON.parse(CONTRACT('loopback-ergebnis.json')) as { kind: 'link'; name: string; value: string };
+  const result = JSON.parse(CONTRACT('loopback-result.json')) as { kind: 'link'; name: string; value: string };
   try {
     await reportResult(result, backend.env);
   } finally {
@@ -118,7 +118,7 @@ test('reportResult sends the result as in the contract', async () => {
   }
 
   expect(backend.received).toEqual([
-    { url: '/internal/runs/run-1/events', auth: 'Bearer secret-token', body: CONTRACT('loopback-ergebnis.json') },
+    { url: '/internal/runs/run-1/events', auth: 'Bearer secret-token', body: CONTRACT('loopback-result.json') },
   ]);
 });
 
@@ -161,7 +161,7 @@ test('registerUndo throws if the backend does not answer with 204 or the loopbac
 
 test('Undo result of the runtime matches the contract', async () => {
   const backend = await fakeBackend();
-  const expected = JSON.parse(CONTRACT('loopback-undo-ergebnis.json')) as Exclude<RunEvent, { type: 'end' }>;
+  const expected = JSON.parse(CONTRACT('loopback-undo-result.json')) as Exclude<RunEvent, { type: 'end' }>;
   try {
     await reportToBackend(expected, backend.env);
   } finally {
