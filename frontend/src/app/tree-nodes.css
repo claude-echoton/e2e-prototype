@@ -7,7 +7,8 @@
 .toggle { font-weight: 500; }
 .toggle:hover, .scenario:hover { background: var(--mat-sys-surface-container-high); }
 .toggle:focus-visible, .scenario:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: 1px; }
-.leaf { padding-left: 1.5rem; }
+[role='group'] { padding-left: 1.25rem; }
+.leaf { padding: 0 0.25rem; }
 .scenario[aria-current='true'] { background: var(--mat-sys-secondary-container); font-weight: 500; }
 .unavailable-scenario { opacity: 0.6; }
 .title { flex: 1; }
