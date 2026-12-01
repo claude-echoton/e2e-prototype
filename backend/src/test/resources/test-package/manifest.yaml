@@ -1,5 +1,5 @@
 package:
-  name: testpaket
+  name: test-package
   version: 1.2.3
 runtime: ">=0.1.0 <1.0.0"
 scenarios:
@@ -18,32 +18,32 @@ scenarios:
     text: texts/antrag-genehmigen.md
     spec: specs/antrag-genehmigen.spec.ts
     textHash: aaaaaaaaaaaa
-  - id: umgebung
+  - id: environment
     title: Umgebung prüfen
     reversibility: full
     path: [Technik, Lauf, Umgebung prüfen]
     prerequisites:
       personas: [antragsteller]
     text: texts/antrag-anlegen.md
-    spec: specs/umgebung.spec.ts
-  - id: absturz
+    spec: specs/environment.spec.ts
+  - id: crash
     title: Absturz
     reversibility: full
     path: [Technik, Lauf, Absturz]
     text: texts/antrag-anlegen.md
-    spec: specs/absturz.spec.ts
-  - id: haengt
+    spec: specs/crash.spec.ts
+  - id: hangs
     title: Hängt
     reversibility: full
     path: [Technik, Lauf, Hängt]
     text: texts/antrag-anlegen.md
-    spec: specs/haengt.spec.ts
-  - id: langsam
+    spec: specs/hangs.spec.ts
+  - id: slow
     title: Langsam
     reversibility: full
     path: [Technik, Lauf, Langsam]
     text: texts/antrag-anlegen.md
-    spec: specs/langsam.spec.ts
+    spec: specs/slow.spec.ts
   - id: loopback
     title: Loopback
     reversibility: full
@@ -56,64 +56,64 @@ scenarios:
     path: [Technik, Lauf, Undo registrieren]
     text: texts/antrag-anlegen.md
     spec: specs/undo.spec.ts
-  - id: protokoll
+  - id: protocol-violation
     title: Protokollverletzung
     reversibility: full
     path: [Technik, Lauf, Protokollverletzung]
     text: texts/antrag-anlegen.md
-    spec: specs/protokoll.spec.ts
-  - id: ohne-code
+    spec: specs/protocol-violation.spec.ts
+  - id: without-code
     title: Ohne Code
     reversibility: full
     path: [Technik, Lauf, Ohne Code]
     text: texts/antrag-anlegen.md
-  - id: daten
+  - id: data
     title: Daten anlegen
     reversibility: full
     path: [Technik, Lauf, Daten anlegen]
     text: texts/antrag-anlegen.md
-    spec: specs/daten.spec.ts
-  - id: ohne-daten-modus
+    spec: specs/data.spec.ts
+  - id: without-data-mode
     title: Ohne Daten-Modus
     reversibility: full
     path: [Technik, Lauf, Ohne Daten-Modus]
     text: texts/antrag-anlegen.md
-    spec: specs/daten.spec.ts
+    spec: specs/data.spec.ts
     dataMode: false
-  - id: unwiderruflich
+  - id: irreversible
     title: Unwiderruflich
     path: [Technik, Lauf, Unwiderruflich]
     reversibility: none
     text: texts/antrag-anlegen.md
     spec: specs/antrag-anlegen.spec.ts
-  - id: ohne-angabe
+  - id: unspecified
     title: Ohne Reversibilität
     path: [Technik, Lauf, Ohne Reversibilität]
     text: texts/antrag-anlegen.md
     spec: specs/antrag-anlegen.spec.ts
-  - id: teilweise
+  - id: partial
     title: Teilweise rückbaubar
     path: [Technik, Lauf, Teilweise]
     reversibility: partial
     text: texts/antrag-anlegen.md
     spec: specs/antrag-anlegen.spec.ts
-  - id: persona-fehlt
+  - id: persona-missing
     title: Persona fehlt
     path: [Technik, Voraussetzung, Persona fehlt]
     reversibility: full
     prerequisites:
       personas: [antragsteller, sachbearbeiter]
     text: texts/antrag-anlegen.md
-    spec: specs/voraussetzung.spec.ts
-  - id: stammdatum-fehlt
+    spec: specs/prerequisite.spec.ts
+  - id: master-data-missing
     title: Stammdatum fehlt
     path: [Technik, Voraussetzung, Stammdatum fehlt]
     reversibility: full
     prerequisites:
       masterData: [kundenstamm, mandant-x]
     text: texts/antrag-anlegen.md
-    spec: specs/voraussetzung.spec.ts
-  - id: voraussetzung-erfuellt
+    spec: specs/prerequisite.spec.ts
+  - id: prerequisite-met
     title: Voraussetzung erfüllt
     path: [Technik, Voraussetzung, Erfüllt]
     reversibility: full
@@ -122,7 +122,7 @@ scenarios:
       masterData: [kundenstamm]
     text: texts/antrag-anlegen.md
     spec: specs/antrag-anlegen.spec.ts
-  - id: mit-db
+  - id: with-db
     title: Mit DB-Voraussetzung
     path: [Technik, Voraussetzung, Mit DB]
     reversibility: full
@@ -130,9 +130,9 @@ scenarios:
       database: true
     text: texts/antrag-anlegen.md
     spec: specs/antrag-anlegen.spec.ts
-  - id: entwurf
+  - id: draft-scenario
     title: Entwurf
     path: [Technik, Lauf, Entwurf]
     text: texts/antrag-anlegen.md
-    spec: specs/umgebung.spec.ts
+    spec: specs/environment.spec.ts
     status: draft

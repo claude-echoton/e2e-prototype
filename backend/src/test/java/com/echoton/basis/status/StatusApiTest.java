@@ -6,13 +6,13 @@ import static org.hamcrest.Matchers.equalTo;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 
-/** API-Seam-Test, siehe README "Test-Konventionen". */
+/** API seam test, see README "Test-Konventionen". */
 @QuarkusTest
 class StatusApiTest {
 
     @Test
-    void statusLiefertPlatzhalter() {
-        given().auth().preemptive().basic("tester", "geheim-basic")
+    void statusDeliversPlaceholder() {
+        given().auth().preemptive().basic("tester", "s3cret-basic")
             .when().get("/api/status")
             .then()
             .statusCode(200)
@@ -20,7 +20,7 @@ class StatusApiTest {
     }
 
     @Test
-    void healthcheckIstOhneZugangErreichbar() {
+    void healthcheckIsReachableWithoutAccess() {
         given()
             .when().get("/q/health")
             .then()
