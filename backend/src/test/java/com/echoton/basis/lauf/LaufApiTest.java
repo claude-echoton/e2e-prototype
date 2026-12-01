@@ -328,6 +328,7 @@ class LaufApiTest {
         assertTrue(sse.contains("BASIS_LAUF_ID=" + id), sse);
         assertTrue(sse.contains("BASIS_APP_URL=https://app.test.example/portal"), sse);
         assertTrue(sse.contains("BASIS_AUTH_PASSWORD=-"), sse);
+        assertTrue(sse.contains("BASIS_ARTEFAKTE=an"), sse);
     }
 
     @Test

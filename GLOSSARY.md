@@ -63,7 +63,7 @@ Stammdaten, Personas oder Zugänge der Umgebung, die ein Szenario vor dem Start 
 _Avoid_: Precondition, Abhängigkeit
 
 **Report**:
-Das herunterladbare Bündel zu einem fehlgeschlagenen Lauf, das wir zur Analyse bekommen.
+Das herunterladbare ZIP zu einem fehlgeschlagenen Lauf, das wir zur Analyse bekommen.
 _Avoid_: Fehlerbericht, Log-Paket
 
 ### Rückbau

@@ -22,6 +22,7 @@ class KonfigurationApiTest {
             .body("retentionTage", equalTo(14))
             .body("szenarioZeitlimitMinuten", equalTo(10))
             .body("draftSichtbar", equalTo(true))
+            .body("supportEmail", equalTo("support@echoton.example"))
             .body("personas[0].name", equalTo("antragsteller"))
             .body("personas[0].benutzername", equalTo("a.muster"));
     }

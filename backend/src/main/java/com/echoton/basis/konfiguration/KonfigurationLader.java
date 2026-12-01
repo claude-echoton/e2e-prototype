@@ -20,7 +20,7 @@ public final class KonfigurationLader {
     private static final int DEFAULT_ZEITLIMIT_MINUTEN = 10;
     private static final Set<String> TOP_LEVEL = Set.of(
             "appUrl", "idpUrl", "allowlist", "basicAuth", "personas", "retentionTage",
-            "szenarioZeitlimitMinuten", "draftSichtbar");
+            "szenarioZeitlimitMinuten", "draftSichtbar", "artefakteAufzeichnen", "supportEmail");
 
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
             .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
@@ -72,12 +72,15 @@ public final class KonfigurationLader {
         List<Konfiguration.Persona> personas = personas(wurzel, secrets, fehler);
         int retention = ganzzahl(wurzel, "retentionTage", DEFAULT_RETENTION_TAGE, fehler);
         int zeitlimit = ganzzahl(wurzel, "szenarioZeitlimitMinuten", DEFAULT_ZEITLIMIT_MINUTEN, fehler);
-        boolean draft = wahrheitswert(wurzel, "draftSichtbar", fehler);
+        boolean draft = wahrheitswert(wurzel, "draftSichtbar", false, fehler);
+        boolean artefakte = wahrheitswert(wurzel, "artefakteAufzeichnen", true, fehler);
+        String supportEmail = supportEmail(wurzel, fehler);
 
         if (!fehler.isEmpty()) {
             throw new KonfigurationException(fehler);
         }
-        return new Konfiguration(appUrl, idpUrl, allowlist, basicAuth, personas, retention, zeitlimit, draft);
+        return new Konfiguration(appUrl, idpUrl, allowlist, basicAuth, personas, retention, zeitlimit, draft,
+                artefakte, supportEmail);
     }
 
     /** Eine URL ist erlaubt, wenn Schema, Host und Port eines Eintrags passen und der Pfad darunter liegt. */
@@ -257,14 +260,26 @@ public final class KonfigurationLader {
         return wert.asInt();
     }
 
-    private static boolean wahrheitswert(JsonNode wurzel, String feld, List<String> fehler) {
+    private static String supportEmail(JsonNode wurzel, List<String> fehler) {
+        JsonNode wert = wurzel.get("supportEmail");
+        if (wert == null || wert.isNull()) {
+            return null;
+        }
+        if (!wert.isTextual() || !wert.asText().strip().matches("[^@\\s,;<>?&=]+@[^@\\s,;<>?&=]+")) {
+            fehler.add("'supportEmail' muss eine einzelne E-Mail-Adresse sein");
+            return null;
+        }
+        return wert.asText().strip();
+    }
+
+    private static boolean wahrheitswert(JsonNode wurzel, String feld, boolean standard, List<String> fehler) {
         JsonNode wert = wurzel.get(feld);
         if (wert == null || wert.isNull()) {
-            return false;
+            return standard;
         }
         if (!wert.isBoolean()) {
             fehler.add("'" + feld + "' muss true oder false sein");
-            return false;
+            return standard;
         }
         return wert.asBoolean();
     }

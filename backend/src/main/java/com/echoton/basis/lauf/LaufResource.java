@@ -2,6 +2,7 @@ package com.echoton.basis.lauf;
 
 import com.echoton.basis.paket.PaketHolder;
 import com.echoton.basis.paket.Szenario;
+import com.echoton.basis.report.ReportService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.smallrye.mutiny.Multi;
@@ -18,6 +19,7 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.sse.OutboundSseEvent;
 import jakarta.ws.rs.sse.Sse;
 import java.net.URI;
@@ -40,6 +42,8 @@ public class LaufResource {
     PaketHolder paketHolder;
     @Inject
     ObjectMapper json;
+    @Inject
+    ReportService reportService;
 
     public record StartAnfrage(String szenarioId, String name) {
     }
@@ -127,6 +131,23 @@ public class LaufResource {
     public List<UndoEintrag> protokoll(@PathParam("id") String id) {
         repository.laden(id).orElseThrow(NotFoundException::new);
         return protokoll.laden(id);
+    }
+
+    /** Report-ZIP eines fehlgeschlagenen Laufs zur Analyse, Secrets sind maskiert. */
+    @GET
+    @Path("{id}/report")
+    @Produces("application/zip")
+    public Response report(@PathParam("id") String id) {
+        Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
+        if (lauf.status() != LaufStatus.FEHLGESCHLAGEN) {
+            throw new WebApplicationException("Einen Report gibt es nur für fehlgeschlagene Läufe",
+                    Response.Status.CONFLICT);
+        }
+        StreamingOutput zip = ziel -> reportService.schreiben(lauf, ziel);
+        return Response.ok(zip)
+                .header("Content-Disposition", "attachment; filename=\"report-"
+                        + (lauf.szenarioId() + "-" + lauf.id()).replaceAll("[^A-Za-z0-9._-]", "_") + ".zip\"")
+                .build();
     }
 
     /** Live-Fortschritt: erst die bisherigen Ereignisse, dann neue, bis der Lauf einen Endstatus hat. */

@@ -68,7 +68,7 @@
           }
           @if (aktiverLauf(); as lauf) {
             @if (lauf.szenarioId === szenario.id) {
-              <app-laufansicht [laufId]="lauf.id" (beendet)="laufEnde()" />
+              <app-laufansicht [laufId]="lauf.id" [szenarioId]="lauf.szenarioId" [paketVersion]="lauf.paketVersion" (beendet)="laufEnde()" />
             }
           }
         } @else {

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, InjectionToken } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { istBeendet, Lauf, LaufEreignis, LaufStatus, Warteschlange } from './lauf';
 
 /** Erzeugt die EventSource, austauschbar für Tests. */
@@ -30,6 +30,11 @@ export class LaufService {
 
   historie(): Observable<Lauf[]> {
     return this.http.get<Lauf[]>('/api/laeufe/historie');
+  }
+
+  /** Support-Adresse für den mailto-Link, `null` wenn nicht konfiguriert. */
+  supportEmail(): Observable<string | null> {
+    return this.http.get<{ supportEmail: string | null }>('/api/konfiguration').pipe(map((k) => k.supportEmail ?? null));
   }
 
   starten(szenarioId: string, name?: string): Observable<Lauf> {
