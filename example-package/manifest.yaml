@@ -1,0 +1,6 @@
+# Beispielpaket mit leerem Manifest: Dient als Vorlage und als Testpaket der Basis.
+paket:
+  name: beispiel
+  version: 0.1.0
+runtime: ">=0.1.0 <1.0.0"
+szenarien: []

@@ -1,0 +1,36 @@
+{
+  "realm": "dummy",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "dummy-app",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:*"],
+      "webOrigins": ["+"]
+    }
+  ],
+  "users": [
+    {
+      "username": "antragsteller",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Anna",
+      "lastName": "Antragsteller",
+      "email": "antragsteller@example.test",
+      "credentials": [{ "type": "password", "value": "geheim-antragsteller", "temporary": false }]
+    },
+    {
+      "username": "sachbearbeiter",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sven",
+      "lastName": "Sachbearbeiter",
+      "email": "sachbearbeiter@example.test",
+      "credentials": [{ "type": "password", "value": "geheim-sachbearbeiter", "temporary": false }]
+    }
+  ]
+}
