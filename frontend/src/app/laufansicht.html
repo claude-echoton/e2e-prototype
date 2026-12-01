@@ -56,6 +56,22 @@
   <p role="alert" class="undo-fehler">{{ fehler }}</p>
 }
 
+@if (verlauf().ergebnisse.length > 0) {
+  <h4>Ergebnisse</h4>
+  <ul class="ergebnisse">
+    @for (ergebnis of verlauf().ergebnisse; track $index) {
+      <li [attr.data-art]="ergebnis.art">
+        {{ ergebnis.name }}:
+        @if (ergebnis.art === 'link' && istWebLink(ergebnis.wert)) {
+          <a [href]="ergebnis.wert" target="_blank" rel="noopener noreferrer">{{ ergebnis.wert }}</a>
+        } @else {
+          <code>{{ ergebnis.wert }}</code>
+        }
+      </li>
+    }
+  </ul>
+}
+
 @if (verlauf().status === 'fehlgeschlagen') {
   <div class="ergebnis" role="alert">
     @if (fehlerklasseText(); as klasse) {

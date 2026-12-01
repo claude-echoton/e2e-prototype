@@ -12,6 +12,7 @@ public record Lauf(
         String szenarioVersion,
         String paketVersion,
         String name,
+        boolean datenModus,
         LaufStatus status,
         Fehlerklasse fehlerklasse,
         String fehlermeldung,
@@ -22,9 +23,9 @@ public record Lauf(
         String undoVon) {
 
     public Lauf(String id, String szenarioId, String szenarioVersion, String paketVersion, String name,
-            LaufStatus status, Fehlerklasse fehlerklasse, String fehlermeldung, Instant angelegtAm,
-            Instant gestartetAm, Instant beendetAm) {
-        this(id, szenarioId, szenarioVersion, paketVersion, name, status, fehlerklasse, fehlermeldung, angelegtAm,
+            boolean datenModus, LaufStatus status, Fehlerklasse fehlerklasse, String fehlermeldung,
+            Instant angelegtAm, Instant gestartetAm, Instant beendetAm) {
+        this(id, szenarioId, szenarioVersion, paketVersion, name, datenModus, status, fehlerklasse, fehlermeldung, angelegtAm,
                 gestartetAm, beendetAm, LaufModus.LAUF, null);
     }
 }

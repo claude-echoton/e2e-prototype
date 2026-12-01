@@ -53,3 +53,14 @@ szenarien:
     titel: Ohne Code
     pfad: [Technik, Lauf, Ohne Code]
     text: texte/antrag-anlegen.md
+  - id: daten
+    titel: Daten anlegen
+    pfad: [Technik, Lauf, Daten anlegen]
+    text: texte/antrag-anlegen.md
+    spec: specs/daten.spec.ts
+  - id: ohne-daten-modus
+    titel: Ohne Daten-Modus
+    pfad: [Technik, Lauf, Ohne Daten-Modus]
+    text: texte/antrag-anlegen.md
+    spec: specs/daten.spec.ts
+    datenModus: false

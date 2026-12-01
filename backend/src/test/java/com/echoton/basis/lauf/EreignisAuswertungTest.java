@@ -65,6 +65,33 @@ class EreignisAuswertungTest {
     }
 
     @Test
+    void vertragFixtureDesErgebnisBodysIstGueltig() throws IOException {
+        Ereignis e = EreignisAuswertung.lesenStreng(Files.readString(Path.of(VERTRAG + "loopback-ergebnis.json")));
+
+        assertEquals("ergebnis", e.typ());
+        assertEquals("link", e.text("art"));
+        assertEquals("https://app.example/antraege/4711", e.text("wert"));
+    }
+
+    @Test
+    void ergebnisBrauchtGueltigeArtNameUndWert() {
+        for (String ungueltig : List.of(
+                "{\"basis\":1,\"typ\":\"ergebnis\",\"name\":\"a\",\"wert\":\"b\"}",
+                "{\"basis\":1,\"typ\":\"ergebnis\",\"art\":\"geheim\",\"name\":\"a\",\"wert\":\"b\"}",
+                "{\"basis\":1,\"typ\":\"ergebnis\",\"art\":\"id\",\"name\":\" \",\"wert\":\"b\"}",
+                "{\"basis\":1,\"typ\":\"ergebnis\",\"art\":\"id\",\"name\":\"a\"}",
+                "{\"basis\":1,\"typ\":\"ergebnis\",\"art\":\"id\",\"name\":\"a\",\"wert\":5}",
+                "{\"basis\":1,\"typ\":\"ergebnis\",\"art\":\"id\",\"name\":\"a\",\"wert\":\"" + "x".repeat(501) + "\"}",
+                "{\"basis\":1,\"typ\":\"ergebnis\",\"art\":\"link\",\"name\":\"a\",\"wert\":\"javascript:alert(1)\"}")) {
+            assertThrows(EreignisFehler.class, () -> EreignisAuswertung.lesenStreng(ungueltig), ungueltig);
+        }
+        for (String art : List.of("id", "login")) {
+            EreignisAuswertung.lesenStreng("{\"basis\":1,\"typ\":\"ergebnis\",\"art\":\"" + art
+                    + "\",\"name\":\"a\",\"wert\":\"b\"}");
+        }
+    }
+
+    @Test
     void freieAusgabenSindKeineEreignisse() {
         assertTrue(EreignisAuswertung.lesen("Hallo Welt").isEmpty());
         assertTrue(EreignisAuswertung.lesen("{\"anderes\":true}").isEmpty());

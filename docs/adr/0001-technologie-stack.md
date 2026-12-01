@@ -16,6 +16,7 @@ Das Tool läuft als Container beim Kunden, ohne Internetzugang, und führt per L
   - `registerUndo` ruft einen Loopback-REST-Endpunkt von Quarkus auf, mit Token pro Lauf. Der Aufruf kehrt erst nach dem Schreiben in SQLite zurück (Write-ahead).
   - Abbruch und Zeitlimit beenden den Prozess.
 - **Runtime-Bibliothek:** `@<basis>/runtime` (npm) im Basis-Image vorinstalliert. Sie enthält `registerUndo`, `dataReady`, `reportResult`, den Persona-Login mit `storageState`, Konfigurationszugriff und den Reporter. Das Manifest eines Pakets nennt die kompatible Runtime-Versionsspanne.
+- **Daten-Modus:** Das Backend setzt für den Lauf `BASIS_DATEN_MODUS=1`. `dataReady()` beendet den Test dann als übersprungen mit einer Marke, der Reporter meldet daraus `bestanden`. `reportResult` sendet das Ereignis `ergebnis` über den Loopback.
 - **Image:** Offizielles Playwright-Image (Node, Chromium) plus JRE 21 und Quarkus fast-jar. Pakete werden beim Image-Build installiert, nie beim Kunden.
 - **Repo:** Monorepo der Basis mit `backend/`, `frontend/`, `runtime/`, `example-package/`. Projektpakete liegen in eigenen Repos und bauen per `FROM` auf dem veröffentlichten Basis-Image.
 - **Tests der Basis:** `@QuarkusTest` fürs Backend, Playwright Test für die Runtime. Ende-zu-Ende gegen eine Dummy-App mit Keycloak als Testcontainer.

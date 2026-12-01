@@ -3,14 +3,20 @@ package com.echoton.basis.lauf;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Liest Ereignisse der Runtime und leitet daraus Status und Fehlerklasse eines Laufs ab. */
 public final class EreignisAuswertung {
 
-    public static final Set<String> TYPEN = Set.of("start", "schritt", "log", "ende", "undo-ergebnis");
+    public static final Set<String> TYPEN = Set.of("start", "schritt", "log", "ergebnis", "ende", "undo-ergebnis");
     private static final Set<String> UNDO_ERGEBNISSE = Set.of("zurueckgebaut", "uebersprungen", "fehlgeschlagen");
+
+    private static final Set<String> ERGEBNIS_ARTEN = Set.of("id", "login", "link");
+    private static final int MAX_ERGEBNIS_TEXT = 500;
+    private static final Pattern HTTP_LINK = Pattern.compile("^https?://", Pattern.CASE_INSENSITIVE);
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -70,6 +76,9 @@ public final class EreignisAuswertung {
                 && (!json.path("nr").isInt() || !UNDO_ERGEBNISSE.contains(json.path("status").asText("")))) {
             throw new EreignisFehler("Undo-Ergebnis braucht 'nr' und Status zurueckgebaut, uebersprungen oder fehlgeschlagen");
         }
+        if (typ.equals("ergebnis")) {
+            pruefeErgebnis(json);
+        }
         if (typ.equals("ende")) {
             String status = json.path("status").asText("");
             if (!status.equals("bestanden") && !status.equals("fehlgeschlagen")) {
@@ -84,6 +93,26 @@ public final class EreignisAuswertung {
             }
         }
         return new Ereignis(json.get("typ").asText(), json);
+    }
+
+    private static void pruefeErgebnis(JsonNode json) {
+        if (!ERGEBNIS_ARTEN.contains(json.path("art").asText(""))) {
+            throw new EreignisFehler("Ergebnis-Ereignis braucht 'art' (id, login, link)");
+        }
+        for (String feld : List.of("name", "wert")) {
+            if (!json.path(feld).isTextual() || json.path(feld).asText().isBlank()) {
+                throw new EreignisFehler("Ergebnis-Ereignis braucht '" + feld + "' als nicht leeren Text");
+            }
+        }
+        for (String feld : List.of("name", "wert")) {
+            if (json.path(feld).asText().length() > MAX_ERGEBNIS_TEXT) {
+                throw new EreignisFehler("Ergebnis-Ereignis: '" + feld + "' ist länger als " + MAX_ERGEBNIS_TEXT
+                        + " Zeichen");
+            }
+        }
+        if (json.path("art").asText().equals("link") && !HTTP_LINK.matcher(json.path("wert").asText()).find()) {
+            throw new EreignisFehler("Ergebnis-Ereignis: ein Link muss mit http:// oder https:// beginnen");
+        }
     }
 
     /**

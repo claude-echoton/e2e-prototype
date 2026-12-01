@@ -47,6 +47,7 @@ public class LaufOrchestrator {
 
     private static final Logger LOG = Logger.getLogger(LaufOrchestrator.class);
     private static final int MAX_LOG_EREIGNISSE = 1000;
+    private static final int MAX_ERGEBNISSE = 200;
     private static final Set<String> UMGEBUNG_UEBERNEHMEN = Set.of("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR",
             "TZ", "DISPLAY", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy");
 
@@ -121,9 +122,10 @@ public class LaufOrchestrator {
         }
     }
 
-    public Lauf starten(Szenario szenario, String name) {
+    public Lauf starten(Szenario szenario, String name, boolean datenModus) {
         Lauf lauf = new Lauf(UUID.randomUUID().toString(), szenario.id(), szenarioVersion(szenario),
-                paketHolder.paket().version(), name == null || name.isBlank() ? null : name.strip(), LaufStatus.WARTEND, null, null, Instant.now(),
+                paketHolder.paket().version(), name == null || name.isBlank() ? null : name.strip(), datenModus,
+                LaufStatus.WARTEND, null, null, Instant.now(),
                 null, null);
         Eintrag eintrag = new Eintrag(lauf, szenario);
         synchronized (sperre) {
@@ -158,7 +160,8 @@ public class LaufOrchestrator {
      */
     public Optional<Lauf> undoStarten(Lauf original) {
         Lauf lauf = new Lauf(UUID.randomUUID().toString(), original.szenarioId(), null,
-                paketHolder.paket().version(), null, LaufStatus.WARTEND, null, null, Instant.now(), null, null, LaufModus.UNDO, original.id());
+                paketHolder.paket().version(), null, false, LaufStatus.WARTEND, null, null, Instant.now(), null, null,
+                LaufModus.UNDO, original.id());
         Eintrag eintrag = new Eintrag(lauf, null);
         synchronized (sperre) {
             if (offene.values().stream().anyMatch(e -> original.id().equals(e.lauf.undoVon()))) {
@@ -261,7 +264,7 @@ public class LaufOrchestrator {
 
             ProcessBuilder pb = new ProcessBuilder(befehl(szenario, laufPfad, limit));
             pb.directory(Path.of(paketVerzeichnis).toAbsolutePath().toFile());
-            umgebung(pb.environment(), id, token, laufPfad);
+            umgebung(pb.environment(), id, token, laufPfad, lauf.datenModus());
             if (undoProtokoll != null) {
                 pb.environment().put("BASIS_UNDO_PROTOKOLL", undoProtokoll.toAbsolutePath().toString());
             }
@@ -305,6 +308,7 @@ public class LaufOrchestrator {
             }
             tokens.remove(id);
             logZaehler.remove(id);
+            ergebnisZaehler.remove(id);
         }
     }
 
@@ -341,7 +345,8 @@ public class LaufOrchestrator {
         return befehl;
     }
 
-    private void umgebung(Map<String, String> env, String laufId, String token, Path laufPfad) throws IOException {
+    private void umgebung(Map<String, String> env, String laufId, String token, Path laufPfad, boolean datenModus)
+            throws IOException {
         Map<String, String> eigene = System.getenv();
         env.clear();
         eigene.forEach((k, v) -> {
@@ -363,6 +368,9 @@ public class LaufOrchestrator {
         env.put("BASIS_APP_URL", konfiguration.appUrl().toString());
         env.put("BASIS_IDP_URL", konfiguration.idpUrl().toString());
         env.put("BASIS_PERSONAS", json.writeValueAsString(personas));
+        if (datenModus) {
+            env.put("BASIS_DATEN_MODUS", "1");
+        }
     }
 
     static int httpPort() {
@@ -401,6 +409,7 @@ public class LaufOrchestrator {
         repository.ereignisAnhaengen(id, Instant.now(), "status", knoten.toString());
     }
 
+    private final Map<String, AtomicInteger> ergebnisZaehler = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> logZaehler = new ConcurrentHashMap<>();
 
     private void speichern(String id, Ereignis ereignis) {
@@ -410,6 +419,10 @@ public class LaufOrchestrator {
         if (ereignis.typ().equals("log")
                 && logZaehler.computeIfAbsent(id, k -> new AtomicInteger()).incrementAndGet() > MAX_LOG_EREIGNISSE) {
             return;
+        }
+        if (ereignis.typ().equals("ergebnis")
+                && ergebnisZaehler.computeIfAbsent(id, k -> new AtomicInteger()).incrementAndGet() > MAX_ERGEBNISSE) {
+            throw new EreignisFehler("Zu viele Ergebnisse (höchstens " + MAX_ERGEBNISSE + " je Lauf)");
         }
         repository.ereignisAnhaengen(id, Instant.now(), ereignis.typ(), ereignis.json().toString());
     }

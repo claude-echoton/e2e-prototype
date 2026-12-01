@@ -58,7 +58,7 @@ class PaketLoaderTest {
         assertEquals("p", geladen.name());
         assertEquals("1.0.0", geladen.version());
         assertEquals(List.of(new Szenario("s1", "Erster", List.of("A", "B", "C"), List.of("smoke"),
-                "Beschreibung", "specs/s1.spec.ts", null)), geladen.szenarien());
+                "Beschreibung", "specs/s1.spec.ts", null, true)), geladen.szenarien());
     }
 
     @Test
@@ -167,6 +167,29 @@ class PaketLoaderTest {
         for (String wert : new String[] {"0", "-3", "zehn", "1.5"}) {
             manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    zeitlimitMinuten: " + wert + "\n"));
             fehlerMit("Szenario 's1': zeitlimitMinuten");
+        }
+    }
+
+    @Test
+    void datenModusIstStandardmaessigAngeboten() throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
+        text("t.md", "x");
+        assertEquals(true, loader.laden(paket).szenarien().get(0).datenModus());
+    }
+
+    @Test
+    void datenModusFalseSchaltetDenDatenModusAb() throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    datenModus: false\n"));
+        text("t.md", "x");
+        assertEquals(false, loader.laden(paket).szenarien().get(0).datenModus());
+    }
+
+    @Test
+    void ungueltigerDatenModusWirdGemeldet() throws IOException {
+        text("t.md", "x");
+        for (String wert : new String[] {"nein", "0", "[]"}) {
+            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    datenModus: " + wert + "\n"));
+            fehlerMit("Szenario 's1': datenModus");
         }
     }
 

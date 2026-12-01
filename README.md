@@ -48,6 +48,13 @@ meldet die Personas aus `params.persona` an und lädt den Handler (`handler` ist
 Ergebnis je Objekt: `zurueckgebaut`, `uebersprungen` oder `fehlgeschlagen` (steht im Protokoll und im Live-Strom des Undo-Laufs; fehlgeschlagene Einträge bleiben offen und lassen sich per erneutem Undo wiederholen).
 `GET /api/laeufe/offene-undo` listet Läufe mit offenen Einträgen (Hinweis in der UI), `POST /api/laeufe/<id>/undo/verwerfen` verwirft sie bewusst. Beispiel-Handler: `runtime/fixtures/undo-paket/undo/datei.ts`.
 
+Daten-Modus: Ein Szenario ruft `dataReady()` auf, sobald seine Testdaten stehen, und meldet mit `await reportResult({ art, name, wert })` (`art`: `id`, `login` oder `link`, ein Link beginnt mit `http(s)://`)
+IDs, Logins und Links. Im Daten-Modus (`POST /api/laeufe` mit `"datenModus": true`, Env `BASIS_DATEN_MODUS=1`) endet der Lauf an `dataReady()` als bestanden, im normalen Modus läuft das Szenario weiter.
+Ruft ein Szenario im Daten-Modus `dataReady()` nie auf, scheitert der Lauf als Tool-Fehler. `dataReady()` gehört in den Testkörper, nicht in `schritt()`.
+Das Manifest schaltet den Daten-Modus mit `datenModus: false` je Szenario ab (Default `true`), die UI bietet "Nur Daten anlegen" dann nicht an und die API lehnt den Start mit `400` ab.
+Die Ergebnisse liefert `GET /api/laeufe/<id>` als `ergebnisse` und der Live-Strom als Ereignis `ergebnis`, die UI zeigt sie im Lauf. Ein Lauf im Daten-Modus trägt `datenModus: true`, ein automatisches Undo gibt es dort nie. Je Lauf sind höchstens 200 Ergebnisse mit je 500 Zeichen Name und Wert erlaubt.
+Beispiele: `runtime/fixtures/daten.spec.ts`, `runtime/fixtures/daten-dummy-app.spec.ts`.
+
 Basis-Image: `docker build -t basis:dev .`. Veröffentlichung per Pipeline (`.github/workflows/basis-image.yml`, Tag `v<version>`),
 Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-paket-image.sh`, Betrieb beim Kunden: `docs/betrieb.md`.
 

@@ -5,6 +5,7 @@ import {
   istBeendet,
   Lauf,
   LaufModus,
+  istWebLink,
   LaufVerlauf,
   mailtoLink,
   offeneObjekte,
@@ -37,6 +38,7 @@ export class Laufansicht {
   protected readonly undoFehler = signal<string | null>(null);
   protected readonly verwerfenFrage = signal(false);
 
+  protected readonly istWebLink = istWebLink;
   protected readonly verlauf = signal<LaufVerlauf>(START_VERLAUF);
   protected readonly verbindungsfehler = signal(false);
   protected readonly statusText = computed(() => STATUS_TEXT[this.verlauf().status]);

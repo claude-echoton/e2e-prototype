@@ -84,7 +84,7 @@ class UndoApiTest {
     /** Ein beendeter Lauf mit Protokoll, ein Eintrag je Verhalten des fake-runners. */
     private String beendeterLauf(LaufStatus status, String... verhalten) {
         String id = UUID.randomUUID().toString();
-        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, LaufStatus.WARTEND, null, null, Instant.now(),
+        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, false, LaufStatus.WARTEND, null, null, Instant.now(),
                 null, null));
         for (int i = 0; i < verhalten.length; i++) {
             protokoll.anhaengen(id, "antrag", "A" + (i + 1), "undo/antrag.ts",
@@ -164,7 +164,7 @@ class UndoApiTest {
     @Test
     void undoEinesUnterbrochenenLaufsNachNeustartDesBackends() {
         String id = UUID.randomUUID().toString();
-        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, LaufStatus.WARTEND, null, null, Instant.now(),
+        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, false, LaufStatus.WARTEND, null, null, Instant.now(),
                 null, null));
         laeufe.alsLaufendMarkieren(id, Instant.now());
         protokoll.anhaengen(id, "antrag", "A1", "undo/antrag.ts", json.createObjectNode(), Instant.now());
@@ -284,7 +284,7 @@ class UndoApiTest {
         assertThrows(EreignisFehler.class, () -> orchestrator.ereignisAnnehmen(normal, ergebnis));
 
         String undo = UUID.randomUUID().toString();
-        laeufe.anlegen(new Lauf(undo, "antrag-anlegen", "abc", "1.2.3", null, LaufStatus.WARTEND, null, null, Instant.now(),
+        laeufe.anlegen(new Lauf(undo, "antrag-anlegen", "abc", "1.2.3", null, false, LaufStatus.WARTEND, null, null, Instant.now(),
                 null, null, LaufModus.UNDO, normal));
         orchestrator.ereignisAnnehmen(undo, ergebnis);
         assertEquals(UndoStatus.ZURUECKGEBAUT, protokoll.laden(normal).get(0).status());

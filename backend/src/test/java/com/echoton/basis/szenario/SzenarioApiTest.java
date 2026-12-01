@@ -36,7 +36,7 @@ class SzenarioApiTest {
             .when().get("/api/szenarien")
             .then()
             .statusCode(200)
-            .body("", hasSize(10))
+            .body("", hasSize(12))
             .body("[0].id", equalTo("antrag-anlegen"))
             .body("[0].titel", equalTo("Antrag anlegen"))
             .body("[0].pfad", contains("Anträge", "Erfassung", "Antrag anlegen"))
