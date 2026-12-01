@@ -40,7 +40,8 @@ public class ReportService {
                 .filter(s -> s.id().equals(lauf.szenarioId())).findFirst().orElse(null);
         new ReportBuilder().bauen(new ReportBuilder.Eingabe(lauf,
                 szenario == null ? null : szenario.titel(),
-                szenario == null ? null : textVersion(szenario.text()),
+                lauf.szenarioVersion() != null ? lauf.szenarioVersion()
+                        : szenario == null ? null : textVersion(szenario.text()),
                 repository.ereignisseNach(lauf.id(), 0),
                 Path.of(datenPfad, "runs", lauf.id()),
                 umgebung(),
