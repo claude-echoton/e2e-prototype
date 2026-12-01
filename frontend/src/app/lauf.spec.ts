@@ -1,4 +1,4 @@
-import { LaufVerlauf, START_VERLAUF, wendeAn } from './lauf';
+import { LaufVerlauf, mailtoLink, reportUrl, START_VERLAUF, wendeAn } from './lauf';
 
 describe('wendeAn', () => {
   it('führt einen gestarteten Schritt bei seinem Ende zu einem Eintrag zusammen', () => {
@@ -31,5 +31,43 @@ describe('wendeAn', () => {
       { nr: 1, typ: 'antrag', id: '4711' },
       { nr: 2, typ: 'dokument', id: 'd-1' },
     ]);
+  });
+});
+
+describe('mailtoLink', () => {
+  const daten = {
+    szenarioId: 'antrag-anlegen',
+    laufId: 'abc-1',
+    paketVersion: '1.2.3',
+    fehlerklasse: 'assertion' as const,
+    fehlermeldung: 'Status & Co weicht ab',
+  };
+
+  function teile(link: string) {
+    const [kopf, abfrage] = link.split('?');
+    const params = new URLSearchParams(abfrage);
+    return { kopf, betreff: params.get('subject'), text: params.get('body') };
+  }
+
+  it('füllt Empfänger, Betreff und Text vor', () => {
+    const { kopf, betreff, text } = teile(mailtoLink('support@echoton.example', daten));
+
+    expect(kopf).toBe('mailto:support@echoton.example');
+    expect(betreff).toBe('Fehlerreport: antrag-anlegen (Lauf abc-1)');
+    expect(text).toContain('Szenario: antrag-anlegen');
+    expect(text).toContain('Paketversion: 1.2.3');
+    expect(text).toContain('Fehlerklasse: Fachlicher Fehler');
+    expect(text).toContain('Fehlermeldung: Status & Co weicht ab');
+  });
+
+  it('lässt den Empfänger ohne Support-Adresse leer und kürzt lange Meldungen', () => {
+    const { kopf, text } = teile(mailtoLink(null, { ...daten, fehlermeldung: 'x'.repeat(2000) }));
+
+    expect(kopf).toBe('mailto:');
+    expect(text).not.toContain('x'.repeat(501));
+  });
+
+  it('verweist auf den Report-Endpunkt des Laufs', () => {
+    expect(reportUrl('a b')).toBe('/api/laeufe/a%20b/report');
   });
 });

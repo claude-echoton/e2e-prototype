@@ -13,3 +13,4 @@ personas:
     passwortRef: secret:persona-antragsteller
 retentionTage: 14
 draftSichtbar: true
+supportEmail: support@echoton.example

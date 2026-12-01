@@ -12,7 +12,9 @@ public record Konfiguration(
         List<Persona> personas,
         int retentionTage,
         int szenarioZeitlimitMinuten,
-        boolean draftSichtbar) {
+        boolean draftSichtbar,
+        boolean artefakteAufzeichnen,
+        String supportEmail) {
 
     public record BasicAuth(String benutzer, String passwort) {
         @Override

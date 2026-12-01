@@ -109,3 +109,43 @@ export const FEHLERKLASSE_TEXT: Record<Fehlerklasse, string> = {
   umgebung: 'Umgebungsfehler (z. B. Zeitlimit, App nicht erreichbar)',
   tool: 'Fehler im Test-Tool',
 };
+
+export const REPORT_HINWEIS =
+  'Der Report enthält Logs, Screenshots und einen Trace aus der Testumgebung, also auch fachliche Daten. ' +
+  'Bekannte Passwörter und der Zugang zum Tool sind maskiert. Restrisiko: Der Trace kann Session-Cookies und Tokens ' +
+  'enthalten. Das Tool versendet nichts selbst: Laden Sie das ZIP herunter und hängen Sie es an die E-Mail an.';
+
+export interface MailDaten {
+  szenarioId: string;
+  laufId: string;
+  paketVersion: string;
+  fehlerklasse: Fehlerklasse | null;
+  fehlermeldung: string | null;
+}
+
+const MAX_MELDUNG_IN_MAIL = 500;
+
+export function reportUrl(laufId: string): string {
+  return `/api/laeufe/${encodeURIComponent(laufId)}/report`;
+}
+
+/** mailto-Link mit vorbefülltem Betreff und Text, der Empfänger bleibt ohne Support-Adresse leer. */
+export function mailtoLink(empfaenger: string | null, daten: MailDaten): string {
+  const betreff = `Fehlerreport: ${daten.szenarioId} (Lauf ${daten.laufId})`;
+  const meldung = (daten.fehlermeldung ?? '').slice(0, MAX_MELDUNG_IN_MAIL);
+  const text = [
+    'Guten Tag,',
+    '',
+    'ein Lauf ist fehlgeschlagen.',
+    '',
+    `Szenario: ${daten.szenarioId}`,
+    `Lauf: ${daten.laufId}`,
+    `Paketversion: ${daten.paketVersion}`,
+    `Fehlerklasse: ${daten.fehlerklasse ? FEHLERKLASSE_TEXT[daten.fehlerklasse] : 'unbekannt'}`,
+    `Fehlermeldung: ${meldung}`,
+    '',
+    'Bitte das heruntergeladene ZIP anhängen.',
+  ].join('\n');
+  return `mailto:${empfaenger ? encodeURIComponent(empfaenger).replace(/%40/g, '@') : ''}` +
+    `?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}`;
+}

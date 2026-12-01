@@ -21,6 +21,8 @@ personas:                                      # optional, Passwort nur per Refe
 retentionTage: 30                              # Default 30
 szenarioZeitlimitMinuten: 10                   # Default 10
 draftSichtbar: false                           # Default false
+artefakteAufzeichnen: true                     # Default true: Screenshots und Trace bei Fehlschlag
+supportEmail: support@echoton.example          # optional: Empfänger im mailto-Link des Fehlerreports
 ```
 
 Die Allowlist-Einträge vergleichen Schema, Host und Port. Ein Eintrag mit Pfad erlaubt nur diesen Pfad und darunterliegende.
@@ -33,3 +35,15 @@ beim Start (stdout). URLs dürfen keine Zugangsdaten, Query, Fragment oder `..`/
 - `BASIS_RUNNER_BEFEHL` (`basis.runner.befehl`): Befehl des Kindprozesses, nur für Tests oder Sonderfälle zu ändern.
 - Ein Szenario kann im Manifest mit `zeitlimitMinuten` ein eigenes Zeitlimit setzen, sonst gilt `szenarioZeitlimitMinuten`.
 - `basis.lauf.zeitlimit-sekunden` überschreibt beide (Tests).
+
+## Fehlerreport
+
+Bei einem fehlgeschlagenen Lauf lädt der Fachtester `GET /api/laeufe/<id>/report` als ZIP und öffnet einen `mailto:`-Link mit
+Betreff und Text (Empfänger: `supportEmail`, ohne Angabe bleibt er leer). Das ZIP enthält `bericht.json` (Szenario-ID,
+Szenariotext-Version als Kurzhash, Paketversion, Fehlerklasse und -meldung), `schritte.txt`, `logs.txt`, `umgebung.json` sowie
+`screenshots/` und `trace/`. Passwörter der Personas und der Basic-Auth-Zugang (auch als Base64-, URL- oder JSON-Schreibweise)
+sind in allen Texten und im Trace maskiert (`***`), `storageState`-Dateien liegen nie darin. Fachliche Daten, Session-Cookies und
+Tokens im Trace werden nicht maskiert, die UI weist vor dem Download darauf hin.
+
+`artefakteAufzeichnen: false` schaltet Screenshots und Trace ab. Sonst entstehen sie nur bei Fehlschlag (siehe `runtime/src/playwright.config.ts`, Schalter `BASIS_ARTEFAKTE`).
+Diese Konfiguration ersetzt eine eigene `playwright.config.*` des Testpakets.
