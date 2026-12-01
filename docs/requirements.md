@@ -4,7 +4,7 @@ Stand: 2026-12-01. Ergebnis eines Brainstormings, noch nicht im Detail abgenomme
 
 ## Ziel
 
-Ein Tool, das Kunden bei fachlichen Tests unterstützt. Szenarien werden bei uns textuell beschrieben und per LLM in Playwright-Code umgesetzt. Das Tool läuft beim Kunden als Container und führt die ausgelieferten Szenarien gegen die App under test aus. Es kann außerdem Testdaten für manuelle Tests erzeugen und, wenn möglich, wieder zurückbauen.
+Ein Tool, das Kunden bei fachlichen Tests unterstützt. Szenarien werden bei uns textuell beschrieben und per LLM in Playwright-Code (TypeScript) umgesetzt. Das Tool läuft beim Kunden als Container und führt die ausgelieferten Szenarien gegen die App under test aus. Es kann außerdem Testdaten für manuelle Tests erzeugen und, wenn möglich, wieder zurückbauen.
 
 Die Basis ist projektneutral und wiederverwendbar. Projektspezifisches kommt als Testpaket und Konfiguration von außen.
 
@@ -65,12 +65,17 @@ Die Basis ist projektneutral und wiederverwendbar. Projektspezifisches kommt als
 - Nach Fehlschlag oder Abbruch gibt es kein automatisches Undo. Der Zustand bleibt für die Analyse erhalten, Undo löst der Nutzer manuell aus. Im Modus "nur Daten anlegen" gibt es nie ein automatisches Undo.
 - Jedes Szenario deklariert Undo als vollständig, teilweise oder nicht möglich. Das Tool zeigt das vor dem Start an. Bei "nicht möglich" gibt es eine Warnung oder Bestätigung.
 - Offene Undo-Einträge zeigt die UI als Hinweis.
-- Die Basis stellt einen Helper bereit, z. B. `registerUndo({ typ, id, undo, check })`. Das Szenario ruft ihn direkt nach jeder Erzeugung auf. `undo` ist die Aufräumfunktion, `check` prüft den erwarteten Zustand. Das LLM erzeugt beides zusammen mit dem Anlegen-Schritt, der Review prüft es mit. Ob ein Gegenschritt über UI, API oder DB läuft, bestimmt das Projekt.
+- Die Runtime stellt `registerUndo({ typ, id, handler, params })` bereit. Das Szenario ruft es direkt nach jeder Erzeugung auf. Gespeichert werden Handler-Name und Parameter, nicht Code. Die Handler (Undo und `check`) liegen im Testpaket, das LLM erzeugt sie zusammen mit dem Anlegen-Schritt, der Review prüft sie mit. Ob ein Gegenschritt über UI, API oder DB läuft, bestimmt das Projekt. Details: ADR 0002.
+- Ein Undo läuft als eigener Lauf im Modus "undo" und funktioniert auch nach Abbruch oder Neustart.
+- Ein Paket-Update darf Handler, die offene Protokolle referenzieren, nicht entfernen oder umbenennen. Das Tool warnt beim Start.
 
 ### Testpaket
 
-- Verzeichnis mit Manifest (Version, kompatible Basisversion), Szenariotext, generiertem Playwright-Code und Metadaten.
-- Auslieferung als neues Image oder Image-Layer. Kein Upload in der UI.
+- Verzeichnis mit `manifest.yaml` (Version, kompatible Runtime-Versionsspanne), Szenariotext (Markdown), `*.spec.ts` (ein Szenario je Datei), Undo-Handlern, gemeinsamen Bausteinen und Metadaten. Quarkus liest Baum und Metadaten aus dem Manifest und parst kein TypeScript.
+- Die Runtime-Bibliothek `@<basis>/runtime` liefert die Basis mit. Zusätzliche npm-Abhängigkeiten eines Pakets werden beim Image-Build installiert, nie beim Kunden.
+- Auslieferung als neues Image auf Basis des veröffentlichten Basis-Images. Kein Upload in der UI.
+- Basis und Paket sind getrennt versioniert (SemVer). Ein Basis-Update erfordert nur bei einem Major-Wechsel der Runtime ein neues Paket.
+- **Daten-Modus:** Das Szenario ruft `dataReady()` an der passenden Stelle auf. Im Daten-Modus endet der Lauf dort erfolgreich, im normalen Modus läuft er weiter. Mit `reportResult(...)` meldet das Szenario IDs, Logins und Links, die die UI anzeigt. Szenarien ohne Daten-Modus sind im Manifest mit `datenModus: false` markiert, die UI bietet ihn dann nicht an.
 - Szenarien sind in sich abgeschlossen und bauen ihre Vorbedingungen selbst auf. Wiederverwendbare Setup-Schritte liegen als gemeinsame Bausteine im Paket. Szenarien werden nicht verkettet. Stammdaten der Umgebung darf ein Szenario voraussetzen, wenn es sie im Manifest deklariert.
 - Das Manifest markiert jedes Szenario als `released` oder `draft`. Die UI zeigt nur `released`. `draft` ist per Config sichtbar schaltbar. Freigeben oder Sperren geht nur über ein neues Paket.
 - Szenariotext und Code stehen nebeneinander. Das Manifest hält den Hash der Textversion fest, aus der der Code entstand. Ein geänderter Text macht den Code veraltet.
@@ -100,7 +105,9 @@ Die Basis ist projektneutral und wiederverwendbar. Projektspezifisches kommt als
 
 ### Speicherung
 
-- Lauf-Historie, Reports, Traces und Lauf-Protokolle liegen in einem gemounteten Volume (SQLite und Dateien), nicht in der Kunden-DB.
+- Lauf-Historie und Lauf-Protokolle liegen in SQLite, Reports, Traces und Screenshots als Dateien, beides in einem gemounteten Volume und nicht in der Kunden-DB.
+- Layout: `/data/db.sqlite`, `/data/runs/<run-id>/`, `/data/sessions/` (`storageState` je Persona, nur für den Container-Benutzer lesbar, nie im Report-ZIP), `/config/config.yaml` (schreibgeschützt). Das Testpaket liegt im Image unter `/opt/package`.
+- SQLite-Migrationen laufen beim Start automatisch (Flyway). Offene Undo-Einträge bleiben nach einem Update ausführbar.
 - Aufbewahrung konfigurierbar, Default 30 Tage. Undo-Protokolle bleiben, bis das Undo erledigt oder bewusst verworfen wurde.
 
 ### Sicherheit
@@ -126,6 +133,9 @@ Die Basis ist projektneutral und wiederverwendbar. Projektspezifisches kommt als
 
 - Container, zustandsarm bis auf das Volume. Konfiguration per Env und Volume, Healthcheck, Logs auf stdout.
 - Kein Internetzugang beim Kunden angenommen. Keine Laufzeitabhängigkeit von Cloud- oder LLM-Diensten.
+- Technologie: Quarkus (Java 21), Angular über Quinoa, SQLite, Testpakete in TypeScript mit Playwright Test. Details: ADR 0001.
+- Der Betreiber stellt sicher, dass das Tool nur über TLS erreichbar ist (Reverse Proxy oder Ingress). Das gehört in die Betriebsdoku.
+- Test der Basis: `@QuarkusTest`, Playwright Test für die Runtime, Ende-zu-Ende gegen eine Dummy-App mit Keycloak als Testcontainer.
 
 ### Qualitätssicherung bei uns
 
