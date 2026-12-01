@@ -1,0 +1,14 @@
+paket:
+  name: testpaket
+  version: 1.2.3
+runtime: ">=0.1.0 <1.0.0"
+szenarien:
+  - id: antrag-anlegen
+    titel: Antrag anlegen
+    pfad: [Anträge, Erfassung, Antrag anlegen]
+    tags: [smoke]
+    text: texte/antrag-anlegen.md
+  - id: antrag-genehmigen
+    titel: Antrag genehmigen
+    pfad: [Anträge, Bearbeitung, Antrag genehmigen]
+    text: texte/antrag-genehmigen.md

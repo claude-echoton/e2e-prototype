@@ -1,0 +1,29 @@
+import { baueBaum, Szenario } from './szenario';
+
+const szenario = (id: string, pfad: string[]): Szenario => ({
+  id,
+  titel: pfad[pfad.length - 1],
+  pfad,
+  tags: [],
+  text: `Text ${id}`,
+});
+
+describe('baueBaum', () => {
+  it('gruppiert Szenarien nach Bereich und Feature', () => {
+    const baum = baueBaum([
+      szenario('a', ['Anträge', 'Erfassung', 'Anlegen']),
+      szenario('b', ['Anträge', 'Erfassung', 'Ändern']),
+      szenario('c', ['Anträge', 'Bearbeitung', 'Genehmigen']),
+    ]);
+
+    expect(baum.map((k) => k.name)).toEqual(['Anträge']);
+    const features = baum[0].kinder;
+    expect(features.map((k) => k.name)).toEqual(['Erfassung', 'Bearbeitung']);
+    expect(features[0].kinder.map((k) => k.szenario?.id)).toEqual(['a', 'b']);
+    expect(features[1].kinder.map((k) => k.szenario?.id)).toEqual(['c']);
+  });
+
+  it('liefert für eine leere Liste einen leeren Baum', () => {
+    expect(baueBaum([])).toEqual([]);
+  });
+});

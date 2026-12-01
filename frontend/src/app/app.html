@@ -1,4 +1,28 @@
 <main>
   <h1>Basis für fachliche Tests</h1>
-  <p>Szenarien folgen in einem späteren Ticket.</p>
+
+  @if (laedt()) {
+    <p>Szenarien werden geladen …</p>
+  } @else if (fehler()) {
+    <p role="alert">Die Szenarien konnten nicht geladen werden.</p>
+  } @else if (baum().length === 0) {
+    <p>Das Testpaket enthält keine Szenarien.</p>
+  } @else {
+    <div class="inhalt">
+      <nav aria-label="Szenarien">
+        <app-knoten [knoten]="baum()" [gewaehlt]="gewaehlt()" (wahl)="gewaehlt.set($event)" />
+      </nav>
+      <section aria-live="polite">
+        @if (gewaehlt(); as szenario) {
+          <h2>{{ szenario.titel }}</h2>
+          @if (szenario.tags.length > 0) {
+            <p class="tags">Tags: {{ szenario.tags.join(', ') }}</p>
+          }
+          <pre class="beschreibung">{{ szenario.text }}</pre>
+        } @else {
+          <p>Szenario aus der Liste wählen.</p>
+        }
+      </section>
+    </div>
+  }
 </main>

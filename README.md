@@ -14,6 +14,15 @@ Die Runtime-Tests brauchen Docker (Keycloak als Testcontainer) und Chromium (`./
 
 Basis-Image: `docker build -t basis:dev .`
 
+## Konfiguration
+
+- Basic-Auth-Zugang (verpflichtend, sonst bricht der Start ab): `BASIS_AUTH_USER` und `BASIS_AUTH_PASSWORD` als Env
+  oder als Docker-Secret (Dateien `/run/secrets/basis.auth.user`, `/run/secrets/basis.auth.password`).
+  Der Healthcheck im Image liest die Env-Variablen, bei Secrets-Betrieb muss er angepasst werden.
+- Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`, Default `/opt/package`).
+  Ein ungültiges Manifest bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`,
+  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`.
+
 ## Test-Konventionen (TDD)
 
 - **API-Seam** (primär): Black-Box gegen die HTTP-API, nur beobachtbares Verhalten. Das Beispiel läuft als

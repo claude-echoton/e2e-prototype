@@ -2,10 +2,12 @@
 ARG PLAYWRIGHT_VERSION=1.65.1
 
 FROM maven:3.9.11-eclipse-temurin-21 AS backend-build
-WORKDIR /build
+WORKDIR /build/backend
 COPY backend/pom.xml .
 RUN mvn -B -q dependency:go-offline
 COPY backend/src src
+# Quinoa baut das Angular-Frontend (../frontend) beim Maven-Build mit
+COPY frontend /build/frontend
 RUN mvn -B -q package -DskipTests
 
 FROM node:24-bookworm-slim AS runtime-build
@@ -21,7 +23,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
  && rm -rf /var/lib/apt/lists/*
 
-COPY --from=backend-build /build/target/quarkus-app /opt/basis/backend
+COPY --from=backend-build /build/backend/target/quarkus-app /opt/basis/backend
 COPY --from=runtime-build /build/package.json /opt/basis/runtime/package.json
 COPY --from=runtime-build /build/dist /opt/basis/runtime/dist
 COPY --from=runtime-build /build/node_modules /opt/basis/runtime/node_modules
@@ -32,5 +34,5 @@ USER pwuser
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD node -e "fetch('http://localhost:8080/q/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://localhost:8080/q/health',{headers:{Authorization:'Basic '+Buffer.from(process.env.BASIS_AUTH_USER+':'+process.env.BASIS_AUTH_PASSWORD).toString('base64')}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["java", "-jar", "/opt/basis/backend/quarkus-run.jar"]

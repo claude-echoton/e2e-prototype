@@ -1,0 +1,21 @@
+<ul>
+  @for (eintrag of knoten(); track eintrag.szenario?.id ?? eintrag.name) {
+    <li>
+      @if (eintrag.szenario; as szenario) {
+        <button
+          type="button"
+          class="szenario"
+          [attr.aria-current]="gewaehlt()?.id === szenario.id ? 'true' : null"
+          (click)="wahl.emit(szenario)"
+        >
+          {{ szenario.titel }}
+        </button>
+      } @else {
+        <details open>
+          <summary>{{ eintrag.name }}</summary>
+          <app-knoten [knoten]="eintrag.kinder" [gewaehlt]="gewaehlt()" (wahl)="wahl.emit($event)" />
+        </details>
+      }
+    </li>
+  }
+</ul>

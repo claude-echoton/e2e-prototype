@@ -1,0 +1,6 @@
+.inhalt { display: flex; gap: 2rem; align-items: flex-start; }
+nav ul { list-style: none; padding-left: 1rem; margin: 0; }
+nav > app-knoten > ul { padding-left: 0; }
+.szenario { background: none; border: 0; padding: 0.15rem 0; cursor: pointer; text-align: left; font: inherit; }
+.szenario[aria-current='true'] { font-weight: bold; }
+.beschreibung { white-space: pre-wrap; font: inherit; }
