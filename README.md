@@ -21,6 +21,9 @@ bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`
 
 Läufe: `POST /api/laeufe` (`{"szenarioId": "...", "name": "..."}`, optional `name` für Nachvollziehbarkeit) startet einen Lauf (`202`),
 `GET /api/laeufe/<id>` liefert Status, Fehlerklasse und Schritte, `GET /api/laeufe/<id>/ereignisse` ist der Live-Strom (SSE) bis zum Endstatus, `GET /api/laeufe/letzte` liefert je Szenario den letzten Lauf (Liste in der UI).
+`GET /api/laeufe/historie?limit=` liefert die jüngsten Läufe (Default 100, max. 500, neueste zuerst) mit Name, Zeitpunkt, Ergebnis,
+Szenario-Version (die ersten 12 Hex-Zeichen des SHA-256 des Szenariotexts zum Start) und Paketversion; die UI zeigt sie als Tabelle und hat ein optionales Namensfeld.
+Die Aufbewahrung (`retentionTage`) löscht beim Start und alle 6 Stunden beendete Läufe samt `runs/<id>/` nach Ablauf. Läufe mit Undo-Einträgen bleiben erhalten.
 Pro Instanz läuft ein Lauf, weitere Starts warten: `GET /api/laeufe/warteschlange` liefert `aktuell` und `wartend`.
 `POST /api/laeufe/<id>/abbruch` bricht einen wartenden oder laufenden Lauf ab (`202`, bereits beendet: `409`). Ein Abbruch
 beendet den Kindprozess, das Protokoll bleibt, der Lauf zählt als fehlgeschlagen (Meldung "Vom Nutzer abgebrochen", ohne

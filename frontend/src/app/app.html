@@ -18,6 +18,19 @@
           (start)="starten($event)"
         />
       </nav>
+      <section class="start-name">
+        <label>
+          Name (optional)
+          <input
+            type="text"
+            name="name"
+            maxlength="100"
+            autocomplete="off"
+            [value]="name()"
+            (input)="name.set($any($event.target).value)"
+          />
+        </label>
+      </section>
       <section class="warteschlange" aria-label="Warteschlange" aria-live="polite">
         <h3>Warteschlange</h3>
         @if (!ausgelastet()) {
@@ -63,5 +76,8 @@
         }
       </section>
     </div>
+    <section aria-label="Historie" aria-live="polite">
+      <app-historie [laeufe]="historie()" [titel]="titel()" />
+    </section>
   }
 </main>

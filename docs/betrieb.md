@@ -37,7 +37,7 @@ und `/q/health` weiterleiten dürfen.
 
 - `/data` gehört dem Container-Benutzer `pwuser` (UID 1000). Bei einem Bind-Mount muss das Host-Verzeichnis für ihn schreibbar sein.
 - `/data` sichern, wenn die Historie erhalten bleiben soll. Offene Undo-Einträge liegen dort und bleiben nach einem Update ausführbar.
-- Die Aufbewahrung ist in der Konfiguration einstellbar (`retentionTage`, Default 30).
+- Die Aufbewahrung ist in der Konfiguration einstellbar (`retentionTage`, Default 30). Danach werden beendete Läufe samt Dateien gelöscht, Läufe mit offenen Undo-Einträgen bleiben.
 
 ## Konfiguration und Secrets
 

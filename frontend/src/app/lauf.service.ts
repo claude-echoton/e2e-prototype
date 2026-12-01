@@ -28,8 +28,13 @@ export class LaufService {
     return this.http.post<void>(`/api/laeufe/${encodeURIComponent(id)}/abbruch`, null);
   }
 
-  starten(szenarioId: string): Observable<Lauf> {
-    return this.http.post<Lauf>('/api/laeufe', { szenarioId });
+  historie(): Observable<Lauf[]> {
+    return this.http.get<Lauf[]>('/api/laeufe/historie');
+  }
+
+  starten(szenarioId: string, name?: string): Observable<Lauf> {
+    const wer = name?.trim();
+    return this.http.post<Lauf>('/api/laeufe', wer ? { szenarioId, name: wer } : { szenarioId });
   }
 
   /** Nach dem Endstatus wird die EventSource geschlossen, sonst öffnet der Browser sie erneut und spielt alles nochmal ab. */

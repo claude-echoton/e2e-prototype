@@ -16,16 +16,90 @@ import javax.sql.DataSource;
 @ApplicationScoped
 public class LaufRepository {
 
-    private static final String SPALTEN = "id, szenario_id, paket_version, name, status, fehlerklasse, "
-            + "fehlermeldung, angelegt_am, gestartet_am, beendet_am";
+    private static final String SPALTEN = "id, szenario_id, szenario_version, paket_version, name, status, "
+            + "fehlerklasse, fehlermeldung, angelegt_am, gestartet_am, beendet_am";
 
     @Inject
     DataSource dataSource;
 
     public void anlegen(Lauf lauf) {
-        ausfuehren("INSERT INTO lauf (id, szenario_id, paket_version, name, status, angelegt_am) VALUES (?,?,?,?,?,?)",
-                lauf.id(), lauf.szenarioId(), lauf.paketVersion(), lauf.name(), lauf.status().wert(),
-                lauf.angelegtAm().toString());
+        ausfuehren("INSERT INTO lauf (id, szenario_id, szenario_version, paket_version, name, status, angelegt_am) "
+                + "VALUES (?,?,?,?,?,?,?)",
+                lauf.id(), lauf.szenarioId(), lauf.szenarioVersion(), lauf.paketVersion(), lauf.name(),
+                lauf.status().wert(), lauf.angelegtAm().toString());
+    }
+
+    public List<Lauf> historie(int limit) {
+        List<Lauf> laeufe = new ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement s = c.prepareStatement(
+                        "SELECT " + SPALTEN + " FROM lauf ORDER BY angelegt_am DESC, rowid DESC LIMIT ?")) {
+            s.setInt(1, limit);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    laeufe.add(lesen(r));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Läufe nicht lesbar: " + e.getMessage(), e);
+        }
+        return laeufe;
+    }
+
+    /** IDs beendeter Läufe vor {@code grenze} ohne Undo-Protokoll. */
+    public List<String> abgelaufeneOhneProtokoll(Instant grenze) {
+        List<String> ids = new ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement s = c.prepareStatement("SELECT id FROM lauf WHERE beendet_am IS NOT NULL "
+                        + "AND beendet_am < ? AND NOT EXISTS (SELECT 1 FROM lauf_undo u WHERE u.lauf_id = lauf.id)")) {
+            s.setString(1, grenze.toString());
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    ids.add(r.getString(1));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Läufe nicht lesbar: " + e.getMessage(), e);
+        }
+        return ids;
+    }
+
+    /**
+     * Löscht den Lauf mit seinen Ereignissen, sofern er (unter dem Schreib-Lock erneut geprüft) kein Undo-Protokoll
+     * hat. Liefert, ob er gelöscht wurde.
+     */
+    public boolean loeschen(String id) {
+        synchronized (NUMMERN_LOCK) {
+            try (Connection c = dataSource.getConnection()) {
+                c.setAutoCommit(false);
+                try {
+                    try (PreparedStatement s = c.prepareStatement("SELECT 1 FROM lauf_undo WHERE lauf_id = ? LIMIT 1")) {
+                        s.setString(1, id);
+                        try (ResultSet r = s.executeQuery()) {
+                            if (r.next()) {
+                                c.rollback();
+                                return false;
+                            }
+                        }
+                    }
+                    try (PreparedStatement s = c.prepareStatement("DELETE FROM lauf_ereignis WHERE lauf_id = ?")) {
+                        s.setString(1, id);
+                        s.executeUpdate();
+                    }
+                    try (PreparedStatement s = c.prepareStatement("DELETE FROM lauf WHERE id = ?")) {
+                        s.setString(1, id);
+                        s.executeUpdate();
+                    }
+                    c.commit();
+                    return true;
+                } catch (SQLException | RuntimeException e) {
+                    c.rollback();
+                    throw e;
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Lauf nicht löschbar: " + e.getMessage(), e);
+            }
+        }
     }
 
     public Optional<Lauf> laden(String id) {
@@ -160,6 +234,7 @@ public class LaufRepository {
         return new Lauf(
                 r.getString("id"),
                 r.getString("szenario_id"),
+                r.getString("szenario_version"),
                 r.getString("paket_version"),
                 r.getString("name"),
                 LaufStatus.von(r.getString("status")),

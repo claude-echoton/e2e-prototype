@@ -94,6 +94,42 @@ class LaufApiTest {
     }
 
     @Test
+    void historieZeigtNameVersionenUndErgebnisNeuesteZuerst() {
+        String erster = starten("antrag-anlegen");
+        abwarten(erster);
+        String zweiter = auth().contentType(ContentType.JSON)
+                .body("{\"szenarioId\":\"antrag-genehmigen\",\"name\":\"  \"}")
+                .post("/api/laeufe").then().statusCode(202).extract().path("id");
+        abwarten(zweiter);
+
+        var historie = auth().get("/api/laeufe/historie").then().statusCode(200)
+                .body("[0].id", equalTo(zweiter))
+                .body("[0].name", nullValue())
+                .body("[0].status", equalTo("fehlgeschlagen"))
+                .body("[0].szenarioVersion", org.hamcrest.Matchers.matchesPattern("[0-9a-f]{12}"))
+                .body("[0].paketVersion", equalTo("1.2.3"))
+                .body("[1].id", equalTo(erster))
+                .body("[1].name", equalTo("Maria"))
+                .body("[1].beendetAm", notNullValue())
+                .extract().response();
+        assertTrue(!historie.path("[0].szenarioVersion").equals(historie.path("[1].szenarioVersion")));
+    }
+
+    @Test
+    void zuLangerNameWirdAbgelehnt() {
+        auth().contentType(ContentType.JSON)
+                .body("{\"szenarioId\":\"antrag-anlegen\",\"name\":\"" + "x".repeat(101) + "\"}")
+                .post("/api/laeufe").then().statusCode(400);
+    }
+
+    @Test
+    void historieBegrenztDieAnzahlUndVerlangtZugang() {
+        auth().get("/api/laeufe/historie?limit=1").then().statusCode(200).body("$", hasSize(1));
+        auth().get("/api/laeufe/historie?limit=-5").then().statusCode(200).body("$", hasSize(1));
+        given().get("/api/laeufe/historie").then().statusCode(401);
+    }
+
+    @Test
     void assertionFehlerWirdMitFehlerklasseGespeichert() {
         Response r = abwarten(starten("antrag-genehmigen"));
 

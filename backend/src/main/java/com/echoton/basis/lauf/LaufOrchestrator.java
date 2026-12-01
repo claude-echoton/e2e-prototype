@@ -117,8 +117,8 @@ public class LaufOrchestrator {
     }
 
     public Lauf starten(Szenario szenario, String name) {
-        Lauf lauf = new Lauf(UUID.randomUUID().toString(), szenario.id(), paketHolder.paket().version(),
-                name == null || name.isBlank() ? null : name.strip(), LaufStatus.WARTEND, null, null, Instant.now(),
+        Lauf lauf = new Lauf(UUID.randomUUID().toString(), szenario.id(), szenarioVersion(szenario),
+                paketHolder.paket().version(), name == null || name.isBlank() ? null : name.strip(), LaufStatus.WARTEND, null, null, Instant.now(),
                 null, null);
         Eintrag eintrag = new Eintrag(lauf, szenario);
         synchronized (sperre) {
@@ -128,6 +128,17 @@ public class LaufOrchestrator {
         }
         worker.execute(() -> ausfuehren(eintrag));
         return lauf;
+    }
+
+    /** Version eines Szenarios: die ersten 12 Hex-Zeichen des SHA-256 seines Texts (das Manifest führt keine eigene). */
+    static String szenarioVersion(Szenario szenario) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest((szenario.text() == null ? "" : szenario.text()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash, 0, 6);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public Warteschlange warteschlange() {

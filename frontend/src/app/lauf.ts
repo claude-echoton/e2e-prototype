@@ -4,6 +4,7 @@ export type Fehlerklasse = 'assertion' | 'umgebung' | 'tool';
 export interface Lauf {
   id: string;
   szenarioId: string;
+  szenarioVersion: string | null;
   paketVersion: string;
   name: string | null;
   status: LaufStatus;

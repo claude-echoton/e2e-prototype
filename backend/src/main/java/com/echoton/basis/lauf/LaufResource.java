@@ -57,6 +57,9 @@ public class LaufResource {
         if (anfrage == null || anfrage.szenarioId() == null || anfrage.szenarioId().isBlank()) {
             throw new WebApplicationException("szenarioId fehlt", Response.Status.BAD_REQUEST);
         }
+        if (anfrage.name() != null && anfrage.name().strip().length() > 100) {
+            throw new WebApplicationException("name ist länger als 100 Zeichen", Response.Status.BAD_REQUEST);
+        }
         Szenario szenario = paketHolder.paket().szenarien().stream()
                 .filter(s -> s.id().equals(anfrage.szenarioId())).findFirst()
                 .orElseThrow(() -> new NotFoundException("Szenario '" + anfrage.szenarioId() + "' unbekannt"));
@@ -74,6 +77,14 @@ public class LaufResource {
     @Produces(MediaType.APPLICATION_JSON)
     public List<Lauf> letzte() {
         return repository.letzteJeSzenario();
+    }
+
+    /** Historie aller Läufe, neueste zuerst; {@code limit} Default 100, höchstens 500. */
+    @GET
+    @Path("historie")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<Lauf> historie(@jakarta.ws.rs.QueryParam("limit") Integer limit) {
+        return repository.historie(Math.max(1, Math.min(limit == null ? 100 : limit, 500)));
     }
 
     @GET

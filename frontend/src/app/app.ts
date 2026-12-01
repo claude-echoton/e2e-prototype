@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
+import { Historie } from './historie';
 import { Knoten } from './knoten';
 import { Lauf, Warteschlange } from './lauf';
 import { LaufService } from './lauf.service';
@@ -9,7 +10,7 @@ import { baueBaum, Szenario } from './szenario';
 import { SzenarioService } from './szenario.service';
 
 @Component({
-  imports: [Knoten, Laufansicht],
+  imports: [Historie, Knoten, Laufansicht],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -24,6 +25,8 @@ export class App {
   protected readonly startFehler = signal(false);
   protected readonly warteschlange = signal<Warteschlange>({ aktuell: null, wartend: [] });
   protected readonly abbruchFehler = signal(false);
+  protected readonly historie = signal<Lauf[]>([]);
+  protected readonly name = signal('');
 
   private readonly zustand = toSignal(
     this.service.laden().pipe(
@@ -46,6 +49,7 @@ export class App {
 
   constructor() {
     this.laeufeLaden();
+    this.historieLaden();
     timer(0, 3000)
       .pipe(
         switchMap(() => this.laufService.warteschlange().pipe(catchError(() => of(undefined)))),
@@ -72,6 +76,14 @@ export class App {
   private aktualisieren(): void {
     this.warteschlangeLaden();
     this.laeufeLaden();
+    this.historieLaden();
+  }
+
+  private historieLaden(): void {
+    this.laufService.historie().subscribe({
+      next: (liste) => this.historie.set(liste),
+      error: () => undefined,
+    });
   }
 
   protected warteschlangeLaden(): void {
@@ -87,6 +99,7 @@ export class App {
     const neu = new Set(ids(q));
     if (ids(this.warteschlange()).some((id) => !neu.has(id))) {
       this.laeufeLaden();
+      this.historieLaden();
     }
     this.warteschlange.set(q);
   }
@@ -94,8 +107,9 @@ export class App {
   protected starten(szenario: Szenario): void {
     this.gewaehlt.set(szenario);
     this.startFehler.set(false);
-    this.laufService.starten(szenario.id).subscribe({
+    this.laufService.starten(szenario.id, this.name()).subscribe({
       next: (lauf) => {
+        this.historieLaden();
         this.aktiverLauf.set(lauf);
         this.laeufe.update((l) => ({ ...l, [lauf.szenarioId]: lauf }));
         this.warteschlangeLaden();
