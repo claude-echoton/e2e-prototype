@@ -2,16 +2,15 @@ package com.echoton.basis.status;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** Status der Basis. */
 @ApplicationScoped
 public class BasisStatus {
 
-    public static final String PLATZHALTER = "platzhalter";
+    public static final String PLACEHOLDER = "platzhalter";
 
-    public StatusAntwort aktuell() {
-        return new StatusAntwort(PLATZHALTER);
+    public StatusResponse current() {
+        return new StatusResponse(PLACEHOLDER);
     }
 
-    public record StatusAntwort(String status) {
+    public record StatusResponse(String status) {
     }
 }

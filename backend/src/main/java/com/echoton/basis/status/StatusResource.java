@@ -14,7 +14,7 @@ public class StatusResource {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    public BasisStatus.StatusAntwort status() {
-        return basisStatus.aktuell();
+    public BasisStatus.StatusResponse status() {
+        return basisStatus.current();
     }
 }

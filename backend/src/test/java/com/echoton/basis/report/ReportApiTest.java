@@ -22,21 +22,21 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.Test;
 
-/** Der Kindprozess ist {@code fake-runner.mjs}. */
+/** API seam test for the report: the child process is {@code fake-runner.mjs}. */
 @QuarkusTest
 class ReportApiTest {
 
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3};
 
     private static io.restassured.specification.RequestSpecification auth() {
-        return given().auth().preemptive().basic("tester", "geheim-basic");
+        return given().auth().preemptive().basic("tester", "s3cret-basic");
     }
 
-    private static String lauf(String scenarioId) {
+    private static String run(String scenarioId) {
         String id = auth().contentType(ContentType.JSON).body("{\"scenarioId\":\"" + scenarioId + "\"}")
                 .post("/api/runs").then().statusCode(202).extract().path("id");
-        Instant frist = Instant.now().plus(Duration.ofSeconds(30));
-        while (Instant.now().isBefore(frist)) {
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+        while (Instant.now().isBefore(deadline)) {
             String status = auth().get("/api/runs/" + id).path("run.status");
             if (status.equals("passed") || status.equals("failed")) {
                 return id;
@@ -47,66 +47,66 @@ class ReportApiTest {
                 throw new IllegalStateException(e);
             }
         }
-        throw new AssertionError("Lauf " + id + " wurde nicht rechtzeitig fertig");
+        throw new AssertionError("Run " + id + " did not finish in time");
     }
 
     private static Map<String, String> zip(Response r) throws IOException {
-        Map<String, String> inhalt = new LinkedHashMap<>();
+        Map<String, String> content = new LinkedHashMap<>();
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(r.asByteArray()))) {
             ZipEntry e;
             while ((e = in.getNextEntry()) != null) {
-                inhalt.put(e.getName(), new String(in.readAllBytes(), StandardCharsets.ISO_8859_1));
+                content.put(e.getName(), new String(in.readAllBytes(), StandardCharsets.ISO_8859_1));
             }
         }
-        return inhalt;
+        return content;
     }
 
     @Test
-    void reportVerlangtZugang() {
+    void reportRequiresAccess() {
         given().get("/api/runs/x/report").then().statusCode(401);
     }
 
     @Test
-    void unbekannterLaufHatKeinenReport() {
-        auth().get("/api/runs/gibt-es-nicht/report").then().statusCode(404);
+    void unknownRunHasNoReport() {
+        auth().get("/api/runs/does-not-exist/report").then().statusCode(404);
     }
 
     @Test
-    void bestandenerLaufHatKeinenReport() {
-        auth().get("/api/runs/" + lauf("antrag-anlegen") + "/report").then().statusCode(409);
+    void passedRunHasNoReport() {
+        auth().get("/api/runs/" + run("antrag-anlegen") + "/report").then().statusCode(409);
     }
 
     @Test
-    void fehlgeschlagenerLaufLiefertMaskiertesReportZip() throws IOException {
-        String id = lauf("antrag-genehmigen");
-        Path ergebnis = Files.createDirectories(Path.of("target/test-data/runs", id, "output/genehmigen"));
-        Files.write(ergebnis.resolve("test-failed-1.png"), PNG);
-        Files.writeString(ergebnis.resolve("storageState.json"), "{\"cookies\":[]}");
+    void failedRunDeliversMaskedReportZip() throws IOException {
+        String id = run("antrag-genehmigen");
+        Path result = Files.createDirectories(Path.of("target/test-data/runs", id, "output/genehmigen"));
+        Files.write(result.resolve("test-failed-1.png"), PNG);
+        Files.writeString(result.resolve("storageState.json"), "{\"cookies\":[]}");
 
         Response r = auth().get("/api/runs/" + id + "/report");
 
         r.then().statusCode(200).contentType("application/zip")
                 .header("Content-Disposition", containsString("report-antrag-genehmigen-" + id + ".zip"));
-        Map<String, String> inhalt = zip(r);
-        assertTrue(inhalt.get("report.json").contains("\"scenarioId\" : \"antrag-genehmigen\""));
-        assertTrue(inhalt.get("report.json").contains("\"packageVersion\" : \"1.2.3\""));
-        assertTrue(inhalt.get("report.json").contains("\"errorClass\" : \"assertion\""));
-        assertTrue(inhalt.get("steps.txt").contains("Antrag prüfen") || inhalt.get("steps.txt").contains("Antrag pr"));
-        assertTrue(inhalt.get("logs.txt").contains("Login von a.muster mit *** fehlgeschlagen"), inhalt.get("logs.txt"));
-        assertFalse(inhalt.get("logs.txt").contains("geheim-persona"));
-        assertTrue(inhalt.get("environment.json").contains("https://app.test.example/portal"));
-        assertFalse(inhalt.get("environment.json").contains("geheim"));
-        assertTrue(inhalt.containsKey("screenshots/genehmigen_test-failed-1.png"), inhalt.keySet().toString());
-        assertTrue(inhalt.keySet().stream().noneMatch(n -> n.toLowerCase().contains("storagestate")));
+        Map<String, String> content = zip(r);
+        assertTrue(content.get("report.json").contains("\"scenarioId\" : \"antrag-genehmigen\""));
+        assertTrue(content.get("report.json").contains("\"packageVersion\" : \"1.2.3\""));
+        assertTrue(content.get("report.json").contains("\"errorClass\" : \"assertion\""));
+        assertTrue(content.get("steps.txt").contains("Antrag prüfen") || content.get("steps.txt").contains("Antrag pr"));
+        assertTrue(content.get("logs.txt").contains("Login of a.muster with *** failed"), content.get("logs.txt"));
+        assertFalse(content.get("logs.txt").contains("s3cret-persona"));
+        assertTrue(content.get("environment.json").contains("https://app.test.example/portal"));
+        assertFalse(content.get("environment.json").contains("s3cret"));
+        assertTrue(content.containsKey("screenshots/genehmigen_test-failed-1.png"), content.keySet().toString());
+        assertTrue(content.keySet().stream().noneMatch(n -> n.toLowerCase().contains("storagestate")));
     }
 
     @Test
-    void konfigurationSchaltetDieAufzeichnungSichtbarInDerUmgebungInfoEin() throws IOException {
-        String id = lauf("antrag-genehmigen");
+    void configurationSwitchesRecordingVisibleInEnvironmentInfo() throws IOException {
+        String id = run("antrag-genehmigen");
 
-        Map<String, String> inhalt = zip(auth().get("/api/runs/" + id + "/report"));
+        Map<String, String> content = zip(auth().get("/api/runs/" + id + "/report"));
 
-        assertTrue(inhalt.get("environment.json").contains("\"recordArtifacts\" : true"));
+        assertTrue(content.get("environment.json").contains("\"recordArtifacts\" : true"));
         auth().get("/api/runs/" + id).then().body("run.status", equalTo("failed"));
     }
 }

@@ -6,7 +6,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
-/** Modul-Seam-Test, siehe README "Test-Konventionen". */
+/** Module seam test, see README "Test-Konventionen". */
 @QuarkusTest
 class BasisStatusTest {
 
@@ -14,7 +14,7 @@ class BasisStatusTest {
     BasisStatus basisStatus;
 
     @Test
-    void aktuellMeldetPlatzhalterStatus() {
-        assertEquals("platzhalter", basisStatus.aktuell().status());
+    void currentReportsPlaceholderStatus() {
+        assertEquals("platzhalter", basisStatus.current().status());
     }
 }
