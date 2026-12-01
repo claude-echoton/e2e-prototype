@@ -31,4 +31,6 @@ h2 { font-weight: 500; margin: 0 0 0.5rem; }
 .open-undo .text { flex: 1; }
 .open-objects { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; color: var(--mat-sys-on-surface-variant); font-size: 0.85rem; }
 .queue ol { padding-left: 1.5rem; }
-.smoke-recommendation { background: var(--mat-sys-secondary-container); border-radius: 0.75rem; padding: 0 1rem 0.5rem; margin-top: 1rem; }
+.smoke-recommendation { background: var(--mat-sys-secondary-container); border-radius: 0.75rem; padding: 1rem 1.25rem; margin-top: 1rem; display: flow-root; }
+.smoke-recommendation > :first-child { margin-top: 0; }
+.smoke-recommendation > :last-child { margin-bottom: 0; }
