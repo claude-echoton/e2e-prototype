@@ -14,7 +14,6 @@ export class Knoten {
   readonly knoten = input.required<BaumKnoten[]>();
   readonly gewaehlt = input<Szenario | undefined>();
   readonly laeufe = input<Record<string, Lauf>>({});
-  readonly startGesperrt = input(false);
   readonly wahl = output<Szenario>();
   readonly start = output<Szenario>();
 }

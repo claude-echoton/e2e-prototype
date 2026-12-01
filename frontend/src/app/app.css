@@ -9,3 +9,5 @@ nav > app-knoten > ul { padding-left: 0; }
 .lauf-info[data-status='fehlgeschlagen'], .lauf-status[data-status='fehlgeschlagen'] { color: #b00020; }
 .schritte { padding-left: 1.5rem; }
 .log { white-space: pre-wrap; font-size: 0.85em; }
+.warteschlange { min-width: 14rem; }
+.warteschlange ol { padding-left: 1.5rem; }

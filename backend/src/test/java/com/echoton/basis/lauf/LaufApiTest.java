@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -179,6 +180,102 @@ class LaufApiTest {
         Instant ersterEnde = Instant.parse(ersterErgebnis.path("lauf.beendetAm"));
         Instant zweiterStart = Instant.parse(zweiterErgebnis.path("lauf.gestartetAm"));
         assertTrue(!zweiterStart.isBefore(ersterEnde), "Zweiter Lauf startete vor dem Ende des ersten");
+    }
+
+    private static void aufStatus(String id, String status) {
+        Instant frist = Instant.now().plus(Duration.ofSeconds(20));
+        while (Instant.now().isBefore(frist)) {
+            Response r = auth().get("/api/laeufe/" + id);
+            // "laeuft" gilt erst, wenn der Kindprozess seinen ersten Schritt gemeldet hat
+            if (status.equals(r.path("lauf.status"))
+                    && (!status.equals("laeuft") || !r.<java.util.List<?>>path("schritte").isEmpty())) {
+                return;
+            }
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new AssertionError("Lauf " + id + " erreichte nie den Status " + status);
+    }
+
+    @Test
+    void warteschlangeZeigtAktuellenLaufUndWartende() {
+        String erster = starten("haengt");
+        aufStatus(erster, "laeuft");
+        String zweiter = starten("antrag-anlegen");
+        String dritter = starten("antrag-genehmigen");
+
+        auth().get("/api/laeufe/warteschlange").then().statusCode(200)
+                .body("aktuell.id", equalTo(erster))
+                .body("wartend.id", equalTo(java.util.List.of(zweiter, dritter)))
+                .body("wartend.status", equalTo(java.util.List.of("wartend", "wartend")));
+        given().get("/api/laeufe/warteschlange").then().statusCode(401);
+
+        auth().post("/api/laeufe/" + erster + "/abbruch").then().statusCode(202);
+        abwarten(dritter);
+        auth().get("/api/laeufe/warteschlange").then().body("aktuell", nullValue()).body("wartend", hasSize(0));
+    }
+
+    @Test
+    void abbruchBeendetDenLaufendenLaufMitErhaltenemProtokoll() {
+        String id = starten("haengt");
+        aufStatus(id, "laeuft");
+
+        auth().post("/api/laeufe/" + id + "/abbruch").then().statusCode(202);
+
+        Response r = abwarten(id);
+        r.then().body("lauf.status", equalTo("fehlgeschlagen"))
+                .body("lauf.fehlermeldung", equalTo("Vom Nutzer abgebrochen"))
+                .body("lauf.fehlerklasse", nullValue())
+                .body("lauf.gestartetAm", notNullValue())
+                .body("schritte.name", hasItem("Hängt"));
+        String sse = ereignisse(id);
+        assertTrue(sse.contains("\"status\":\"wartend\"") && sse.contains("\"status\":\"laeuft\""), sse);
+        assertTrue(sse.contains("Vom Nutzer abgebrochen"), sse);
+    }
+
+    @Test
+    void abbruchEinesWartendenLaufsStartetIhnNie() {
+        String erster = starten("haengt");
+        aufStatus(erster, "laeuft");
+        String zweiter = starten("antrag-anlegen");
+
+        auth().post("/api/laeufe/" + zweiter + "/abbruch").then().statusCode(202);
+
+        auth().get("/api/laeufe/" + zweiter).then().body("lauf.status", equalTo("fehlgeschlagen"))
+                .body("lauf.fehlermeldung", equalTo("Vom Nutzer abgebrochen"))
+                .body("lauf.gestartetAm", nullValue());
+        auth().get("/api/laeufe/warteschlange").then().body("wartend", hasSize(0));
+        auth().post("/api/laeufe/" + erster + "/abbruch").then().statusCode(202);
+        abwarten(erster);
+        auth().get("/api/laeufe/" + zweiter).then().body("lauf.status", equalTo("fehlgeschlagen"))
+                .body("lauf.gestartetAm", nullValue());
+    }
+
+    @Test
+    void abbruchLoestKeinUndoAus() {
+        String id = starten("haengt");
+        aufStatus(id, "laeuft");
+        auth().post("/api/laeufe/" + id + "/abbruch").then().statusCode(202);
+        abwarten(id);
+
+        String sse = ereignisse(id);
+
+        assertTrue(!sse.contains("undo"), sse);
+        assertTrue(sse.lastIndexOf("event:status") > sse.lastIndexOf("event:schritt")
+                || sse.lastIndexOf("event: status") > sse.lastIndexOf("event: schritt"), sse);
+    }
+
+    @Test
+    void abbruchBeendeterOderUnbekannterLaeufeWirdAbgelehnt() {
+        String id = starten("antrag-anlegen");
+        abwarten(id);
+
+        auth().post("/api/laeufe/" + id + "/abbruch").then().statusCode(409);
+        auth().post("/api/laeufe/gibt-es-nicht/abbruch").then().statusCode(404);
+        given().post("/api/laeufe/" + id + "/abbruch").then().statusCode(401);
     }
 
     @Test

@@ -127,28 +127,81 @@ describe('App', () => {
     expect(dom.querySelector('[role=alert]')?.textContent).toContain('nicht gestartet');
   });
 
-  it('sperrt weitere Starts bis der Lauf beendet ist', async () => {
+  const lauf = (id: string, szenarioId: string, status: string) => ({
+    id, szenarioId, paketVersion: '1', name: null, status, fehlerklasse: null, fehlermeldung: null,
+    angelegtAm: '2026-12-01T09:00:00Z', gestartetAm: null, beendetAm: null,
+  });
+
+  async function geladen() {
     const fixture = starten();
     http.expectOne('/api/szenarien').flush(szenarien);
     http.expectOne('/api/laeufe/letzte').flush([]);
     await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
     fixture.detectChanges();
+    return fixture;
+  }
+
+  it('lässt weitere Starts während eines Laufs zu und zeigt die Warteschlange', async () => {
+    const fixture = await geladen();
+    const dom = fixture.nativeElement as HTMLElement;
+    expect(dom.querySelector('.warteschlange .leer')).not.toBeNull();
+
+    (dom.querySelector('button.start') as HTMLButtonElement).click();
+    http.expectOne('/api/laeufe').flush(lauf('eins', 'a', 'wartend'));
+    http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: lauf('eins', 'a', 'laeuft'), wartend: [] });
+    fixture.detectChanges();
+
+    const buttons = Array.from(dom.querySelectorAll('button.start')) as HTMLButtonElement[];
+    expect(buttons.every((b) => !b.disabled)).toBe(true);
+    buttons[1].click();
+    http.expectOne('/api/laeufe').flush(lauf('zwei', 'b', 'wartend'));
+    http
+      .expectOne('/api/laeufe/warteschlange')
+      .flush({ aktuell: lauf('eins', 'a', 'laeuft'), wartend: [lauf('zwei', 'b', 'wartend')] });
+    fixture.detectChanges();
+
+    expect(dom.querySelector('.warteschlange .aktuell')?.textContent).toContain('Antrag anlegen');
+    const wartend = Array.from(dom.querySelectorAll('.warteschlange .wartend li')).map((l) => l.textContent);
+    expect(wartend).toHaveLength(1);
+    expect(wartend[0]).toContain('Antrag genehmigen');
+  });
+
+  it('bricht einen Lauf per Button ab und lädt die Warteschlange neu', async () => {
+    const fixture = await geladen();
     const dom = fixture.nativeElement as HTMLElement;
     (dom.querySelector('button.start') as HTMLButtonElement).click();
-    http
-      .expectOne('/api/laeufe')
-      .flush({ id: 'neu', szenarioId: 'a', paketVersion: '1', name: null, status: 'wartend', fehlerklasse: null,
-        fehlermeldung: null, angelegtAm: '2026-12-01T09:00:00Z', gestartetAm: null, beendetAm: null });
+    http.expectOne('/api/laeufe').flush(lauf('eins', 'a', 'wartend'));
+    http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: lauf('eins', 'a', 'laeuft'), wartend: [] });
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const buttons = () => Array.from(dom.querySelectorAll('button.start')) as HTMLButtonElement[];
-    expect(buttons().every((b) => b.disabled)).toBe(true);
 
-    FakeEventSource.alle[0].senden('status', { status: 'bestanden' });
-    fixture.detectChanges();
+    (dom.querySelector('.warteschlange .abbrechen') as HTMLButtonElement).click();
+    const abbruch = http.expectOne('/api/laeufe/eins/abbruch');
+    expect(abbruch.request.method).toBe('POST');
+    abbruch.flush(null, { status: 202, statusText: 'Accepted' });
+    http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
     http.expectOne('/api/laeufe/letzte').flush([]);
     fixture.detectChanges();
-    expect(buttons().every((b) => !b.disabled)).toBe(true);
+
+    expect(dom.querySelector('.warteschlange .aktuell')).toBeNull();
+    expect(dom.querySelector('.warteschlange .leer')).not.toBeNull();
+  });
+
+  it('meldet einen fehlgeschlagenen Abbruch', async () => {
+    const fixture = await geladen();
+    const dom = fixture.nativeElement as HTMLElement;
+    (dom.querySelector('button.start') as HTMLButtonElement).click();
+    http.expectOne('/api/laeufe').flush(lauf('eins', 'a', 'wartend'));
+    http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: lauf('eins', 'a', 'laeuft'), wartend: [] });
+    fixture.detectChanges();
+
+    (dom.querySelector('.warteschlange .abbrechen') as HTMLButtonElement).click();
+    http.expectOne('/api/laeufe/eins/abbruch').flush('x', { status: 409, statusText: 'Konflikt' });
+    http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
+    http.expectOne('/api/laeufe/letzte').flush([]);
+    fixture.detectChanges();
+
+    expect(dom.querySelector('.warteschlange [role=alert]')?.textContent).toContain('nicht abgebrochen');
   });
 });

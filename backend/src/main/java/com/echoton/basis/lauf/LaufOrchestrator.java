@@ -76,7 +76,29 @@ public class LaufOrchestrator {
     });
     private final Map<String, String> tokens = new ConcurrentHashMap<>();
     private final SecureRandom zufall = new SecureRandom();
+    private final Object sperre = new Object();
+    /** Wartende und laufender Lauf in Eingangsreihenfolge, geschützt durch {@link #sperre}. */
+    private final Map<String, Eintrag> offene = new java.util.LinkedHashMap<>();
     private volatile Process laufenderProzess;
+
+    private static final class Eintrag {
+        final Lauf lauf;
+        final Szenario szenario;
+        boolean gestartet;
+        volatile boolean abgebrochen;
+        Process prozess;
+
+        Eintrag(Lauf lauf, Szenario szenario) {
+            this.lauf = lauf;
+            this.szenario = szenario;
+        }
+    }
+
+    /** Aktueller Lauf (falls einer läuft) und die wartenden Läufe in Reihenfolge ihres Starts. */
+    public record Warteschlange(Lauf aktuell, List<Lauf> wartend) {
+    }
+
+    public enum Abbruch { ABGEBROCHEN, UNBEKANNT }
 
     void beimStart(@Observes StartupEvent event) {
         for (String id : repository.unterbrocheneAbschliessen("Backend wurde während des Laufs beendet", Instant.now())) {
@@ -97,10 +119,53 @@ public class LaufOrchestrator {
         Lauf lauf = new Lauf(UUID.randomUUID().toString(), szenario.id(), paketHolder.paket().version(),
                 name == null || name.isBlank() ? null : name.strip(), LaufStatus.WARTEND, null, null, Instant.now(),
                 null, null);
-        repository.anlegen(lauf);
-        statusEreignis(lauf.id(), LaufStatus.WARTEND, null, null);
-        worker.execute(() -> ausfuehren(lauf, szenario));
+        Eintrag eintrag = new Eintrag(lauf, szenario);
+        synchronized (sperre) {
+            repository.anlegen(lauf);
+            statusEreignis(lauf.id(), LaufStatus.WARTEND, null, null);
+            offene.put(lauf.id(), eintrag);
+        }
+        worker.execute(() -> ausfuehren(eintrag));
         return lauf;
+    }
+
+    public Warteschlange warteschlange() {
+        List<Eintrag> eintraege;
+        synchronized (sperre) {
+            eintraege = new ArrayList<>(offene.values());
+        }
+        Lauf aktuell = null;
+        List<Lauf> wartend = new ArrayList<>();
+        for (Eintrag e : eintraege) {
+            Lauf lauf = repository.laden(e.lauf.id()).orElse(e.lauf);
+            if (lauf.status() == LaufStatus.LAEUFT) {
+                aktuell = lauf;
+            } else if (lauf.status() == LaufStatus.WARTEND) {
+                wartend.add(lauf);
+            }
+        }
+        return new Warteschlange(aktuell, List.copyOf(wartend));
+    }
+
+    /**
+     * Bricht einen wartenden oder laufenden Lauf ab. Der Lauf endet als fehlgeschlagen, ein Undo löst das nicht aus.
+     * Bei einem laufenden Lauf wird der Kindprozessbaum beendet, das bisherige Protokoll bleibt erhalten.
+     */
+    public Abbruch abbrechen(String laufId) {
+        synchronized (sperre) {
+            Eintrag e = offene.get(laufId);
+            if (e == null) {
+                return Abbruch.UNBEKANNT;
+            }
+            e.abgebrochen = true;
+            if (!e.gestartet) {
+                offene.remove(laufId);
+                abschliessen(laufId, ABBRUCH);
+            } else if (e.prozess != null) {
+                beenden(e.prozess);
+            }
+            return Abbruch.ABGEBROCHEN;
+        }
     }
 
     /** Nimmt ein Ereignis der Runtime über den Loopback-Endpunkt an. Das Token prüft der Aufrufer mit {@link #tokenGueltig}. */
@@ -117,15 +182,24 @@ public class LaufOrchestrator {
                 token.getBytes(StandardCharsets.UTF_8));
     }
 
-    private void ausfuehren(Lauf lauf, Szenario szenario) {
+    private void ausfuehren(Eintrag eintrag) {
+        Lauf lauf = eintrag.lauf;
+        Szenario szenario = eintrag.szenario;
         String id = lauf.id();
+        synchronized (sperre) {
+            if (eintrag.abgebrochen) {
+                return;
+            }
+            eintrag.gestartet = true;
+        }
         String token = neuesToken();
         tokens.put(id, token);
         Process prozess = null;
         try {
             repository.alsLaufendMarkieren(id, Instant.now());
             statusEreignis(id, LaufStatus.LAEUFT, null, null);
-            Duration limit = zeitlimit();
+            Duration limit = zeitlimit(zeitlimitSekunden, szenario.zeitlimitMinuten(),
+                    konfiguration.szenarioZeitlimitMinuten());
             Path laufPfad = Path.of(datenPfad, "runs", id);
             Files.createDirectories(laufPfad);
             Files.createDirectories(Path.of(datenPfad, "sessions"));
@@ -135,6 +209,12 @@ public class LaufOrchestrator {
             umgebung(pb.environment(), id, token, laufPfad);
             prozess = pb.start();
             laufenderProzess = prozess;
+            synchronized (sperre) {
+                eintrag.prozess = prozess;
+                if (eintrag.abgebrochen) {
+                    beenden(prozess);
+                }
+            }
             Auslesen auslesen = new Auslesen(id, prozess);
             auslesen.starten();
 
@@ -144,31 +224,36 @@ public class LaufOrchestrator {
             }
             auslesen.warten();
             Integer exit = fertig ? prozess.exitValue() : null;
-            abschliessen(id, EreignisAuswertung.abschliessen(auslesen.ende, exit, !fertig, auslesen.protokollfehler));
+            abschliessen(id, eintrag.abgebrochen && auslesen.ende == null ? ABBRUCH
+                    : EreignisAuswertung.abschliessen(auslesen.ende, exit, !fertig, auslesen.protokollfehler));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             if (prozess != null) {
                 beenden(prozess);
             }
-            abschliessen(id, new EreignisAuswertung.Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.TOOL,
-                    "Lauf wurde unterbrochen"));
+            abschliessen(id, eintrag.abgebrochen ? ABBRUCH : new EreignisAuswertung.Ergebnis(LaufStatus.FEHLGESCHLAGEN,
+                    Fehlerklasse.TOOL, "Lauf wurde unterbrochen"));
         } catch (IOException | RuntimeException e) {
             LOG.errorf(e, "Lauf %s nicht ausführbar", id);
-            abschliessen(id, new EreignisAuswertung.Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.TOOL,
-                    "Testprozess nicht ausführbar: " + e.getMessage()));
+            abschliessen(id, eintrag.abgebrochen ? ABBRUCH : new EreignisAuswertung.Ergebnis(LaufStatus.FEHLGESCHLAGEN,
+                    Fehlerklasse.TOOL, "Testprozess nicht ausführbar: " + e.getMessage()));
         } finally {
             if (prozess != null) {
                 beenden(prozess);
             }
             laufenderProzess = null;
+            synchronized (sperre) {
+                offene.remove(id);
+            }
             tokens.remove(id);
             logZaehler.remove(id);
         }
     }
 
-    private Duration zeitlimit() {
-        return zeitlimitSekunden.map(Duration::ofSeconds)
-                .orElseGet(() -> Duration.ofMinutes(konfiguration.szenarioZeitlimitMinuten()));
+    /** Reihenfolge: technische Überschreibung (Tests), Zeitlimit des Szenarios aus dem Manifest, Default der Instanz. */
+    static Duration zeitlimit(Optional<Integer> ueberschreibungSekunden, Integer szenarioMinuten, int standardMinuten) {
+        return ueberschreibungSekunden.map(Duration::ofSeconds)
+                .orElseGet(() -> Duration.ofMinutes(szenarioMinuten != null ? szenarioMinuten : standardMinuten));
     }
 
     private List<String> befehl(Szenario szenario, Path laufPfad, Duration limit) {
@@ -213,6 +298,9 @@ public class LaufOrchestrator {
         zufall.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
+
+    private static final EreignisAuswertung.Ergebnis ABBRUCH = new EreignisAuswertung.Ergebnis(
+            LaufStatus.FEHLGESCHLAGEN, null, "Vom Nutzer abgebrochen");
 
     private static void beenden(Process p) {
         p.descendants().forEach(ProcessHandle::destroyForcibly);

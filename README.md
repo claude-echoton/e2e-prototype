@@ -21,6 +21,10 @@ bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`
 
 Läufe: `POST /api/laeufe` (`{"szenarioId": "...", "name": "..."}`, optional `name` für Nachvollziehbarkeit) startet einen Lauf (`202`),
 `GET /api/laeufe/<id>` liefert Status, Fehlerklasse und Schritte, `GET /api/laeufe/<id>/ereignisse` ist der Live-Strom (SSE) bis zum Endstatus, `GET /api/laeufe/letzte` liefert je Szenario den letzten Lauf (Liste in der UI).
+Pro Instanz läuft ein Lauf, weitere Starts warten: `GET /api/laeufe/warteschlange` liefert `aktuell` und `wartend`.
+`POST /api/laeufe/<id>/abbruch` bricht einen wartenden oder laufenden Lauf ab (`202`, bereits beendet: `409`). Ein Abbruch
+beendet den Kindprozess, das Protokoll bleibt, der Lauf zählt als fehlgeschlagen (Meldung "Vom Nutzer abgebrochen", ohne
+Fehlerklasse), ein Undo startet nicht. Zeitlimit je Szenario: `zeitlimitMinuten` im Manifest, sonst `szenarioZeitlimitMinuten` (Default 10).
 Ein Szenario braucht dafür `spec` (Playwright-Datei relativ zum Paket) im Manifest. Lauf-Status und Ereignisse liegen in `<basis.daten.pfad>/db.sqlite`
 (Default `/data`, Flyway-Migrationen beim Start), Ergebnisdateien in `<basis.daten.pfad>/runs/<lauf-id>/`. Schnittstelle zur Runtime: ADR 0001, Vertrag: `contract/`.
 
@@ -34,7 +38,7 @@ Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-pake
   Der Healthcheck im Image liest die Env-Variablen, bei Secrets-Betrieb muss er angepasst werden.
 - Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`, Default `/opt/package`).
   Ein ungültiges Manifest bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`,
-  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`.
+  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`, `zeitlimitMinuten`.
 
 ## Test-Konventionen (TDD)
 

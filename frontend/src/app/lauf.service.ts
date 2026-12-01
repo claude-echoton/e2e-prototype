@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { Observable } from 'rxjs';
-import { istBeendet, Lauf, LaufEreignis, LaufStatus } from './lauf';
+import { istBeendet, Lauf, LaufEreignis, LaufStatus, Warteschlange } from './lauf';
 
 /** Erzeugt die EventSource, austauschbar für Tests. */
 export const EVENT_SOURCE_FACTORY = new InjectionToken<(url: string) => EventSource>('EVENT_SOURCE_FACTORY', {
@@ -18,6 +18,14 @@ export class LaufService {
 
   letzte(): Observable<Lauf[]> {
     return this.http.get<Lauf[]>('/api/laeufe/letzte');
+  }
+
+  warteschlange(): Observable<Warteschlange> {
+    return this.http.get<Warteschlange>('/api/laeufe/warteschlange');
+  }
+
+  abbrechen(id: string): Observable<void> {
+    return this.http.post<void>(`/api/laeufe/${encodeURIComponent(id)}/abbruch`, null);
   }
 
   starten(szenarioId: string): Observable<Lauf> {

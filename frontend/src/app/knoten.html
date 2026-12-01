@@ -17,7 +17,7 @@
         } @else {
           <span class="lauf-info">noch nicht gelaufen</span>
         }
-        <button type="button" class="start" [disabled]="startGesperrt()" [attr.aria-label]="'Szenario starten: ' + szenario.titel" (click)="start.emit(szenario)">
+        <button type="button" class="start" [attr.aria-label]="'Szenario starten: ' + szenario.titel" (click)="start.emit(szenario)">
           Starten
         </button>
       } @else {
@@ -27,7 +27,6 @@
             [knoten]="eintrag.kinder"
             [gewaehlt]="gewaehlt()"
             [laeufe]="laeufe()"
-            [startGesperrt]="startGesperrt()"
             (wahl)="wahl.emit($event)"
             (start)="start.emit($event)"
           />

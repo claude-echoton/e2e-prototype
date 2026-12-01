@@ -14,6 +14,11 @@ export interface Lauf {
   beendetAm: string | null;
 }
 
+export interface Warteschlange {
+  aktuell: Lauf | null;
+  wartend: Lauf[];
+}
+
 export interface LaufEreignis {
   typ: string;
   daten: Record<string, unknown>;

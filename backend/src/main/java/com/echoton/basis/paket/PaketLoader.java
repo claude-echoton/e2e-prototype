@@ -49,9 +49,21 @@ public class PaketLoader {
             if (spec != null) {
                 paketDatei(verzeichnis, spec, "Code-Datei", ort);
             }
-            szenarien.add(new Szenario(id, titel, pfad, tags, szenariotext(verzeichnis, textPfad, ort), spec));
+            Integer zeitlimit = zeitlimitMinuten(knoten.path("zeitlimitMinuten"), ort);
+            szenarien.add(new Szenario(id, titel, pfad, tags, szenariotext(verzeichnis, textPfad, ort), spec,
+                    zeitlimit));
         }
         return new Testpaket(name, version, List.copyOf(szenarien));
+    }
+
+    private Integer zeitlimitMinuten(JsonNode knoten, String ort) {
+        if (knoten.isMissingNode() || knoten.isNull()) {
+            return null;
+        }
+        if (!knoten.isInt() || knoten.asInt() < 1) {
+            throw new PaketFehler("Manifest ungültig: " + ort + ": zeitlimitMinuten muss eine ganze Zahl ab 1 sein");
+        }
+        return knoten.asInt();
     }
 
     private JsonNode lesen(Path datei) {

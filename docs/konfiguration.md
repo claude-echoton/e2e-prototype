@@ -31,4 +31,5 @@ beim Start (stdout). URLs dürfen keine Zugangsdaten, Query, Fragment oder `..`/
 
 - `BASIS_DATEN_PFAD` (`basis.daten.pfad`, Default `/data`): Volume mit `db.sqlite`, `runs/` und `sessions/`.
 - `BASIS_RUNNER_BEFEHL` (`basis.runner.befehl`): Befehl des Kindprozesses, nur für Tests oder Sonderfälle zu ändern.
-- `basis.lauf.zeitlimit-sekunden` überschreibt `szenarioZeitlimitMinuten` (Tests).
+- Ein Szenario kann im Manifest mit `zeitlimitMinuten` ein eigenes Zeitlimit setzen, sonst gilt `szenarioZeitlimitMinuten`.
+- `basis.lauf.zeitlimit-sekunden` überschreibt beide (Tests).

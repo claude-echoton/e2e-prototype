@@ -75,6 +75,26 @@ public class LaufResource {
     }
 
     @GET
+    @Path("warteschlange")
+    @Produces(MediaType.APPLICATION_JSON)
+    public LaufOrchestrator.Warteschlange warteschlange() {
+        return orchestrator.warteschlange();
+    }
+
+    /** Ein bereits beendeter Lauf ist ein Konflikt. */
+    @POST
+    @Path("{id}/abbruch")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response abbrechen(@PathParam("id") String id) {
+        Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
+        if (lauf.status().beendet()
+                || orchestrator.abbrechen(id) == LaufOrchestrator.Abbruch.UNBEKANNT) {
+            throw new WebApplicationException("Lauf ist bereits beendet", Response.Status.CONFLICT);
+        }
+        return Response.accepted().build();
+    }
+
+    @GET
     @Path("{id}")
     @Produces(MediaType.APPLICATION_JSON)
     public LaufAnsicht lesen(@PathParam("id") String id) {

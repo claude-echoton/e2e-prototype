@@ -14,11 +14,35 @@
           [knoten]="baum()"
           [gewaehlt]="gewaehlt()"
           [laeufe]="laeufe()"
-          [startGesperrt]="startGesperrt()"
           (wahl)="gewaehlt.set($event)"
           (start)="starten($event)"
         />
       </nav>
+      <section class="warteschlange" aria-label="Warteschlange" aria-live="polite">
+        <h3>Warteschlange</h3>
+        @if (!ausgelastet()) {
+          <p class="leer">Kein Lauf aktiv.</p>
+        }
+        @if (warteschlange().aktuell; as lauf) {
+          <p class="aktuell">
+            Läuft: {{ titelVon(lauf) }}
+            <button type="button" class="abbrechen" (click)="abbrechen(lauf)">Abbrechen</button>
+          </p>
+        }
+        @if (warteschlange().wartend.length > 0) {
+          <ol class="wartend">
+            @for (lauf of warteschlange().wartend; track lauf.id) {
+              <li>
+                {{ titelVon(lauf) }}
+                <button type="button" class="abbrechen" (click)="abbrechen(lauf)">Abbrechen</button>
+              </li>
+            }
+          </ol>
+        }
+        @if (abbruchFehler()) {
+          <p role="alert">Der Lauf konnte nicht abgebrochen werden, möglicherweise ist er schon beendet.</p>
+        }
+      </section>
       <section aria-live="polite">
         @if (gewaehlt(); as szenario) {
           <h2>{{ szenario.titel }}</h2>

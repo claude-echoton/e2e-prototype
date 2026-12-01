@@ -58,7 +58,7 @@ class PaketLoaderTest {
         assertEquals("p", geladen.name());
         assertEquals("1.0.0", geladen.version());
         assertEquals(List.of(new Szenario("s1", "Erster", List.of("A", "B", "C"), List.of("smoke"),
-                "Beschreibung", "specs/s1.spec.ts")), geladen.szenarien());
+                "Beschreibung", "specs/s1.spec.ts", null)), geladen.szenarien());
     }
 
     @Test
@@ -145,6 +145,29 @@ class PaketLoaderTest {
     void textdateiAusserhalbDesPaketsWirdAbgelehnt() throws IOException {
         manifest(szenario("    titel: T\n    pfad: [A]\n    text: ../geheim.md\n"));
         fehlerMit("außerhalb des Pakets");
+    }
+
+    @Test
+    void zeitlimitMinutenWirdAusDemManifestGelesen() throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    zeitlimitMinuten: 25\n"));
+        text("t.md", "x");
+        assertEquals(25, loader.laden(paket).szenarien().get(0).zeitlimitMinuten());
+    }
+
+    @Test
+    void zeitlimitMinutenIstOptional() throws IOException {
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
+        text("t.md", "x");
+        assertEquals(null, loader.laden(paket).szenarien().get(0).zeitlimitMinuten());
+    }
+
+    @Test
+    void ungueltigesZeitlimitWirdGemeldet() throws IOException {
+        text("t.md", "x");
+        for (String wert : new String[] {"0", "-3", "zehn", "1.5"}) {
+            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    zeitlimitMinuten: " + wert + "\n"));
+            fehlerMit("Szenario 's1': zeitlimitMinuten");
+        }
     }
 
     @Test

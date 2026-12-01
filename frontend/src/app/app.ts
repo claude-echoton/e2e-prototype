@@ -1,8 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, startWith } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
 import { Knoten } from './knoten';
-import { Lauf } from './lauf';
+import { Lauf, Warteschlange } from './lauf';
 import { LaufService } from './lauf.service';
 import { Laufansicht } from './laufansicht';
 import { baueBaum, Szenario } from './szenario';
@@ -22,7 +22,8 @@ export class App {
   protected readonly laeufe = signal<Record<string, Lauf>>({});
   protected readonly aktiverLauf = signal<Lauf | undefined>(undefined);
   protected readonly startFehler = signal(false);
-  protected readonly startGesperrt = signal(false);
+  protected readonly warteschlange = signal<Warteschlange>({ aktuell: null, wartend: [] });
+  protected readonly abbruchFehler = signal(false);
 
   private readonly zustand = toSignal(
     this.service.laden().pipe(
@@ -35,30 +36,76 @@ export class App {
   protected readonly laedt = computed(() => this.zustand() === undefined);
   protected readonly fehler = computed(() => this.zustand()?.fehler ?? false);
   protected readonly baum = computed(() => baueBaum(this.zustand()?.szenarien ?? []));
+  protected readonly titel = computed(
+    () => new Map((this.zustand()?.szenarien ?? []).map((s) => [s.id, s.titel] as const)),
+  );
+  protected readonly ausgelastet = computed(() => {
+    const q = this.warteschlange();
+    return q.aktuell !== null || q.wartend.length > 0;
+  });
 
   constructor() {
     this.laeufeLaden();
+    timer(0, 3000)
+      .pipe(
+        switchMap(() => this.laufService.warteschlange().pipe(catchError(() => of(undefined)))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((q) => q && this.warteschlangeUebernehmen(q));
+  }
+
+  protected titelVon(lauf: Lauf): string {
+    return this.titel().get(lauf.szenarioId) ?? lauf.szenarioId;
+  }
+
+  protected abbrechen(lauf: Lauf): void {
+    this.abbruchFehler.set(false);
+    this.laufService.abbrechen(lauf.id).subscribe({
+      next: () => this.aktualisieren(),
+      error: () => {
+        this.abbruchFehler.set(true);
+        this.aktualisieren();
+      },
+    });
+  }
+
+  private aktualisieren(): void {
+    this.warteschlangeLaden();
+    this.laeufeLaden();
+  }
+
+  protected warteschlangeLaden(): void {
+    this.laufService.warteschlange().subscribe({
+      next: (q) => this.warteschlangeUebernehmen(q),
+      error: () => undefined,
+    });
+  }
+
+  /** Verschwindet ein Lauf aus der Warteschlange, hat er geendet: die Statusliste im Baum nachziehen. */
+  private warteschlangeUebernehmen(q: Warteschlange): void {
+    const ids = (w: Warteschlange) => [w.aktuell, ...w.wartend].flatMap((l) => (l ? [l.id] : []));
+    const neu = new Set(ids(q));
+    if (ids(this.warteschlange()).some((id) => !neu.has(id))) {
+      this.laeufeLaden();
+    }
+    this.warteschlange.set(q);
   }
 
   protected starten(szenario: Szenario): void {
     this.gewaehlt.set(szenario);
     this.startFehler.set(false);
-    this.startGesperrt.set(true);
     this.laufService.starten(szenario.id).subscribe({
       next: (lauf) => {
         this.aktiverLauf.set(lauf);
         this.laeufe.update((l) => ({ ...l, [lauf.szenarioId]: lauf }));
+        this.warteschlangeLaden();
       },
-      error: () => {
-        this.startFehler.set(true);
-        this.startGesperrt.set(false);
-      },
+      error: () => this.startFehler.set(true),
     });
   }
 
   protected laufEnde(): void {
-    this.startGesperrt.set(false);
-    this.laeufeLaden();
+    this.aktualisieren();
   }
 
   protected laeufeLaden(): void {
