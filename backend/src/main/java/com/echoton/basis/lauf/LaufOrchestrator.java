@@ -3,6 +3,7 @@ package com.echoton.basis.lauf;
 import com.echoton.basis.konfiguration.Konfiguration;
 import com.echoton.basis.paket.PaketHolder;
 import com.echoton.basis.paket.Szenario;
+import com.echoton.basis.paket.Voraussetzungspruefung;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.quarkus.runtime.ShutdownEvent;
@@ -59,6 +60,8 @@ public class LaufOrchestrator {
     Konfiguration konfiguration;
     @Inject
     ObjectMapper json;
+    @Inject
+    Voraussetzungspruefung pruefung;
 
     @ConfigProperty(name = "basis.runner.befehl")
     String runnerBefehl;
@@ -212,6 +215,12 @@ public class LaufOrchestrator {
         try {
             repository.alsLaufendMarkieren(id, Instant.now());
             statusEreignis(id, LaufStatus.LAEUFT, null, null);
+            List<String> fehlend = pruefung.fehlend(szenario);
+            if (!fehlend.isEmpty()) {
+                abschliessen(id, new EreignisAuswertung.Ergebnis(LaufStatus.FEHLGESCHLAGEN, Fehlerklasse.UMGEBUNG,
+                        "Voraussetzung nicht erfüllt: " + String.join("; ", fehlend)));
+                return;
+            }
             Duration limit = zeitlimit(zeitlimitSekunden, szenario.zeitlimitMinuten(),
                     konfiguration.szenarioZeitlimitMinuten());
             Path laufPfad = Path.of(datenPfad, "runs", id);

@@ -6,7 +6,7 @@ import { Knoten } from './knoten';
 import { Lauf, Warteschlange } from './lauf';
 import { LaufService } from './lauf.service';
 import { Laufansicht } from './laufansicht';
-import { baueBaum, Szenario } from './szenario';
+import { baueBaum, REVERSIBILITAET_TEXT, smokeSzenarien, Szenario } from './szenario';
 import { SzenarioService } from './szenario.service';
 
 @Component({
@@ -27,6 +27,8 @@ export class App {
   protected readonly abbruchFehler = signal(false);
   protected readonly historie = signal<Lauf[]>([]);
   protected readonly name = signal('');
+  protected readonly bestaetigung = signal<{ szenario: Szenario; datenModus: boolean } | undefined>(undefined);
+  protected readonly reversibilitaetText = REVERSIBILITAET_TEXT;
 
   private readonly zustand = toSignal(
     this.service.laden().pipe(
@@ -39,6 +41,7 @@ export class App {
   protected readonly laedt = computed(() => this.zustand() === undefined);
   protected readonly fehler = computed(() => this.zustand()?.fehler ?? false);
   protected readonly baum = computed(() => baueBaum(this.zustand()?.szenarien ?? []));
+  protected readonly smoke = computed(() => smokeSzenarien(this.zustand()?.szenarien ?? []).filter((s) => s.verfuegbar));
   protected readonly titel = computed(
     () => new Map((this.zustand()?.szenarien ?? []).map((s) => [s.id, s.titel] as const)),
   );
@@ -107,7 +110,28 @@ export class App {
   protected starten(szenario: Szenario, datenModus = false): void {
     this.gewaehlt.set(szenario);
     this.startFehler.set(false);
-    this.laufService.starten(szenario.id, this.name(), datenModus).subscribe({
+    if (szenario.reversibilitaet === 'nicht-moeglich') {
+      this.bestaetigung.set({ szenario, datenModus });
+      return;
+    }
+    this.bestaetigung.set(undefined);
+    this.losstarten(szenario, datenModus, false);
+  }
+
+  protected bestaetigen(): void {
+    const offen = this.bestaetigung();
+    if (offen) {
+      this.bestaetigung.set(undefined);
+      this.losstarten(offen.szenario, offen.datenModus, true);
+    }
+  }
+
+  protected bestaetigungVerwerfen(): void {
+    this.bestaetigung.set(undefined);
+  }
+
+  private losstarten(szenario: Szenario, datenModus: boolean, bestaetigt: boolean): void {
+    this.laufService.starten(szenario.id, this.name(), datenModus, bestaetigt).subscribe({
       next: (lauf) => {
         this.historieLaden();
         this.aktiverLauf.set(lauf);

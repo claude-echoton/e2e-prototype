@@ -41,6 +41,14 @@ describe('LaufService', () => {
     expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a', datenModus: true });
   });
 
+  it('sendet die Bestätigung nur, wenn sie gegeben ist', () => {
+    const service = TestBed.inject(LaufService);
+    const http = TestBed.inject(HttpTestingController);
+
+    service.starten('a', undefined, false, true).subscribe();
+    expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a', bestaetigt: true });
+  });
+
   it('liefert gemeldete Ergebnisse als Ereignis', () => {
     const empfangen: LaufEreignis[] = [];
     TestBed.inject(LaufService).ereignisse('abc').subscribe((e) => empfangen.push(e));

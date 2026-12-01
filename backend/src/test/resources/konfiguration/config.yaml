@@ -14,3 +14,5 @@ personas:
 retentionTage: 14
 draftSichtbar: true
 supportEmail: support@echoton.example
+stammdaten:
+  - kundenstamm

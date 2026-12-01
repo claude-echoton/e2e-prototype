@@ -58,7 +58,8 @@ class PaketLoaderTest {
         assertEquals("p", geladen.name());
         assertEquals("1.0.0", geladen.version());
         assertEquals(List.of(new Szenario("s1", "Erster", List.of("A", "B", "C"), List.of("smoke"),
-                "Beschreibung", "specs/s1.spec.ts", null, true)), geladen.szenarien());
+                "Beschreibung", "specs/s1.spec.ts", null, true, Reversibilitaet.NICHT_MOEGLICH,
+                Voraussetzungen.KEINE)), geladen.szenarien());
     }
 
     @Test
@@ -202,5 +203,63 @@ class PaketLoaderTest {
                 """);
         text("t.md", "x");
         fehlerMit("doppelt");
+    }
+
+    @Test
+    void reversibilitaetWirdGelesenUndIstOhneAngabeNichtMoeglich() throws IOException {
+        text("t.md", "x");
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n"));
+        assertEquals(Reversibilitaet.NICHT_MOEGLICH, loader.laden(paket).szenarien().get(0).reversibilitaet());
+        for (Reversibilitaet r : Reversibilitaet.values()) {
+            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    reversibilitaet: " + r.wert() + "\n"));
+            assertEquals(r, loader.laden(paket).szenarien().get(0).reversibilitaet());
+        }
+    }
+
+    @Test
+    void ungueltigeReversibilitaetWirdGemeldet() throws IOException {
+        text("t.md", "x");
+        for (String wert : new String[] {"vielleicht", "[a]", "1"}) {
+            manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    reversibilitaet: " + wert + "\n"));
+            fehlerMit("Szenario 's1': reversibilitaet");
+        }
+    }
+
+    @Test
+    void voraussetzungenWerdenGelesen() throws IOException {
+        text("t.md", "x");
+        manifest(szenario("""
+                    titel: T
+                    pfad: [A]
+                    text: t.md
+                    voraussetzungen:
+                      personas: [antragsteller]
+                      stammdaten: [kundenstamm, mandant]
+                      datenbank: true
+                """));
+        assertEquals(new Voraussetzungen(List.of("antragsteller"), List.of("kundenstamm", "mandant"), true),
+                loader.laden(paket).szenarien().get(0).voraussetzungen());
+    }
+
+    @Test
+    void teilweiseVoraussetzungenWerdenMitDefaultsErgaenzt() throws IOException {
+        text("t.md", "x");
+        manifest(szenario("    titel: T\n    pfad: [A]\n    text: t.md\n    voraussetzungen:\n      stammdaten: [x]\n"));
+        assertEquals(new Voraussetzungen(List.of(), List.of("x"), false),
+                loader.laden(paket).szenarien().get(0).voraussetzungen());
+    }
+
+    @Test
+    void ungueltigeVoraussetzungenWerdenGemeldet() throws IOException {
+        text("t.md", "x");
+        String kopf = "    titel: T\n    pfad: [A]\n    text: t.md\n    voraussetzungen:";
+        manifest(szenario(kopf + " [a]\n"));
+        fehlerMit("voraussetzungen muss eine Map sein");
+        manifest(szenario(kopf + "\n      datenbank: ja\n"));
+        fehlerMit("voraussetzungen.datenbank muss true oder false sein");
+        manifest(szenario(kopf + "\n      personas: a\n"));
+        fehlerMit("voraussetzungen.personas' muss eine Liste sein");
+        manifest(szenario(kopf + "\n      stammdaten: ['']\n"));
+        fehlerMit("voraussetzungen.stammdaten' enthält einen leeren Eintrag");
     }
 }

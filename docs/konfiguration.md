@@ -23,6 +23,8 @@ szenarioZeitlimitMinuten: 10                   # Default 10
 draftSichtbar: false                           # Default false
 artefakteAufzeichnen: true                     # Default true: Screenshots und Trace bei Fehlschlag
 supportEmail: support@echoton.example          # optional: Empfänger im mailto-Link des Fehlerreports
+stammdaten: [kundenstamm]                      # optional: Stammdaten der Umgebung, die der Kunde bestätigt (Voraussetzungs-Check)
+datenbankZugang: false                         # Default false: Szenarien mit DB-Voraussetzung sind sonst nicht verfügbar
 ```
 
 Die Allowlist-Einträge vergleichen Schema, Host und Port. Ein Eintrag mit Pfad erlaubt nur diesen Pfad und darunterliegende.

@@ -14,7 +14,9 @@ public record Konfiguration(
         int szenarioZeitlimitMinuten,
         boolean draftSichtbar,
         boolean artefakteAufzeichnen,
-        String supportEmail) {
+        String supportEmail,
+        List<String> stammdaten,
+        boolean datenbankZugang) {
 
     public record BasicAuth(String benutzer, String passwort) {
         @Override

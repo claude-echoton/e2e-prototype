@@ -57,7 +57,14 @@ Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-pake
   Der Healthcheck im Image liest die Env-Variablen, bei Secrets-Betrieb muss er angepasst werden.
 - Testpaket: Verzeichnis `basis.paket.verzeichnis` (Env `BASIS_PAKET_VERZEICHNIS`, Default `/opt/package`).
   Ein ungültiges Manifest bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `titel`,
-  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`, `zeitlimitMinuten`.
+  `pfad` (Bereich, Feature, Szenario), `text` (Markdown-Datei im Paket), optional `tags`, `zeitlimitMinuten`,
+  `reversibilitaet` (`vollstaendig`, `teilweise`, `nicht-moeglich`, Default `nicht-moeglich`) und `voraussetzungen`
+  (`personas`: Namen, `stammdaten`: Namen, `datenbank`: true/false). Bei `nicht-moeglich` verlangt der Start in der UI eine
+  Bestätigung, die API antwortet ohne `"bestaetigt": true` mit `409`. Vor dem Start des Testprozesses prüft das Backend
+  Personas gegen `personas` und Stammdaten gegen `stammdaten` der Instanzkonfiguration. Fehlt etwas, endet der Lauf als
+  Umgebungsfehler "Voraussetzung nicht erfüllt: …", ohne dass Daten angelegt werden. Szenarien mit `datenbank: true` sind ohne
+  `datenbankZugang: true` in der Konfiguration "nicht verfügbar" (`GET /api/szenarien`: `verfuegbar`, `nichtVerfuegbarGrund`)
+  und nicht startbar (`409`). Szenarien mit Tag `smoke` empfiehlt die UI als ersten Lauf.
 
 ## Test-Konventionen (TDD)
 

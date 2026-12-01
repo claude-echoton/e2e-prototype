@@ -1,7 +1,9 @@
 package com.echoton.basis.lauf;
 
 import com.echoton.basis.paket.PaketHolder;
+import com.echoton.basis.paket.Reversibilitaet;
 import com.echoton.basis.paket.Szenario;
+import com.echoton.basis.paket.Voraussetzungspruefung;
 import com.echoton.basis.report.ReportService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,8 +46,10 @@ public class LaufResource {
     ObjectMapper json;
     @Inject
     ReportService reportService;
+    @Inject
+    Voraussetzungspruefung pruefung;
 
-    public record StartAnfrage(String szenarioId, String name, Boolean datenModus) {
+    public record StartAnfrage(String szenarioId, String name, Boolean datenModus, Boolean bestaetigt) {
     }
 
     public record Schritt(String name, String status, String zeit, Long dauerMs) {
@@ -72,6 +76,15 @@ public class LaufResource {
                 .orElseThrow(() -> new NotFoundException("Szenario '" + anfrage.szenarioId() + "' unbekannt"));
         if (szenario.spec() == null) {
             throw new WebApplicationException("Szenario '" + szenario.id() + "' hat keinen Code (spec im Manifest)",
+                    Response.Status.CONFLICT);
+        }
+        pruefung.nichtVerfuegbar(szenario).ifPresent(grund -> {
+            throw new WebApplicationException("Szenario '" + szenario.id() + "' ist nicht verfügbar: " + grund,
+                    Response.Status.CONFLICT);
+        });
+        if (szenario.reversibilitaet() == Reversibilitaet.NICHT_MOEGLICH && !Boolean.TRUE.equals(anfrage.bestaetigt())) {
+            throw new WebApplicationException("Szenario '" + szenario.id()
+                    + "' ist nicht rückbaubar: Der Start verlangt eine Bestätigung (bestaetigt: true)",
                     Response.Status.CONFLICT);
         }
         boolean datenModus = Boolean.TRUE.equals(anfrage.datenModus());

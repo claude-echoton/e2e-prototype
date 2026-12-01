@@ -37,12 +37,13 @@ export class LaufService {
     return this.http.get<{ supportEmail: string | null }>('/api/konfiguration').pipe(map((k) => k.supportEmail ?? null));
   }
 
-  starten(szenarioId: string, name?: string, datenModus = false): Observable<Lauf> {
+  starten(szenarioId: string, name?: string, datenModus = false, bestaetigt = false): Observable<Lauf> {
     const wer = name?.trim();
     return this.http.post<Lauf>('/api/laeufe', {
       szenarioId,
       ...(wer ? { name: wer } : {}),
       ...(datenModus ? { datenModus } : {}),
+      ...(bestaetigt ? { bestaetigt } : {}),
     });
   }
 

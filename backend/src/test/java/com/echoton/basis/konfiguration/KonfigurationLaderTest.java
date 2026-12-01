@@ -227,4 +227,29 @@ class KonfigurationLaderTest {
         assertTrue(fehlerVon(GUELTIG + "supportEmail: kein-mail\n").contains("'supportEmail'"));
         assertTrue(fehlerVon(GUELTIG + "supportEmail: a@b.example?cc=x@y.example\n").contains("'supportEmail'"));
     }
+
+    @Test
+    void stammdatenUndDatenbankZugangHabenDefaults() {
+        Konfiguration k = KonfigurationLader.parsen(GUELTIG, secrets());
+
+        assertEquals(java.util.List.of(), k.stammdaten());
+        assertFalse(k.datenbankZugang());
+    }
+
+    @Test
+    void stammdatenUndDatenbankZugangWerdenGelesen() {
+        Konfiguration k = KonfigurationLader.parsen(
+                GUELTIG + "stammdaten: [kundenstamm, ' mandant ']\ndatenbankZugang: true\n", secrets());
+
+        assertEquals(java.util.List.of("kundenstamm", "mandant"), k.stammdaten());
+        assertTrue(k.datenbankZugang());
+    }
+
+    @Test
+    void ungueltigeStammdatenUndDatenbankZugangWerdenAbgelehnt() {
+        assertTrue(fehlerVon(GUELTIG + "stammdaten: kundenstamm\n").contains("'stammdaten' muss eine Liste"));
+        assertTrue(fehlerVon(GUELTIG + "stammdaten: [a, 1, '']\n").contains("'stammdaten[1]'"));
+        assertTrue(fehlerVon(GUELTIG + "stammdaten: [a, '']\n").contains("'stammdaten[1]'"));
+        assertTrue(fehlerVon(GUELTIG + "datenbankZugang: ja\n").contains("'datenbankZugang' muss true oder false"));
+    }
 }

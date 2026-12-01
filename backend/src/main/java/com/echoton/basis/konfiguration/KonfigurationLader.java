@@ -20,7 +20,8 @@ public final class KonfigurationLader {
     private static final int DEFAULT_ZEITLIMIT_MINUTEN = 10;
     private static final Set<String> TOP_LEVEL = Set.of(
             "appUrl", "idpUrl", "allowlist", "basicAuth", "personas", "retentionTage",
-            "szenarioZeitlimitMinuten", "draftSichtbar", "artefakteAufzeichnen", "supportEmail");
+            "szenarioZeitlimitMinuten", "draftSichtbar", "artefakteAufzeichnen", "supportEmail", "stammdaten",
+            "datenbankZugang");
 
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
             .enable(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
@@ -75,12 +76,14 @@ public final class KonfigurationLader {
         boolean draft = wahrheitswert(wurzel, "draftSichtbar", false, fehler);
         boolean artefakte = wahrheitswert(wurzel, "artefakteAufzeichnen", true, fehler);
         String supportEmail = supportEmail(wurzel, fehler);
+        List<String> stammdaten = stammdaten(wurzel, fehler);
+        boolean datenbankZugang = wahrheitswert(wurzel, "datenbankZugang", false, fehler);
 
         if (!fehler.isEmpty()) {
             throw new KonfigurationException(fehler);
         }
         return new Konfiguration(appUrl, idpUrl, allowlist, basicAuth, personas, retention, zeitlimit, draft,
-                artefakte, supportEmail);
+                artefakte, supportEmail, stammdaten, datenbankZugang);
     }
 
     /** Eine URL ist erlaubt, wenn Schema, Host und Port eines Eintrags passen und der Pfad darunter liegt. */
@@ -258,6 +261,27 @@ public final class KonfigurationLader {
             return standard;
         }
         return wert.asInt();
+    }
+
+    private static List<String> stammdaten(JsonNode wurzel, List<String> fehler) {
+        JsonNode knoten = wurzel.get("stammdaten");
+        if (knoten == null || knoten.isNull()) {
+            return List.of();
+        }
+        if (!knoten.isArray()) {
+            fehler.add("'stammdaten' muss eine Liste von Namen sein");
+            return List.of();
+        }
+        List<String> ergebnis = new ArrayList<>();
+        for (int i = 0; i < knoten.size(); i++) {
+            JsonNode eintrag = knoten.get(i);
+            if (!eintrag.isTextual() || eintrag.asText().isBlank()) {
+                fehler.add("'stammdaten[" + i + "]' muss ein Name sein");
+            } else {
+                ergebnis.add(eintrag.asText().strip());
+            }
+        }
+        return List.copyOf(ergebnis);
     }
 
     private static String supportEmail(JsonNode wurzel, List<String> fehler) {

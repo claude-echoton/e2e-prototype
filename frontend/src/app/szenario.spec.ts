@@ -1,4 +1,4 @@
-import { baueBaum, Szenario } from './szenario';
+import { baueBaum, smokeSzenarien, Szenario } from './szenario';
 
 const szenario = (id: string, pfad: string[]): Szenario => ({
   id,
@@ -7,6 +7,9 @@ const szenario = (id: string, pfad: string[]): Szenario => ({
   tags: [],
   text: `Text ${id}`,
   datenModus: true,
+  reversibilitaet: 'vollstaendig',
+  verfuegbar: true,
+  nichtVerfuegbarGrund: null,
 });
 
 describe('baueBaum', () => {
@@ -26,5 +29,14 @@ describe('baueBaum', () => {
 
   it('liefert für eine leere Liste einen leeren Baum', () => {
     expect(baueBaum([])).toEqual([]);
+  });
+});
+
+describe('smokeSzenarien', () => {
+  it('liefert nur Szenarien mit dem Tag smoke', () => {
+    const smoke = { ...szenario('a', ['A']), tags: ['smoke', 'lesen'] };
+    const normal = { ...szenario('b', ['B']), tags: ['regression'] };
+
+    expect(smokeSzenarien([smoke, normal]).map((s) => s.id)).toEqual(['a']);
   });
 });
