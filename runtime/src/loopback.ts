@@ -1,7 +1,7 @@
 import type { Ereignis } from './ereignis.js';
 
 /** POST an den Loopback-Endpunkt des laufenden Laufs (Token je Lauf, ADR 0001). Kehrt erst nach der Antwort zurück. */
-async function sendeAnLoopback(ziel: 'ereignisse' | 'undo', body: unknown, env: NodeJS.ProcessEnv): Promise<void> {
+export async function sendeAnLoopback(ziel: 'ereignisse' | 'undo', body: unknown, env: NodeJS.ProcessEnv): Promise<void> {
   const url = env.BASIS_LOOPBACK_URL;
   const laufId = env.BASIS_LAUF_ID;
   const token = env.BASIS_LAUF_TOKEN;

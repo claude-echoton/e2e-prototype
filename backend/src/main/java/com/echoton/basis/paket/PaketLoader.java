@@ -50,10 +50,21 @@ public class PaketLoader {
                 paketDatei(verzeichnis, spec, "Code-Datei", ort);
             }
             Integer zeitlimit = zeitlimitMinuten(knoten.path("zeitlimitMinuten"), ort);
+            boolean datenModus = datenModus(knoten.path("datenModus"), ort);
             szenarien.add(new Szenario(id, titel, pfad, tags, szenariotext(verzeichnis, textPfad, ort), spec,
-                    zeitlimit));
+                    zeitlimit, datenModus));
         }
         return new Testpaket(name, version, List.copyOf(szenarien));
+    }
+
+    private boolean datenModus(JsonNode knoten, String ort) {
+        if (knoten.isMissingNode() || knoten.isNull()) {
+            return true;
+        }
+        if (!knoten.isBoolean()) {
+            throw new PaketFehler("Manifest ungültig: " + ort + ": datenModus muss true oder false sein");
+        }
+        return knoten.asBoolean();
     }
 
     private Integer zeitlimitMinuten(JsonNode knoten, String ort) {

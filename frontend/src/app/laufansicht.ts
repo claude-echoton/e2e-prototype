@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import {
   FEHLERKLASSE_TEXT,
   istBeendet,
+  istWebLink,
   LaufVerlauf,
   mailtoLink,
   REPORT_HINWEIS,
@@ -24,6 +25,7 @@ export class Laufansicht {
   readonly paketVersion = input.required<string>();
   readonly beendet = output<void>();
 
+  protected readonly istWebLink = istWebLink;
   protected readonly verlauf = signal<LaufVerlauf>(START_VERLAUF);
   protected readonly verbindungsfehler = signal(false);
   protected readonly statusText = computed(() => STATUS_TEXT[this.verlauf().status]);

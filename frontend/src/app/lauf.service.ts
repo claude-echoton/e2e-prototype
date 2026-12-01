@@ -9,7 +9,7 @@ export const EVENT_SOURCE_FACTORY = new InjectionToken<(url: string) => EventSou
   factory: () => (url) => new EventSource(url),
 });
 
-const EREIGNIS_TYPEN = ['status', 'schritt', 'log', 'undo'];
+const EREIGNIS_TYPEN = ['status', 'schritt', 'log', 'undo', 'ergebnis'];
 
 @Injectable({ providedIn: 'root' })
 export class LaufService {
@@ -37,9 +37,13 @@ export class LaufService {
     return this.http.get<{ supportEmail: string | null }>('/api/konfiguration').pipe(map((k) => k.supportEmail ?? null));
   }
 
-  starten(szenarioId: string, name?: string): Observable<Lauf> {
+  starten(szenarioId: string, name?: string, datenModus = false): Observable<Lauf> {
     const wer = name?.trim();
-    return this.http.post<Lauf>('/api/laeufe', wer ? { szenarioId, name: wer } : { szenarioId });
+    return this.http.post<Lauf>('/api/laeufe', {
+      szenarioId,
+      ...(wer ? { name: wer } : {}),
+      ...(datenModus ? { datenModus } : {}),
+    });
   }
 
   /** Nach dem Endstatus wird die EventSource geschlossen, sonst öffnet der Browser sie erneut und spielt alles nochmal ab. */

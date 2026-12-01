@@ -40,6 +40,13 @@ Lauf-Protokoll (ADR 0002): Ein Szenario ruft nach jeder Erzeugung `registerUndo(
 nach dem Schreiben in SQLite (Tabelle `lauf_undo`) zurück und wirft, wenn das Backend den Eintrag ablehnt. `GET /api/laeufe/<id>/protokoll` liefert die Einträge
 je Lauf (Typ, Objekt-ID, Handler, Parameter), die UI zeigt die angelegten Objekte im Lauf. Beispiel: `runtime/fixtures/undo.spec.ts`.
 
+Daten-Modus: Ein Szenario ruft `dataReady()` auf, sobald seine Testdaten stehen, und meldet mit `await reportResult({ art, name, wert })` (`art`: `id`, `login` oder `link`, ein Link beginnt mit `http(s)://`)
+IDs, Logins und Links. Im Daten-Modus (`POST /api/laeufe` mit `"datenModus": true`, Env `BASIS_DATEN_MODUS=1`) endet der Lauf an `dataReady()` als bestanden, im normalen Modus läuft das Szenario weiter.
+Ruft ein Szenario im Daten-Modus `dataReady()` nie auf, scheitert der Lauf als Tool-Fehler. `dataReady()` gehört in den Testkörper, nicht in `schritt()`.
+Das Manifest schaltet den Daten-Modus mit `datenModus: false` je Szenario ab (Default `true`), die UI bietet "Nur Daten anlegen" dann nicht an und die API lehnt den Start mit `400` ab.
+Die Ergebnisse liefert `GET /api/laeufe/<id>` als `ergebnisse` und der Live-Strom als Ereignis `ergebnis`, die UI zeigt sie im Lauf. Ein Lauf im Daten-Modus trägt `datenModus: true`, ein automatisches Undo gibt es dort nie. Je Lauf sind höchstens 200 Ergebnisse mit je 500 Zeichen Name und Wert erlaubt.
+Beispiele: `runtime/fixtures/daten.spec.ts`, `runtime/fixtures/daten-dummy-app.spec.ts`.
+
 Basis-Image: `docker build -t basis:dev .`. Veröffentlichung per Pipeline (`.github/workflows/basis-image.yml`, Tag `v<version>`),
 Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-paket-image.sh`, Betrieb beim Kunden: `docs/betrieb.md`.
 

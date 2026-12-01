@@ -1,6 +1,7 @@
 package com.echoton.basis.lauf;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -376,6 +377,60 @@ class LaufApiTest {
         assertTrue(sse.contains("\"handler\":\"undo/dokument.ts\""), sse);
         given().get("/api/laeufe/" + id + "/protokoll").then().statusCode(401);
         auth().get("/api/laeufe/gibt-es-nicht/protokoll").then().statusCode(404);
+    }
+
+    private static String starten(String szenarioId, boolean datenModus) {
+        return auth().contentType(ContentType.JSON)
+                .body("{\"szenarioId\":\"" + szenarioId + "\",\"datenModus\":" + datenModus + "}")
+                .post("/api/laeufe").then().statusCode(202).extract().path("id");
+    }
+
+    @Test
+    void imDatenModusEndetDerLaufAnDataReadyUndMeldetDieErgebnisse() {
+        String id = starten("daten", true);
+
+        abwarten(id).then()
+                .body("lauf.status", equalTo("bestanden"))
+                .body("lauf.datenModus", equalTo(true))
+                .body("schritte.name", contains("Daten anlegen"))
+                .body("ergebnisse.size()", equalTo(3))
+                .body("ergebnisse[0].art", equalTo("id"))
+                .body("ergebnisse[0].name", equalTo("Antrag"))
+                .body("ergebnisse[0].wert", equalTo("4711"))
+                .body("ergebnisse[1].art", equalTo("login"))
+                .body("ergebnisse[2].art", equalTo("link"))
+                .body("ergebnisse[2].wert", equalTo("https://app.example/antraege/4711"));
+        String sse = ereignisse(id);
+        assertTrue(sse.contains("event:ergebnis") || sse.contains("event: ergebnis"), sse);
+        assertTrue(sse.contains("BASIS_DATEN_MODUS=1"), sse);
+        assertTrue(!sse.contains("Antrag einreichen"), sse);
+    }
+
+    @Test
+    void imNormalenModusLaeuftDasSzenarioWeiter() {
+        String id = starten("daten");
+
+        abwarten(id).then()
+                .body("lauf.status", equalTo("bestanden"))
+                .body("lauf.datenModus", equalTo(false))
+                .body("schritte.name", contains("Daten anlegen", "Antrag einreichen"))
+                .body("ergebnisse.size()", equalTo(3));
+        assertTrue(ereignisse(id).contains("BASIS_DATEN_MODUS=-"));
+    }
+
+    @Test
+    void datenModusFalseImManifestLehntDenDatenModusAb() {
+        auth().contentType(ContentType.JSON).body("{\"szenarioId\":\"ohne-daten-modus\",\"datenModus\":true}")
+                .post("/api/laeufe").then().statusCode(400);
+        String id = starten("ohne-daten-modus");
+        abwarten(id).then().body("lauf.status", equalTo("bestanden")).body("lauf.datenModus", equalTo(false));
+    }
+
+    @Test
+    void szenarienMeldenDenDatenModus() {
+        auth().get("/api/szenarien").then().statusCode(200)
+                .body("find { it.id == 'daten' }.datenModus", equalTo(true))
+                .body("find { it.id == 'ohne-daten-modus' }.datenModus", equalTo(false));
     }
 
     @Test

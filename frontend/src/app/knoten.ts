@@ -16,4 +16,5 @@ export class Knoten {
   readonly laeufe = input<Record<string, Lauf>>({});
   readonly wahl = output<Szenario>();
   readonly start = output<Szenario>();
+  readonly datenStart = output<Szenario>();
 }

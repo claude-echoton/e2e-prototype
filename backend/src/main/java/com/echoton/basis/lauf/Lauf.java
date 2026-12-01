@@ -9,6 +9,7 @@ public record Lauf(
         String szenarioVersion,
         String paketVersion,
         String name,
+        boolean datenModus,
         LaufStatus status,
         Fehlerklasse fehlerklasse,
         String fehlermeldung,

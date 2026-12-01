@@ -4,6 +4,7 @@ export interface Szenario {
   pfad: string[];
   tags: string[];
   text: string;
+  datenModus: boolean;
 }
 
 export interface BaumKnoten {

@@ -1,4 +1,4 @@
-import { LaufVerlauf, mailtoLink, reportUrl, START_VERLAUF, wendeAn } from './lauf';
+import { istWebLink, LaufVerlauf, mailtoLink, reportUrl, START_VERLAUF, wendeAn } from './lauf';
 
 describe('wendeAn', () => {
   it('führt einen gestarteten Schritt bei seinem Ende zu einem Eintrag zusammen', () => {
@@ -31,6 +31,24 @@ describe('wendeAn', () => {
       { nr: 1, typ: 'antrag', id: '4711' },
       { nr: 2, typ: 'dokument', id: 'd-1' },
     ]);
+  });
+
+  it('sammelt die gemeldeten Ergebnisse in Reihenfolge', () => {
+    let v = wendeAn(START_VERLAUF, { typ: 'ergebnis', daten: { art: 'id', name: 'Antrag', wert: '4711' } });
+    v = wendeAn(v, { typ: 'ergebnis', daten: { art: 'link', name: 'Öffnen', wert: 'https://app.example/4711' } });
+    expect(v.ergebnisse).toEqual([
+      { art: 'id', name: 'Antrag', wert: '4711' },
+      { art: 'link', name: 'Öffnen', wert: 'https://app.example/4711' },
+    ]);
+  });
+});
+
+describe('istWebLink', () => {
+  it('lässt nur http und https zu', () => {
+    expect(istWebLink('https://app.example')).toBe(true);
+    expect(istWebLink('HTTP://app.example')).toBe(true);
+    expect(istWebLink('javascript:alert(1)')).toBe(false);
+    expect(istWebLink('//app.example')).toBe(false);
   });
 });
 

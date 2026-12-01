@@ -16,17 +16,17 @@ import javax.sql.DataSource;
 @ApplicationScoped
 public class LaufRepository {
 
-    private static final String SPALTEN = "id, szenario_id, szenario_version, paket_version, name, status, "
-            + "fehlerklasse, fehlermeldung, angelegt_am, gestartet_am, beendet_am";
+    private static final String SPALTEN = "id, szenario_id, szenario_version, paket_version, name, daten_modus, "
+            + "status, fehlerklasse, fehlermeldung, angelegt_am, gestartet_am, beendet_am";
 
     @Inject
     DataSource dataSource;
 
     public void anlegen(Lauf lauf) {
-        ausfuehren("INSERT INTO lauf (id, szenario_id, szenario_version, paket_version, name, status, angelegt_am) "
-                + "VALUES (?,?,?,?,?,?,?)",
+        ausfuehren("INSERT INTO lauf (id, szenario_id, szenario_version, paket_version, name, daten_modus, status, "
+                + "angelegt_am) VALUES (?,?,?,?,?,?,?,?)",
                 lauf.id(), lauf.szenarioId(), lauf.szenarioVersion(), lauf.paketVersion(), lauf.name(),
-                lauf.status().wert(), lauf.angelegtAm().toString());
+                lauf.datenModus() ? 1 : 0, lauf.status().wert(), lauf.angelegtAm().toString());
     }
 
     public List<Lauf> historie(int limit) {
@@ -237,6 +237,7 @@ public class LaufRepository {
                 r.getString("szenario_version"),
                 r.getString("paket_version"),
                 r.getString("name"),
+                r.getInt("daten_modus") != 0,
                 LaufStatus.von(r.getString("status")),
                 klasse == null ? null : Fehlerklasse.von(klasse),
                 r.getString("fehlermeldung"),

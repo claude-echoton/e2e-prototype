@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { LaufEreignis } from './lauf';
 import { LaufService } from './lauf.service';
@@ -29,6 +29,24 @@ describe('LaufService', () => {
     expect(empfangen.map((e) => e.typ)).toEqual(['status', 'schritt', 'status']);
     expect(quelle.geschlossen).toBe(true);
     expect(fertig).toBe(true);
+  });
+
+  it('startet im normalen Modus ohne datenModus und im Daten-Modus mit', () => {
+    const service = TestBed.inject(LaufService);
+    const http = TestBed.inject(HttpTestingController);
+
+    service.starten('a').subscribe();
+    expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a' });
+    service.starten('a', undefined, true).subscribe();
+    expect(http.expectOne('/api/laeufe').request.body).toEqual({ szenarioId: 'a', datenModus: true });
+  });
+
+  it('liefert gemeldete Ergebnisse als Ereignis', () => {
+    const empfangen: LaufEreignis[] = [];
+    TestBed.inject(LaufService).ereignisse('abc').subscribe((e) => empfangen.push(e));
+    FakeEventSource.alle[0].senden('ergebnis', { art: 'id', name: 'Antrag', wert: '4711' });
+
+    expect(empfangen).toEqual([{ typ: 'ergebnis', daten: { art: 'id', name: 'Antrag', wert: '4711' } }]);
   });
 
   it('meldet einen Verbindungsabbruch als Fehler und schließt', () => {

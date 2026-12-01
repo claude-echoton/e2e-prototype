@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { meldeAnBackend, registerUndo, type Ereignis } from '../src/index.js';
+import { meldeAnBackend, registerUndo, reportResult, type Ereignis } from '../src/index.js';
 import { fuehreAus } from './support/lauf.js';
 
 // Vertragstest: Dieselben Dateien unter contract/v1/ prüft das Backend (EreignisAuswertungTest, LaufApiTest).
@@ -106,6 +106,20 @@ test('registerUndo sendet den Eintrag wie im Vertrag und kehrt nach der Antwort 
     },
   ]);
   expect(JSON.parse(backend.empfangen[0].body!)).toEqual(JSON.parse(VERTRAG('loopback-undo.json')));
+});
+
+test('reportResult sendet das Ergebnis wie im Vertrag', async () => {
+  const backend = await fakeBackend();
+  const ergebnis = JSON.parse(VERTRAG('loopback-ergebnis.json')) as { art: 'link'; name: string; wert: string };
+  try {
+    await reportResult(ergebnis, backend.env);
+  } finally {
+    backend.stop();
+  }
+
+  expect(backend.empfangen).toEqual([
+    { url: '/intern/laeufe/lauf-1/ereignisse', auth: 'Bearer geheim-token', body: VERTRAG('loopback-ergebnis.json') },
+  ]);
 });
 
 test('registerUndo ohne params sendet ein leeres Objekt', async () => {

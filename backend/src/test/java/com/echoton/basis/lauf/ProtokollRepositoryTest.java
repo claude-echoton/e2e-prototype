@@ -28,7 +28,7 @@ class ProtokollRepositoryTest {
 
     private String neuerLauf() {
         String id = UUID.randomUUID().toString();
-        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, LaufStatus.WARTEND, null, null, Instant.now(),
+        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, false, LaufStatus.WARTEND, null, null, Instant.now(),
                 null, null));
         return id;
     }

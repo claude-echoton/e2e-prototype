@@ -104,10 +104,10 @@ export class App {
     this.warteschlange.set(q);
   }
 
-  protected starten(szenario: Szenario): void {
+  protected starten(szenario: Szenario, datenModus = false): void {
     this.gewaehlt.set(szenario);
     this.startFehler.set(false);
-    this.laufService.starten(szenario.id, this.name()).subscribe({
+    this.laufService.starten(szenario.id, this.name(), datenModus).subscribe({
       next: (lauf) => {
         this.historieLaden();
         this.aktiverLauf.set(lauf);

@@ -1,8 +1,12 @@
 import type { FullResult, Reporter, TestCase, TestError, TestResult, TestStep } from '@playwright/test/reporter';
 import { ereignisZeile, type Ereignis, type Fehlerklasse } from './ereignis.js';
+import { DATEN_BEREIT_MARKE, istDatenModus } from './datenmodus.js';
 import { klassifiziereFehler, ohneFarben } from './fehlerklasse.js';
 
 const MAX_NACHRICHT = 2000;
+
+const endetAmDataReady = (test: TestCase) =>
+  test.annotations.some((a) => a.type === 'skip' && a.description === DATEN_BEREIT_MARKE);
 
 /**
  * Reporter für Playwright Test: schreibt Schritte, Logs und das Ende als JSON-Zeilen auf stdout,
@@ -12,6 +16,7 @@ export default class BasisReporter implements Reporter {
   private fehler?: { klasse: Fehlerklasse; nachricht: string };
   private fehlschlaege = new Map<string, TestError>();
   private tests = 0;
+  private datenBereit = false;
 
   printsToStdio(): boolean {
     return true;
@@ -32,7 +37,7 @@ export default class BasisReporter implements Reporter {
       basis: 1,
       typ: 'schritt',
       name: step.title,
-      status: step.error ? 'fehler' : 'ok',
+      status: step.error && !step.error.message?.includes(DATEN_BEREIT_MARKE) ? 'fehler' : 'ok',
       dauerMs: Math.round(step.duration),
     });
   }
@@ -47,6 +52,9 @@ export default class BasisReporter implements Reporter {
 
   onTestEnd(test: TestCase, result: TestResult): void {
     this.tests++;
+    if (result.status === 'skipped' && endetAmDataReady(test)) {
+      this.datenBereit = true;
+    }
     // Ein späterer Versuch (Retry) überschreibt den Fehlschlag eines früheren
     if (result.status === 'passed' || result.status === 'skipped') {
       this.fehlschlaege.delete(test.id);
@@ -64,6 +72,9 @@ export default class BasisReporter implements Reporter {
     if (!erster.done) this.merke(erster.value);
     if (!this.fehler && result.status === 'passed' && this.tests === 0) {
       this.fehler = { klasse: 'tool', nachricht: 'Kein Test ausgeführt (Spec-Datei nicht gefunden oder leer)' };
+    }
+    if (!this.fehler && result.status === 'passed' && istDatenModus() && !this.datenBereit) {
+      this.fehler = { klasse: 'tool', nachricht: 'Daten-Modus: Das Szenario hat dataReady() nicht erreicht' };
     }
     if (!this.fehler && result.status !== 'passed') {
       this.fehler = { klasse: 'tool', nachricht: `Lauf endete mit Status ${result.status}` };

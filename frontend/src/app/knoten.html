@@ -12,7 +12,7 @@
         </button>
         @if (laeufe()[szenario.id]; as lauf) {
           <span class="lauf-info" [attr.data-status]="lauf.status">
-            {{ statusText[lauf.status] }}, letzter Lauf {{ lauf.angelegtAm | date: 'dd.MM.yyyy HH:mm' }}
+            {{ statusText[lauf.status] }}{{ lauf.datenModus ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ lauf.angelegtAm | date: 'dd.MM.yyyy HH:mm' }}
           </span>
         } @else {
           <span class="lauf-info">noch nicht gelaufen</span>
@@ -20,6 +20,16 @@
         <button type="button" class="start" [attr.aria-label]="'Szenario starten: ' + szenario.titel" (click)="start.emit(szenario)">
           Starten
         </button>
+        @if (szenario.datenModus) {
+          <button
+            type="button"
+            class="daten-start"
+            [attr.aria-label]="'Szenario im Daten-Modus starten: ' + szenario.titel"
+            (click)="datenStart.emit(szenario)"
+          >
+            Nur Daten anlegen
+          </button>
+        }
       } @else {
         <details open>
           <summary>{{ eintrag.name }}</summary>
@@ -29,6 +39,7 @@
             [laeufe]="laeufe()"
             (wahl)="wahl.emit($event)"
             (start)="start.emit($event)"
+            (datenStart)="datenStart.emit($event)"
           />
         </details>
       }

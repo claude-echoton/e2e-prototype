@@ -42,7 +42,7 @@ class ReportBuilderTest {
     private final ObjectMapper json = new ObjectMapper();
 
     private Lauf lauf() {
-        return new Lauf("lauf-1", "antrag-anlegen", "abc", "1.2.3", "Maria", LaufStatus.FEHLGESCHLAGEN,
+        return new Lauf("lauf-1", "antrag-anlegen", "abc", "1.2.3", "Maria", false, LaufStatus.FEHLGESCHLAGEN,
                 Fehlerklasse.ASSERTION, "Status weicht ab, Passwort " + PASSWORT, Instant.parse("2026-12-01T10:00:00Z"),
                 Instant.parse("2026-12-01T10:00:01Z"), Instant.parse("2026-12-01T10:00:05Z"));
     }

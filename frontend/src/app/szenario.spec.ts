@@ -6,6 +6,7 @@ const szenario = (id: string, pfad: string[]): Szenario => ({
   pfad,
   tags: [],
   text: `Text ${id}`,
+  datenModus: true,
 });
 
 describe('baueBaum', () => {

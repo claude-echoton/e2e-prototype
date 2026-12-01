@@ -45,13 +45,16 @@ public class LaufResource {
     @Inject
     ReportService reportService;
 
-    public record StartAnfrage(String szenarioId, String name) {
+    public record StartAnfrage(String szenarioId, String name, Boolean datenModus) {
     }
 
     public record Schritt(String name, String status, String zeit, Long dauerMs) {
     }
 
-    public record LaufAnsicht(Lauf lauf, List<Schritt> schritte) {
+    public record Ergebnis(String art, String name, String wert) {
+    }
+
+    public record LaufAnsicht(Lauf lauf, List<Schritt> schritte, List<Ergebnis> ergebnisse) {
     }
 
     @POST
@@ -71,7 +74,12 @@ public class LaufResource {
             throw new WebApplicationException("Szenario '" + szenario.id() + "' hat keinen Code (spec im Manifest)",
                     Response.Status.CONFLICT);
         }
-        Lauf lauf = orchestrator.starten(szenario, anfrage.name());
+        boolean datenModus = Boolean.TRUE.equals(anfrage.datenModus());
+        if (datenModus && !szenario.datenModus()) {
+            throw new WebApplicationException("Szenario '" + szenario.id() + "' unterstützt keinen Daten-Modus",
+                    Response.Status.BAD_REQUEST);
+        }
+        Lauf lauf = orchestrator.starten(szenario, anfrage.name(), datenModus);
         return Response.accepted(lauf).location(URI.create("/api/laeufe/" + lauf.id())).build();
     }
 
@@ -117,12 +125,15 @@ public class LaufResource {
     public LaufAnsicht lesen(@PathParam("id") String id) {
         Lauf lauf = repository.laden(id).orElseThrow(NotFoundException::new);
         List<Schritt> schritte = new ArrayList<>();
+        List<Ergebnis> ergebnisse = new ArrayList<>();
         for (LaufEreignis e : repository.ereignisseNach(id, 0)) {
             if (e.typ().equals("schritt")) {
                 schritte.add(schritt(e));
+            } else if (e.typ().equals("ergebnis")) {
+                ergebnisse.add(ergebnis(e));
             }
         }
-        return new LaufAnsicht(lauf, schritte);
+        return new LaufAnsicht(lauf, schritte, ergebnisse);
     }
 
     @GET
@@ -182,6 +193,15 @@ public class LaufResource {
         }
         try {
             return LaufStatus.von(json.readTree(e.daten()).path("status").asText()).beendet();
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private Ergebnis ergebnis(LaufEreignis e) {
+        try {
+            JsonNode k = json.readTree(e.daten());
+            return new Ergebnis(k.path("art").asText(), k.path("name").asText(), k.path("wert").asText());
         } catch (java.io.IOException ex) {
             throw new IllegalStateException(ex);
         }

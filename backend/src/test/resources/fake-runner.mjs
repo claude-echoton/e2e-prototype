@@ -1,5 +1,5 @@
 // Ersatz für Playwright Test in Backend-Tests: gibt den Inhalt der "Spec-Datei" aus und führt Direktiven aus.
-// Direktiven: #sleep <ms>, #exit <n>, #env <NAME>, #loopback <json>, #loopback-falsches-token <json>, #undo <json>, #undo-ablehnung <json> (erwartet 400)
+// Direktiven: #sleep <ms>, #exit <n>, #env <NAME>, #loopback <json>, #loopback-falsches-token <json>, #undo <json>, #undo-ablehnung <json> (erwartet 400), #daten-bereit
 import { readFileSync } from 'node:fs';
 
 // Das Backend übergibt den Pfad als verankerten Regex (/pfad\.spec\.ts$)
@@ -18,6 +18,11 @@ for (const zeile of zeilen) {
     await new Promise((r) => setTimeout(r, Number(zeile.slice(7))));
   } else if (zeile.startsWith('#exit ')) {
     process.exit(Number(zeile.slice(6)));
+  } else if (zeile === '#daten-bereit') {
+    if (process.env.BASIS_DATEN_MODUS === '1') {
+      console.log(JSON.stringify({ basis: 1, typ: 'ende', status: 'bestanden' }));
+      process.exit(0);
+    }
   } else if (zeile.startsWith('#env ')) {
     const name = zeile.slice(5);
     console.log(JSON.stringify({ basis: 1, typ: 'log', text: `${name}=${process.env[name] ?? '-'}` }));

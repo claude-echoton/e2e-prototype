@@ -5,8 +5,8 @@ import { App } from './app';
 import { FakeEventSource, fakeEventSourceBereitstellen } from './testen';
 
 const szenarien = [
-  { id: 'a', titel: 'Antrag anlegen', pfad: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.' },
-  { id: 'b', titel: 'Antrag genehmigen', pfad: ['Anträge', 'Bearbeitung', 'Antrag genehmigen'], tags: [], text: 'Der Sachbearbeiter genehmigt.' },
+  { id: 'a', titel: 'Antrag anlegen', pfad: ['Anträge', 'Erfassung', 'Antrag anlegen'], tags: ['smoke'], text: 'Der Antragsteller legt an.', datenModus: true },
+  { id: 'b', titel: 'Antrag genehmigen', pfad: ['Anträge', 'Bearbeitung', 'Antrag genehmigen'], tags: [], text: 'Der Sachbearbeiter genehmigt.', datenModus: false },
 ];
 
 describe('App', () => {
@@ -150,6 +150,41 @@ describe('App', () => {
 
     expect(dom.querySelector('.report')).toBeNull();
     http.expectOne('/api/laeufe/letzte').flush([]);
+  });
+
+  it('bietet den Daten-Modus nur bei Szenarien mit Unterstützung an und startet damit', async () => {
+    const fixture = await geladen();
+    const dom = fixture.nativeElement as HTMLElement;
+
+    const daten = Array.from(dom.querySelectorAll('button.daten-start')) as HTMLButtonElement[];
+    expect(daten).toHaveLength(1);
+    expect(daten[0].getAttribute('aria-label')).toBe('Szenario im Daten-Modus starten: Antrag anlegen');
+    daten[0].click();
+    const start = http.expectOne('/api/laeufe');
+    expect(start.request.body).toEqual({ szenarioId: 'a', datenModus: true });
+    start.flush({ ...lauf('daten', 'a', 'wartend'), datenModus: true });
+    http.expectOne('/api/laeufe/warteschlange').flush({ aktuell: null, wartend: [] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const quelle = FakeEventSource.alle[0];
+    quelle.senden('ergebnis', { art: 'id', name: 'Antrag', wert: '4711' });
+    quelle.senden('ergebnis', { art: 'login', name: 'Antragsteller', wert: 'a.muster' });
+    quelle.senden('ergebnis', { art: 'link', name: 'Antrag öffnen', wert: 'https://app.example/antraege/4711' });
+    quelle.senden('ergebnis', { art: 'link', name: 'Unsicher', wert: 'javascript:alert(1)' });
+    fixture.detectChanges();
+
+    const zeilen = Array.from(dom.querySelectorAll('.ergebnisse li'));
+    expect(zeilen.map((z) => z.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Antrag: 4711',
+      'Antragsteller: a.muster',
+      'Antrag öffnen: https://app.example/antraege/4711',
+      'Unsicher: javascript:alert(1)',
+    ]);
+    const links = Array.from(dom.querySelectorAll('.ergebnisse a')) as HTMLAnchorElement[];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://app.example/antraege/4711']);
+    expect(links[0].getAttribute('rel')).toContain('noopener');
   });
 
   it('meldet einen fehlgeschlagenen Start', async () => {

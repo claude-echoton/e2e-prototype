@@ -9,5 +9,5 @@ import java.util.List;
  * {@code zeitlimitMinuten} überschreibt das Zeitlimit der Instanz, {@code null} heißt: Default der Instanz.
  */
 public record Szenario(String id, String titel, List<String> pfad, List<String> tags, String text,
-        @JsonIgnore String spec, @JsonIgnore Integer zeitlimitMinuten) {
+        @JsonIgnore String spec, @JsonIgnore Integer zeitlimitMinuten, boolean datenModus) {
 }

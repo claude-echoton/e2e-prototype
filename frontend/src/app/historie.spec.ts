@@ -9,7 +9,7 @@ import { fakeEventSourceBereitstellen } from './testen';
 
 function lauf(id: string, extra: Partial<Lauf> = {}): Lauf {
   return {
-    id, szenarioId: 'a', szenarioVersion: 'abc123def456', paketVersion: '1.2.3', name: 'Maria', status: 'bestanden',
+    id, szenarioId: 'a', szenarioVersion: 'abc123def456', paketVersion: '1.2.3', name: 'Maria', datenModus: false, status: 'bestanden',
     fehlerklasse: null, fehlermeldung: null, angelegtAm: '2026-12-01T08:30:00Z', gestartetAm: null, beendetAm: null,
     ...extra,
   };

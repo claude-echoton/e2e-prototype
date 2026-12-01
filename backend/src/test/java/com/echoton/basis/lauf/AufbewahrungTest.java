@@ -36,7 +36,7 @@ class AufbewahrungTest {
     private String beendeterLauf(Duration alter, LaufStatus status) throws Exception {
         String id = UUID.randomUUID().toString();
         Instant ende = Instant.now().minus(alter);
-        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, LaufStatus.WARTEND, null, null,
+        laeufe.anlegen(new Lauf(id, "antrag-anlegen", "abc", "1.2.3", null, false, LaufStatus.WARTEND, null, null,
                 ende.minusSeconds(5), null, null));
         laeufe.ereignisAnhaengen(id, ende, "status", "{}");
         if (status.beendet()) {

@@ -7,6 +7,7 @@ export interface Lauf {
   szenarioVersion: string | null;
   paketVersion: string;
   name: string | null;
+  datenModus: boolean;
   status: LaufStatus;
   fehlerklasse: Fehlerklasse | null;
   fehlermeldung: string | null;
@@ -38,6 +39,13 @@ export interface ObjektAnsicht {
   id: string;
 }
 
+/** Eine ID, ein Login oder ein Link, den das Szenario mit reportResult gemeldet hat. */
+export interface ErgebnisAnsicht {
+  art: 'id' | 'login' | 'link';
+  name: string;
+  wert: string;
+}
+
 export interface LaufVerlauf {
   status: LaufStatus;
   fehlerklasse: Fehlerklasse | null;
@@ -45,6 +53,7 @@ export interface LaufVerlauf {
   schritte: SchrittAnsicht[];
   log: string[];
   objekte: ObjektAnsicht[];
+  ergebnisse: ErgebnisAnsicht[];
 }
 
 export const START_VERLAUF: LaufVerlauf = {
@@ -54,7 +63,12 @@ export const START_VERLAUF: LaufVerlauf = {
   schritte: [],
   log: [],
   objekte: [],
+  ergebnisse: [],
 };
+
+export function istWebLink(wert: string): boolean {
+  return /^https?:\/\//i.test(wert);
+}
 
 export function istBeendet(status: LaufStatus): boolean {
   return status === 'bestanden' || status === 'fehlgeschlagen';
@@ -93,6 +107,14 @@ export function wendeAn(verlauf: LaufVerlauf, ereignis: LaufEreignis): LaufVerla
       }
       return { ...verlauf, objekte: [...verlauf.objekte, { nr, typ: String(d['objektTyp']), id: String(d['id']) }] };
     }
+    case 'ergebnis':
+      return {
+        ...verlauf,
+        ergebnisse: [
+          ...verlauf.ergebnisse,
+          { art: d['art'] as ErgebnisAnsicht['art'], name: String(d['name']), wert: String(d['wert']) },
+        ],
+      };
     default:
       return verlauf;
   }

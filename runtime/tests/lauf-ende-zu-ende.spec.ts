@@ -162,3 +162,46 @@ test('Scheitert registerUndo, scheitert das Szenario als Tool-Fehler', async () 
 
   expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
 });
+
+async function mitLoopback<T>(fn: (env: Record<string, string>, ergebnisse: Record<string, string>[]) => Promise<T>): Promise<T> {
+  const ergebnisse: Record<string, string>[] = [];
+  const backend = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      ergebnisse.push(JSON.parse(body));
+      res.writeHead(204).end();
+    });
+  });
+  await new Promise<void>((fertig) => backend.listen(0, '127.0.0.1', fertig));
+  const port = (backend.address() as { port: number }).port;
+  try {
+    return await fn({ BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`, BASIS_LAUF_TOKEN: 'geheim-token' }, ergebnisse);
+  } finally {
+    backend.close();
+  }
+}
+
+test('Beispielszenario mit Daten-Modus endet gegen die Dummy-App an dataReady', async () => {
+  await mitLoopback(async (loopback, ergebnisse) => {
+    const ergebnis = await fuehreAus('daten-dummy-app.spec.ts', { ...laufEnv(), ...loopback, BASIS_DATEN_MODUS: '1' });
+
+    expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+    expect(ergebnis.exitCode).toBe(0);
+    expect(ergebnis.ereignisse.filter((e) => e.typ === 'schritt').map((e) => (e as { name: string }).name)).not.toContain(
+      'Startseite zeigt den Benutzer',
+    );
+    expect(ergebnisse.map((e) => `${e.art}:${e.wert}`)).toEqual(['login:antragsteller', `link:${umgebung.appUrl}`]);
+  });
+});
+
+test('Beispielszenario mit Daten-Modus läuft im normalen Modus bis zum Ende', async () => {
+  await mitLoopback(async (loopback) => {
+    const ergebnis = await fuehreAus('daten-dummy-app.spec.ts', { ...laufEnv(), ...loopback });
+
+    expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+    expect(ergebnis.ereignisse.filter((e) => e.typ === 'schritt').map((e) => (e as { name: string }).name)).toContain(
+      'Startseite zeigt den Benutzer',
+    );
+  });
+});
