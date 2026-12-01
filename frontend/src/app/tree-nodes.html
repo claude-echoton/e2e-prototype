@@ -1,62 +1,38 @@
-<ul>
-  @for (entry of nodes(); track entry.scenario?.id ?? entry.name) {
-    <li>
-      @if (entry.scenario; as scenario) {
-        <button
-          type="button"
-          class="scenario"
-          [attr.aria-current]="selected()?.id === scenario.id ? 'true' : null"
-          (click)="selectScenario.emit(scenario)"
-        >
-          {{ scenario.title }}
-        </button>
-        <span class="reversibility" [attr.data-reversibility]="scenario.reversibility">{{ reversibilityText[scenario.reversibility] }}</span>
+<mat-tree [dataSource]="nodes()" [childrenAccessor]="children" #tree="matTree">
+  <mat-nested-tree-node *matTreeNodeDef="let node; when: isGroup" [isExpandable]="true">
+    <div class="group">
+      <button type="button" class="toggle" matTreeNodeToggle [attr.aria-label]="node.name + ' ein- oder ausklappen'">
+        <mat-icon class="material-symbols-outlined" aria-hidden="true">{{ tree.isExpanded(node) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        <span class="group-name">{{ node.name }}</span>
+      </button>
+    </div>
+    <div role="group" [class.collapsed]="!tree.isExpanded(node)">
+      <ng-container matTreeNodeOutlet />
+    </div>
+  </mat-nested-tree-node>
+  <mat-tree-node *matTreeNodeDef="let node" class="leaf">
+    @if (node.scenario; as scenario) {
+      <button
+        type="button"
+        class="scenario"
+        [class.unavailable-scenario]="!scenario.available"
+        [attr.aria-current]="selected()?.id === scenario.id ? 'true' : null"
+        (click)="selectScenario.emit(scenario)"
+      >
+        <span
+          class="dot"
+          [class]="'dot status-' + (runs()[scenario.id]?.status ?? 'none')"
+          role="img"
+          [attr.aria-label]="runs()[scenario.id] ? statusText[runs()[scenario.id].status] : 'noch nicht gelaufen'"
+        ></span>
+        <span class="title">{{ scenario.title }}</span>
+        @if (scenario.tags.includes('smoke')) {
+          <mat-icon class="material-symbols-outlined smoke" aria-label="Smoke-Lauf, empfohlen als erster Lauf">star</mat-icon>
+        }
         @if (scenario.status === 'draft') {
           <span class="badge draft">Entwurf</span>
         }
-        @if (scenario.outdated) {
-          <span class="badge outdated" title="Der Szenariotext hat sich seit der Erstellung des Codes geändert">Code veraltet</span>
-        }
-        @if (scenario.tags.includes('smoke')) {
-          <span class="smoke">Smoke-Lauf, empfohlen als erster Lauf</span>
-        }
-        @if (!scenario.available) {
-          <span class="unavailable">nicht verfügbar: {{ scenario.unavailableReason }}</span>
-        }
-        @if (runs()[scenario.id]; as run) {
-          <span class="run-info" [attr.data-status]="run.status">
-            {{ statusText[run.status] }}{{ run.dataMode ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ run.createdAt | date: 'dd.MM.yyyy HH:mm' }}
-          </span>
-        } @else {
-          <span class="run-info">noch nicht gelaufen</span>
-        }
-        <button type="button" class="start" [disabled]="!scenario.available" [attr.aria-label]="'Szenario starten: ' + scenario.title" (click)="start.emit(scenario)">
-          Starten
-        </button>
-        @if (scenario.dataMode) {
-          <button
-            type="button"
-            class="data-start"
-            [disabled]="!scenario.available"
-            [attr.aria-label]="'Szenario im Daten-Modus starten: ' + scenario.title"
-            (click)="dataStart.emit(scenario)"
-          >
-            Nur Daten anlegen
-          </button>
-        }
-      } @else {
-        <details open>
-          <summary>{{ entry.name }}</summary>
-          <app-tree-nodes
-            [nodes]="entry.children"
-            [selected]="selected()"
-            [runs]="runs()"
-            (selectScenario)="selectScenario.emit($event)"
-            (start)="start.emit($event)"
-            (dataStart)="dataStart.emit($event)"
-          />
-        </details>
-      }
-    </li>
-  }
-</ul>
+      </button>
+    }
+  </mat-tree-node>
+</mat-tree>

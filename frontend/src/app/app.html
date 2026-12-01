@@ -1,35 +1,232 @@
-<main>
+<mat-toolbar color="primary" class="appbar">
   <h1>Basis für fachliche Tests</h1>
+  @if (packageInfo(); as info) {
+    <span class="pkg">Paket {{ info.name }} {{ info.version }}</span>
+  }
+</mat-toolbar>
 
-  @if (packageWarnings().length > 0) {
-    <div class="package-warning" role="alert">
-      <h3>Warnung zum Paket-Update</h3>
+@if (unacknowledged() > 0) {
+  <div class="package-warning" role="alert">
+    <mat-icon class="material-symbols-outlined" aria-hidden="true">warning</mat-icon>
+    <div class="text">
+      <strong>Warnung zum Paket-Update</strong>
       <ul>
-        @for (warning of packageWarnings(); track warning) {
+        @for (warning of packageWarnings(); track $index) {
           <li>{{ warning }}</li>
         }
       </ul>
     </div>
-  }
+    <button type="button" mat-stroked-button class="acknowledge" (click)="acknowledgeWarnings()">Zur Kenntnis genommen</button>
+  </div>
+}
 
-  @if (loading()) {
-    <p>Szenarien werden geladen …</p>
-  } @else if (error()) {
-    <p role="alert">Die Szenarien konnten nicht geladen werden.</p>
-  } @else if (tree().length === 0) {
-    <p>Das Testpaket enthält keine Szenarien.</p>
-  } @else {
-    <div class="content">
-      <nav aria-label="Szenarien">
-        <app-tree-nodes
-          [nodes]="tree()"
-          [selected]="selected()"
-          [runs]="runs()"
-          (selectScenario)="selected.set($event)"
-          (start)="start($event)"
-          (dataStart)="start($event, true)"
-        />
-      </nav>
+<mat-tab-group preserveContent [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms">
+  <mat-tab label="Szenarien">
+    <div class="scenarios">
+      @if (loading()) {
+        <p class="message">Szenarien werden geladen …</p>
+      } @else if (error()) {
+        <p class="message" role="alert">Die Szenarien konnten nicht geladen werden.</p>
+      } @else if (tree().length === 0) {
+        <p class="message">Das Testpaket enthält keine Szenarien.</p>
+      } @else {
+        <nav class="side" aria-label="Szenarien">
+          <app-tree-nodes [nodes]="tree()" [selected]="selected()" [runs]="runs()" (selectScenario)="selected.set($event)" />
+        </nav>
+        <section class="main" aria-live="polite">
+          @if (selected(); as scenario) {
+            <article class="details">
+              <h2>{{ scenario.title }}</h2>
+              <p class="path">{{ scenario.path.slice(0, -1).join(' › ') }}</p>
+              <p class="chips">
+                @if (scenario.status === 'draft') {
+                  <span class="badge draft">Entwurf</span>
+                }
+                @if (scenario.outdated) {
+                  <span class="badge outdated" title="Der Szenariotext hat sich seit der Erstellung des Codes geändert">Code veraltet</span>
+                }
+                @if (!scenario.available) {
+                  <span class="badge unavailable-badge">nicht verfügbar</span>
+                }
+                @if (scenario.tags.includes('smoke')) {
+                  <span class="smoke">Smoke-Lauf, empfohlen als erster Lauf</span>
+                }
+              </p>
+              @if (scenario.tags.length > 0) {
+                <p class="tags">Tags: {{ scenario.tags.join(', ') }}</p>
+              }
+              <pre class="description">{{ scenario.text }}</pre>
+              <p class="reversibility-detail">
+                Rückbau: <span class="reversibility" [attr.data-reversibility]="scenario.reversibility">{{ reversibilityText[scenario.reversibility] }}</span>
+              </p>
+              @if (!scenario.available) {
+                <p class="unavailable" role="status">Nicht verfügbar: {{ scenario.unavailableReason }}</p>
+              }
+              @if (runs()[scenario.id]; as last) {
+                <p class="run-info" [attr.data-status]="last.status">
+                  {{ statusText[last.status] }}{{ last.dataMode ? ' (Daten-Modus)' : '' }}, letzter Lauf {{ last.createdAt | date: 'dd.MM.yyyy HH:mm' }}
+                </p>
+              } @else {
+                <p class="run-info">noch nicht gelaufen</p>
+              }
+              <div class="actions">
+                <mat-form-field class="start-name" subscriptSizing="dynamic">
+                  <mat-label>Name (optional)</mat-label>
+                  <input matInput type="text" name="name" maxlength="100" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+                </mat-form-field>
+                <button
+                  type="button"
+                  mat-flat-button
+                  class="start"
+                  [disabled]="!scenario.available"
+                  [attr.aria-label]="'Szenario starten: ' + scenario.title"
+                  (click)="start(scenario)"
+                >
+                  <mat-icon class="material-symbols-outlined" aria-hidden="true">play_arrow</mat-icon>Starten
+                </button>
+                @if (scenario.dataMode) {
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    class="data-start"
+                    [disabled]="!scenario.available"
+                    [attr.aria-label]="'Szenario im Daten-Modus starten: ' + scenario.title"
+                    (click)="start(scenario, true)"
+                  >
+                    Nur Daten anlegen
+                  </button>
+                }
+              </div>
+              @if (startError()) {
+                <p role="alert">Der Lauf konnte nicht gestartet werden.</p>
+              }
+            </article>
+            @if (activeRun(); as run) {
+              @if (run.scenarioId === scenario.id) {
+                <article class="run">
+                  <app-run-view
+                    [runId]="run.id"
+                    [scenarioId]="run.scenarioId"
+                    [packageVersion]="run.packageVersion"
+                    [mode]="run.mode"
+                    (finished)="runFinished()"
+                    (undoStarted)="undoStarted($event)"
+                    (undoDiscarded)="loadOpenUndo()"
+                  />
+                </article>
+              }
+            }
+          } @else {
+            <p class="message">Szenario aus der Liste wählen.</p>
+          }
+        </section>
+      }
+    </div>
+  </mat-tab>
+
+  <mat-tab>
+    <ng-template mat-tab-label>
+      Offenes Undo
+      @if (openUndo().length > 0) {
+        <span class="count" [attr.aria-label]="openUndo().length + ' offen'">{{ openUndo().length }}</span>
+      }
+    </ng-template>
+    <section class="page" aria-live="polite">
+      <h2>Offenes Undo</h2>
+      @if (openUndo().length > 0) {
+        <div class="open-undo" role="status">
+          <ul>
+            @for (pending of openUndo(); track pending.run.id) {
+              <li>
+                <span class="text">
+                  {{ titleOf(pending.run) }}: {{ pending.open }} {{ pending.open === 1 ? 'Objekt' : 'Objekte' }} nicht zurückgebaut
+                </span>
+                @if (scenarioOf(pending.run); as scenario) {
+                  <button type="button" mat-button class="show" (click)="show(scenario, pending.run)">Anzeigen</button>
+                }
+                @if (discardFor() === pending.run.id) {
+                  <button type="button" mat-flat-button class="discard-confirm" (click)="discard(pending.run)">Wirklich verwerfen</button>
+                  <button type="button" mat-button class="discard-back" (click)="discardFor.set(undefined)">Zurück</button>
+                } @else {
+                  <button type="button" mat-stroked-button class="discard" (click)="discardFor.set(pending.run.id)">Verwerfen</button>
+                }
+              </li>
+            }
+          </ul>
+          @if (discardError()) {
+            <p role="alert">Die Einträge konnten nicht verworfen werden, möglicherweise läuft ein Undo.</p>
+          }
+        </div>
+      } @else {
+        <p class="empty">Keine offenen Undo-Einträge.</p>
+      }
+    </section>
+  </mat-tab>
+
+  <mat-tab>
+    <ng-template mat-tab-label>
+      Warteschlange
+      @if (queueCount() > 0) {
+        <span class="count" [attr.aria-label]="queueCount() + ' in der Warteschlange'">{{ queueCount() }}</span>
+      }
+    </ng-template>
+    <section class="page queue" aria-label="Warteschlange" aria-live="polite">
+      <h2>Warteschlange</h2>
+      @if (!busy()) {
+        <p class="empty">Kein Lauf aktiv.</p>
+      }
+      @if (queue().current; as run) {
+        <p class="current">
+          Läuft: {{ titleOf(run) }}{{ run.mode === 'undo' ? ' (Undo)' : '' }}
+          <button type="button" mat-stroked-button class="abort" (click)="abort(run)">Abbrechen</button>
+        </p>
+      }
+      @if (queue().waiting.length > 0) {
+        <ol class="waiting">
+          @for (run of queue().waiting; track run.id) {
+            <li>
+              {{ titleOf(run) }}{{ run.mode === 'undo' ? ' (Undo)' : '' }}
+              <button type="button" mat-button class="abort" (click)="abort(run)">Abbrechen</button>
+            </li>
+          }
+        </ol>
+      }
+      @if (abortError()) {
+        <p role="alert">Der Lauf konnte nicht abgebrochen werden, möglicherweise ist er schon beendet.</p>
+      }
+    </section>
+  </mat-tab>
+
+  <mat-tab label="Historie">
+    <section class="page" aria-label="Historie" aria-live="polite">
+      <app-history [runs]="history()" [titles]="titles()" />
+    </section>
+  </mat-tab>
+
+  <mat-tab>
+    <ng-template mat-tab-label>
+      Hinweise
+      @if (unacknowledged() > 0) {
+        <span class="count" [attr.aria-label]="unacknowledged() + ' unbestätigte Warnungen'">{{ unacknowledged() }}</span>
+      }
+    </ng-template>
+    <section class="page notices">
+      <h2>Hinweise</h2>
+      @if (packageWarnings().length > 0) {
+        <div class="warning-list">
+          <h3>Warnung zum Paket-Update</h3>
+          <ul>
+            @for (warning of packageWarnings(); track $index) {
+              <li>{{ warning }}</li>
+            }
+          </ul>
+          @if (unacknowledged() === 0) {
+            <p class="acknowledged">Zur Kenntnis genommen, die Warnzeile ist ausgeblendet.</p>
+          }
+        </div>
+      } @else {
+        <p class="empty">Keine Warnungen zum Paket.</p>
+      }
       @if (smoke().length > 0) {
         <section class="smoke-recommendation" aria-label="Empfohlener erster Lauf">
           <h3>Empfohlener erster Lauf: Smoke-Lauf</h3>
@@ -38,119 +235,12 @@
             @for (s of smoke(); track s.id) {
               <li>
                 {{ s.title }}
-                <button type="button" class="smoke-start" [attr.aria-label]="'Smoke-Lauf starten: ' + s.title" (click)="start(s)">Starten</button>
+                <button type="button" mat-flat-button class="smoke-start" [attr.aria-label]="'Smoke-Lauf starten: ' + s.title" (click)="start(s)">Starten</button>
               </li>
             }
           </ul>
         </section>
       }
-      <section class="start-name">
-        <label>
-          Name (optional)
-          <input
-            type="text"
-            name="name"
-            maxlength="100"
-            autocomplete="off"
-            [value]="name()"
-            (input)="name.set($any($event.target).value)"
-          />
-        </label>
-      </section>
-      <section class="queue" aria-label="Warteschlange" aria-live="polite">
-        <h3>Warteschlange</h3>
-        @if (!busy()) {
-          <p class="empty">Kein Lauf aktiv.</p>
-        }
-        @if (queue().current; as run) {
-          <p class="current">
-            Läuft: {{ titleOf(run) }}{{ run.mode === 'undo' ? ' (Undo)' : '' }}
-            <button type="button" class="abort" (click)="abort(run)">Abbrechen</button>
-          </p>
-        }
-        @if (queue().waiting.length > 0) {
-          <ol class="waiting">
-            @for (run of queue().waiting; track run.id) {
-              <li>
-                {{ titleOf(run) }}{{ run.mode === 'undo' ? ' (Undo)' : '' }}
-                <button type="button" class="abort" (click)="abort(run)">Abbrechen</button>
-              </li>
-            }
-          </ol>
-        }
-        @if (abortError()) {
-          <p role="alert">Der Lauf konnte nicht abgebrochen werden, möglicherweise ist er schon beendet.</p>
-        }
-      </section>
-      <section aria-live="polite">
-        @if (openUndo().length > 0) {
-          <div class="open-undo" role="status">
-            <h3>Offene Undo-Einträge</h3>
-            <ul>
-              @for (pending of openUndo(); track pending.run.id) {
-                <li>
-                  {{ titleOf(pending.run) }}: {{ pending.open }} {{ pending.open === 1 ? 'Objekt' : 'Objekte' }} nicht zurückgebaut
-                  @if (scenarioOf(pending.run); as scenario) {
-                    <button type="button" class="show" (click)="show(scenario, pending.run)">Anzeigen</button>
-                  }
-                  @if (discardFor() === pending.run.id) {
-                    <button type="button" class="discard-confirm" (click)="discard(pending.run)">Wirklich verwerfen</button>
-                    <button type="button" class="discard-back" (click)="discardFor.set(undefined)">Zurück</button>
-                  } @else {
-                    <button type="button" class="discard" (click)="discardFor.set(pending.run.id)">Verwerfen</button>
-                  }
-                </li>
-              }
-            </ul>
-            @if (discardError()) {
-              <p role="alert">Die Einträge konnten nicht verworfen werden, möglicherweise läuft ein Undo.</p>
-            }
-          </div>
-        }
-        @if (selected(); as scenario) {
-          <h2>{{ scenario.title }}</h2>
-          @if (scenario.tags.length > 0) {
-            <p class="tags">Tags: {{ scenario.tags.join(', ') }}</p>
-          }
-          <pre class="description">{{ scenario.text }}</pre>
-          @if (confirmation(); as pending) {
-            @if (pending.scenario.id === scenario.id) {
-            <div class="confirmation" role="alertdialog" aria-label="Start bestätigen">
-              <p>
-                Dieses Szenario ist nicht rückbaubar: Die angelegten Daten bleiben nach dem Lauf in der Umgebung bestehen.
-              </p>
-              <button type="button" class="confirm" (click)="confirm()">Trotzdem starten</button>
-              <button type="button" class="discard" (click)="dismissConfirmation()">Nicht starten</button>
-            </div>
-            }
-          }
-          <p class="reversibility-detail">Rückbau: {{ reversibilityText[scenario.reversibility] }}</p>
-          @if (!scenario.available) {
-            <p class="unavailable" role="status">Nicht verfügbar: {{ scenario.unavailableReason }}</p>
-          }
-          @if (startError()) {
-            <p role="alert">Der Lauf konnte nicht gestartet werden.</p>
-          }
-          @if (activeRun(); as run) {
-            @if (run.scenarioId === scenario.id) {
-              <app-run-view
-                [runId]="run.id"
-                [scenarioId]="run.scenarioId"
-                [packageVersion]="run.packageVersion"
-                [mode]="run.mode"
-                (finished)="runFinished()"
-                (undoStarted)="undoStarted($event)"
-                (undoDiscarded)="loadOpenUndo()"
-              />
-            }
-          }
-        } @else {
-          <p>Szenario aus der Liste wählen.</p>
-        }
-      </section>
-    </div>
-    <section aria-label="Historie" aria-live="polite">
-      <app-history [runs]="history()" [titles]="titles()" />
     </section>
-  }
-</main>
+  </mat-tab>
+</mat-tab-group>

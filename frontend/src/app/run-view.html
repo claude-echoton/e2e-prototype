@@ -1,9 +1,16 @@
-<h3>Lauf: <span class="run-status" [attr.data-status]="progress().status">{{ statusText() }}</span></h3>
+<h3>Lauf: <span class="run-status" [attr.data-status]="progress().status" [class]="'run-status status-' + progress().status">{{ statusText() }}</span></h3>
+<mat-progress-bar
+  [mode]="running() ? 'indeterminate' : 'determinate'"
+  [value]="100"
+  [class]="'progress status-' + progress().status"
+  aria-label="Fortschritt des Laufs"
+/>
 
 @if (progress().steps.length > 0) {
   <ol class="steps">
     @for (step of progress().steps; track $index) {
       <li [attr.data-status]="step.status">
+        <mat-icon class="material-symbols-outlined" aria-hidden="true">{{ step.status === 'ok' ? 'check_circle' : step.status === 'error' ? 'cancel' : 'play_circle' }}</mat-icon>
         {{ step.name }}
         @switch (step.status) {
           @case ('running') { <span>(läuft …)</span> }
@@ -40,15 +47,17 @@
       {{ pendingObjects().length }} {{ pendingObjects().length === 1 ? 'Objekt ist' : 'Objekte sind' }} noch nicht zurückgebaut. Ein
       Undo läuft nie automatisch.
     </p>
-    <button type="button" class="undo-start" (click)="startUndo()">Undo starten</button>
+    <button type="button" mat-flat-button class="undo-start" (click)="startUndo()">
+      <mat-icon class="material-symbols-outlined" aria-hidden="true">undo</mat-icon>Undo starten
+    </button>
     @if (discardQuestion()) {
       <span class="discard-question">
         Die Objekte bleiben in der Umgebung, der Hinweis verschwindet.
-        <button type="button" class="discard-confirm" (click)="discard()">Wirklich verwerfen</button>
-        <button type="button" class="discard-back" (click)="discardQuestion.set(false)">Zurück</button>
+        <button type="button" mat-flat-button class="discard-confirm" (click)="discard()">Wirklich verwerfen</button>
+        <button type="button" mat-button class="discard-back" (click)="discardQuestion.set(false)">Zurück</button>
       </span>
     } @else {
-      <button type="button" class="discard" (click)="discardQuestion.set(true)">Verwerfen</button>
+      <button type="button" mat-stroked-button class="discard" (click)="discardQuestion.set(true)">Verwerfen</button>
     }
   </div>
 }
@@ -85,8 +94,8 @@
     <h4>Fehlerreport</h4>
     <p class="report-notice">{{ reportNotice }}</p>
     <p>
-      <a class="report-download" [href]="reportUrl()" download>Report herunterladen (ZIP)</a>
-      <a class="report-mail" [href]="mailto()">E-Mail mit Fehlerbeschreibung öffnen</a>
+      <a mat-stroked-button class="report-download" [href]="reportUrl()" download>Report herunterladen (ZIP)</a>
+      <a mat-button class="report-mail" [href]="mailto()">E-Mail mit Fehlerbeschreibung öffnen</a>
     </p>
   </section>
 } @else if (progress().status === 'passed') {

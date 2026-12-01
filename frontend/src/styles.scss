@@ -1,0 +1,33 @@
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme(
+    (
+      color: mat.$azure-palette,
+      typography: Roboto,
+      density: 0,
+    )
+  );
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  font-family: Roboto, sans-serif;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+mat-icon.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+}
+
+.status-passed { color: #1e7d3a; }
+.status-failed { color: var(--mat-sys-error); }
+.status-running { color: var(--mat-sys-primary); }
+.status-waiting { color: #8a5100; }
+
+.mat-mdc-tab-group { flex: 1; min-height: 0; }
+.mat-mdc-tab-body-wrapper { flex: 1; min-height: 0; }
+.mat-mdc-tab-body-content { height: 100%; }

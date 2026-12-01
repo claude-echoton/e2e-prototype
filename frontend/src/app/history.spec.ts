@@ -5,7 +5,7 @@ import { App } from './app';
 import { RunHistory } from './history';
 import { Run } from './run';
 import { RunService } from './run.service';
-import { provideFakeEventSource } from './testing';
+import { openTab, pick, provideFakeEventSource } from './testing';
 
 function run(id: string, extra: Partial<Run> = {}): Run {
   return {
@@ -63,8 +63,11 @@ describe('history in the App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const dom = fixture.nativeElement as HTMLElement;
+    await openTab(fixture, 'Historie');
     expect(dom.querySelector('.history tbody tr')?.textContent).toContain('Maria');
 
+    await openTab(fixture, 'Szenarien');
+    pick(fixture);
     const input = dom.querySelector('input[name=name]') as HTMLInputElement;
     input.value = '  Hans ';
     input.dispatchEvent(new Event('input'));
@@ -73,7 +76,7 @@ describe('history in the App', () => {
     expect(start.request.body).toEqual({ scenarioId: 'a', name: 'Hans' });
     start.flush(run('neu', { name: 'Hans', status: 'waiting' }));
     http.match('/api/runs/history').forEach((r) => r.flush([run('neu', { name: 'Hans' }), run('alt')]));
-    fixture.detectChanges();
+    await openTab(fixture, 'Historie');
     expect(dom.querySelectorAll('.history tbody tr').length).toBe(2);
   });
 

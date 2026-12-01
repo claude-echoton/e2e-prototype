@@ -1,29 +1,35 @@
-<h3>Historie</h3>
+<h2>Historie</h2>
 @if (runs().length === 0) {
   <p class="empty">Noch keine Läufe.</p>
 } @else {
-  <table class="history">
-    <thead>
-      <tr>
-        <th>Zeitpunkt</th>
-        <th>Szenario</th>
-        <th>Ergebnis</th>
-        <th>Name</th>
-        <th>Szenario-Version</th>
-        <th>Paketversion</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (run of runs(); track run.id) {
-        <tr>
-          <td>{{ run.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
-          <td>{{ titleOf(run) }}</td>
-          <td class="result" [attr.data-status]="run.status">{{ statusText[run.status] }}</td>
-          <td>{{ run.name ?? '–' }}</td>
-          <td>{{ run.scenarioVersion ?? '–' }}</td>
-          <td>{{ run.packageVersion }}</td>
-        </tr>
-      }
-    </tbody>
+  <table mat-table class="history" [dataSource]="runs()">
+    <ng-container matColumnDef="createdAt">
+      <th mat-header-cell *matHeaderCellDef>Zeitpunkt</th>
+      <td mat-cell *matCellDef="let run">{{ run.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+    </ng-container>
+    <ng-container matColumnDef="scenario">
+      <th mat-header-cell *matHeaderCellDef>Szenario</th>
+      <td mat-cell *matCellDef="let run">{{ titleOf(run) }}</td>
+    </ng-container>
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef>Ergebnis</th>
+      <td mat-cell class="result" *matCellDef="let run" [attr.data-status]="run.status" [class]="'result status-' + run.status">
+        {{ statusOf(run) }}
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef>Name</th>
+      <td mat-cell *matCellDef="let run">{{ run.name ?? '–' }}</td>
+    </ng-container>
+    <ng-container matColumnDef="scenarioVersion">
+      <th mat-header-cell *matHeaderCellDef>Szenario-Version</th>
+      <td mat-cell *matCellDef="let run">{{ run.scenarioVersion ?? '–' }}</td>
+    </ng-container>
+    <ng-container matColumnDef="packageVersion">
+      <th mat-header-cell *matHeaderCellDef>Paketversion</th>
+      <td mat-cell *matCellDef="let run">{{ run.packageVersion }}</td>
+    </ng-container>
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let run; columns: columns"></tr>
   </table>
 }

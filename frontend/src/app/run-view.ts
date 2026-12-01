@@ -1,4 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import {
   fromRunLog,
   ERROR_CLASS_TEXT,
@@ -19,6 +22,8 @@ import {
 import { RunService } from './run.service';
 
 @Component({
+  imports: [MatButtonModule, MatIconModule, MatProgressBarModule],
+  styleUrl: './run-view.css',
   selector: 'app-run-view',
   templateUrl: './run-view.html',
 })
@@ -40,6 +45,7 @@ export class RunView {
 
   protected readonly isWebLink = isWebLink;
   protected readonly progress = signal<RunProgress>(INITIAL_PROGRESS);
+  protected readonly running = computed(() => !isFinished(this.progress().status));
   protected readonly connectionError = signal(false);
   protected readonly statusText = computed(() => STATUS_TEXT[this.progress().status]);
   protected readonly errorClassText = computed(() => {

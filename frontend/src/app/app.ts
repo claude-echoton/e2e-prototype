@@ -1,23 +1,46 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatToolbarModule } from '@angular/material/toolbar';
 import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
+import { ConfirmStartDialog } from './confirm-start-dialog';
 import { RunHistory } from './history';
 import { TreeNodes } from './tree-nodes';
-import { Run, OpenUndo, RunQueue } from './run';
+import { Run, OpenUndo, RunQueue, STATUS_TEXT } from './run';
 import { RunService } from './run.service';
 import { RunView } from './run-view';
-import { buildTree, REVERSIBILITY_TEXT, smokeScenarios, Scenario } from './scenario';
+import { buildTree, REVERSIBILITY_TEXT, smokeScenarios, Scenario, PackageInfo } from './scenario';
 import { ScenarioService } from './scenario.service';
 
 @Component({
-  imports: [RunHistory, TreeNodes, RunView],
+  imports: [
+    DatePipe,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatTabsModule,
+    MatToolbarModule,
+    RunHistory,
+    TreeNodes,
+    RunView,
+  ],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
+  static readonly ACK_KEY = 'basis.acknowledgedWarnings';
+
   private readonly service = inject(ScenarioService);
   private readonly runService = inject(RunService);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly selected = signal<Scenario | undefined>(undefined);
   protected readonly runs = signal<Record<string, Run>>({});
@@ -27,20 +50,36 @@ export class App {
   protected readonly abortError = signal(false);
   protected readonly history = signal<Run[]>([]);
   protected readonly name = signal('');
-  protected readonly confirmation = signal<{ scenario: Scenario; dataMode: boolean } | undefined>(undefined);
+  protected readonly statusText = STATUS_TEXT;
+  protected readonly tab = signal(0);
   protected readonly reversibilityText = REVERSIBILITY_TEXT;
   protected readonly openUndo = signal<OpenUndo[]>([]);
   protected readonly discardFor = signal<string | undefined>(undefined);
   protected readonly discardError = signal(false);
 
-  /** Notices about the package update, e.g. a missing undo handler; if the request fails, the list stays empty. */
-  protected readonly packageWarnings = toSignal(
-    this.service.packageInfo().pipe(
-      map((packageInfo) => packageInfo.warnings),
-      catchError(() => of([] as string[])),
-    ),
-    { initialValue: [] as string[] },
+  /** If the request fails, the notices stay empty. */
+  protected readonly packageInfo = toSignal(
+    this.service.packageInfo().pipe(catchError(() => of(undefined as PackageInfo | undefined))),
+    { initialValue: undefined as PackageInfo | undefined },
   );
+  protected readonly packageWarnings = computed(() => this.packageInfo()?.warnings ?? []);
+
+  /** The acknowledgement applies to exactly this list of notices; a changed list shows the bar again. */
+  private readonly acknowledged = signal(readAcknowledged());
+  protected readonly warningKey = computed(() => JSON.stringify(this.packageWarnings()));
+  protected readonly unacknowledged = computed(() =>
+    this.packageWarnings().length > 0 && this.acknowledged() !== this.warningKey() ? this.packageWarnings().length : 0,
+  );
+
+  protected acknowledgeWarnings(): void {
+    const key = this.warningKey();
+    this.acknowledged.set(key);
+    try {
+      localStorage.setItem(App.ACK_KEY, key);
+    } catch {
+      // Without storage the acknowledgement only applies until reload.
+    }
+  }
 
   private readonly state = toSignal(
     this.service.load().pipe(
@@ -60,6 +99,10 @@ export class App {
   protected readonly busy = computed(() => {
     const q = this.queue();
     return q.current !== null || q.waiting.length > 0;
+  });
+  protected readonly queueCount = computed(() => {
+    const q = this.queue();
+    return (q.current ? 1 : 0) + q.waiting.length;
   });
 
   constructor() {
@@ -82,6 +125,7 @@ export class App {
   protected show(scenario: Scenario, run: Run): void {
     this.selected.set(scenario);
     this.activeRun.set(run);
+    this.tab.set(0);
   }
 
   protected undoStarted(undo: Run): void {
@@ -157,25 +201,16 @@ export class App {
 
   protected start(scenario: Scenario, dataMode = false): void {
     this.selected.set(scenario);
+    this.tab.set(0);
     this.startError.set(false);
     if (scenario.reversibility === 'none') {
-      this.confirmation.set({ scenario, dataMode });
+      this.dialog
+        .open<ConfirmStartDialog, undefined, boolean>(ConfirmStartDialog, { role: 'alertdialog', autoFocus: 'first-tabbable' })
+        .afterClosed()
+        .subscribe((confirmed) => confirmed && this.launch(scenario, dataMode, true));
       return;
     }
-    this.confirmation.set(undefined);
     this.launch(scenario, dataMode, false);
-  }
-
-  protected confirm(): void {
-    const pending = this.confirmation();
-    if (pending) {
-      this.confirmation.set(undefined);
-      this.launch(pending.scenario, pending.dataMode, true);
-    }
-  }
-
-  protected dismissConfirmation(): void {
-    this.confirmation.set(undefined);
   }
 
   private launch(scenario: Scenario, dataMode: boolean, confirmed: boolean): void {
@@ -209,5 +244,13 @@ export class App {
         }),
       error: () => undefined,
     });
+  }
+}
+
+function readAcknowledged(): string | null {
+  try {
+    return localStorage.getItem(App.ACK_KEY);
+  } catch {
+    return null;
   }
 }
