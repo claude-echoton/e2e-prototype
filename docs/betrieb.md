@@ -51,6 +51,17 @@ Geheimnisse (Basic-Auth-Zugang, Persona-Passwörter) stehen nie in der YAML, nur
 
 Secrets nicht ins Image bauen und nicht in Reports oder Logs ablegen.
 
+## Voraussetzungen der App under test
+
+Der Betreiber stellt sicher, dass die Umgebung diese Punkte erfüllt, bevor das Tool Läufe startet:
+
+- **IdP ist Keycloak mit der Standard-Login-Maske.** Die Runtime füllt `#username` und `#password` und klickt `#kc-login` (`runtime/src/persona.ts`). Ein angepasstes Theme mit anderen Element-IDs oder ein anderer IdP lässt den Login als Umgebungsfehler scheitern.
+- **`appUrl` löst den Login aus.** Der Aufruf leitet ohne Session zum IdP um und nach der Anmeldung zurück auf dieselbe Origin wie `appUrl`.
+- **Gültige Sessions bleiben ohne Umleitung.** Sonst meldet die Runtime die Personas bei jedem Lauf neu an.
+- **Konten ohne MFA, Captcha und Zustimmungsseiten.** Der Kunde stellt die Konten der Personas bereit und hält sie gültig (Passwort, Rollen).
+- **Stammdaten stehen.** Was ein Szenario unter `prerequisites.masterData` deklariert, bestätigt der Betreiber in `masterData` der Konfiguration.
+- **Netz:** Der Container erreicht `appUrl` und `idpUrl` (beide in der Allowlist), einen Internetzugang braucht er nicht.
+
 ## Healthcheck
 
 `GET /q/health` ohne Zugangsdaten, Antwort `UP` oder `DOWN`. Das Image bringt einen `HEALTHCHECK` mit (alle 30 s, 20 s Startfrist):
