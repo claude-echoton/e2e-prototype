@@ -35,6 +35,8 @@ public class LaufResource {
     @Inject
     LaufRepository repository;
     @Inject
+    ProtokollRepository protokoll;
+    @Inject
     PaketHolder paketHolder;
     @Inject
     ObjectMapper json;
@@ -86,6 +88,14 @@ public class LaufResource {
             }
         }
         return new LaufAnsicht(lauf, schritte);
+    }
+
+    @GET
+    @Path("{id}/protokoll")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<UndoEintrag> protokoll(@PathParam("id") String id) {
+        repository.laden(id).orElseThrow(NotFoundException::new);
+        return protokoll.laden(id);
     }
 
     /** Live-Fortschritt: erst die bisherigen Ereignisse, dann neue, bis der Lauf einen Endstatus hat. */

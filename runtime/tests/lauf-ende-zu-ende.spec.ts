@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -115,4 +116,49 @@ test('Die Sessions landen nicht im Lauf-Ergebnis', async () => {
   const cookie = JSON.parse(readFileSync(join(env.BASIS_SESSIONS_PFAD, 'antragsteller.json'), 'utf8')).cookies[0].value;
   expect(JSON.stringify(ergebnis.zeilen)).not.toContain(cookie);
   expect(readdirSync(env.BASIS_LAUF_PFAD)).toEqual([]);
+});
+
+test('Beispielszenario registriert den Undo-Eintrag, bevor es weiterläuft', async () => {
+  const empfangen: { url?: string; auth?: string; body: string }[] = [];
+  const backend = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      empfangen.push({ url: req.url, auth: req.headers.authorization, body });
+      res.writeHead(204).end();
+    });
+  });
+  await new Promise<void>((fertig) => backend.listen(0, '127.0.0.1', fertig));
+  const port = (backend.address() as { port: number }).port;
+
+  try {
+    const ergebnis = await fuehreAus('undo.spec.ts', {
+      ...laufEnv(),
+      BASIS_LOOPBACK_URL: `http://127.0.0.1:${port}`,
+      BASIS_LAUF_TOKEN: 'geheim-token',
+    });
+
+    expect(ende(ergebnis)).toEqual({ basis: 1, typ: 'ende', status: 'bestanden' });
+    expect(empfangen).toEqual([
+      {
+        url: '/intern/laeufe/lauf-test/undo',
+        auth: 'Bearer geheim-token',
+        body: JSON.stringify({
+          basis: 1,
+          typ: 'antrag',
+          id: '4711',
+          handler: 'undo/antrag.ts',
+          params: { antragId: '4711', persona: 'antragsteller' },
+        }),
+      },
+    ]);
+  } finally {
+    backend.close();
+  }
+});
+
+test('Scheitert registerUndo, scheitert das Szenario als Tool-Fehler', async () => {
+  const ergebnis = await fuehreAus('undo.spec.ts', { ...laufEnv(), BASIS_LOOPBACK_URL: 'http://127.0.0.1:1', BASIS_LAUF_TOKEN: 'x' });
+
+  expect(ende(ergebnis)).toMatchObject({ status: 'fehlgeschlagen', fehler: { klasse: 'tool' } });
 });

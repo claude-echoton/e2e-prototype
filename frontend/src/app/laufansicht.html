@@ -15,6 +15,15 @@
   </ol>
 }
 
+@if (verlauf().objekte.length > 0) {
+  <h4>Angelegte Objekte</h4>
+  <ul class="objekte">
+    @for (objekt of verlauf().objekte; track objekt.nr) {
+      <li>{{ objekt.typ }} {{ objekt.id }}</li>
+    }
+  </ul>
+}
+
 @if (verlauf().status === 'fehlgeschlagen') {
   <div class="ergebnis" role="alert">
     @if (fehlerklasseText(); as klasse) {

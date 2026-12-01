@@ -7,3 +7,5 @@ Beide Seiten testen gegen dieselben Dateien, siehe ADR 0001, Abschnitt "Schnitts
   Runtime-Test: `runtime/tests/vertrag.spec.ts`. Backend-Test: `EreignisAuswertungTest`.
 - `v1/loopback-schritt.json`: Body eines Aufrufs von `POST /intern/laeufe/<lauf-id>/ereignisse` mit `Authorization: Bearer <token>`.
   Runtime-Test: `runtime/tests/vertrag.spec.ts`. Backend-Test: `EreignisAuswertungTest`.
+- `v1/loopback-undo.json`: Body eines Aufrufs von `POST /intern/laeufe/<lauf-id>/undo` (Undo-Eintrag, ADR 0002) mit `Authorization: Bearer <token>`, Antwort `204`.
+  Runtime-Test: `runtime/tests/vertrag.spec.ts`. Backend-Test: `UndoAnfrageTest`.

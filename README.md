@@ -29,6 +29,10 @@ Personas in Szenarien: `const p = await personas(browser, ['antragsteller', 'sac
 Browser-Kontext. Der `storageState` je Persona liegt in `<basis.daten.pfad>/sessions/<persona>.json` und wird bis zum Ablauf
 weiterverwendet, danach folgt ein neuer Login. Beispiel: `runtime/fixtures/personas-wechsel.spec.ts`.
 
+Lauf-Protokoll (ADR 0002): Ein Szenario ruft nach jeder Erzeugung `registerUndo({ typ, id, handler, params })` aus der Runtime auf. Der Aufruf kehrt erst
+nach dem Schreiben in SQLite (Tabelle `lauf_undo`) zurück und wirft, wenn das Backend den Eintrag ablehnt. `GET /api/laeufe/<id>/protokoll` liefert die Einträge
+je Lauf (Typ, Objekt-ID, Handler, Parameter), die UI zeigt die angelegten Objekte im Lauf. Beispiel: `runtime/fixtures/undo.spec.ts`.
+
 Basis-Image: `docker build -t basis:dev .`. Veröffentlichung per Pipeline (`.github/workflows/basis-image.yml`, Tag `v<version>`),
 Paket-Image-Vorlage `example-package/Dockerfile`, Smoke-Test `scripts/smoke-paket-image.sh`, Betrieb beim Kunden: `docs/betrieb.md`.
 

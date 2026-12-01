@@ -39,6 +39,11 @@ szenarien:
     pfad: [Technik, Lauf, Loopback]
     text: texte/antrag-anlegen.md
     spec: specs/loopback.spec.ts
+  - id: undo
+    titel: Undo registrieren
+    pfad: [Technik, Lauf, Undo registrieren]
+    text: texte/antrag-anlegen.md
+    spec: specs/undo.spec.ts
   - id: protokoll
     titel: Protokollverletzung
     pfad: [Technik, Lauf, Protokollverletzung]
