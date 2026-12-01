@@ -1,0 +1,5 @@
+{
+  "name": "dev-package",
+  "private": true,
+  "type": "module"
+}

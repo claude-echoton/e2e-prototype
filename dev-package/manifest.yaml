@@ -1,0 +1,19 @@
+# Local dev package: runs without an external app (Playwright with page.setContent).
+package:
+  name: dev-package
+  version: 0.1.0
+runtime: ">=0.1.0 <1.0.0"
+scenarios:
+  - id: hello
+    title: Hallo-Seite prüfen
+    reversibility: full
+    path: [Entwicklung, Lokal, Hallo-Seite prüfen]
+    tags: [smoke]
+    text: texts/hello.md
+    spec: specs/hello.spec.ts
+  - id: fails
+    title: Bewusst fehlschlagend
+    reversibility: full
+    path: [Entwicklung, Lokal, Bewusst fehlschlagend]
+    text: texts/hello.md
+    spec: specs/fails.spec.ts

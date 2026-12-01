@@ -19,6 +19,10 @@ Testpaket: Verzeichnis `basis.package.directory` (Env `BASIS_PACKAGE_DIRECTORY`,
 bricht den Start mit klarer Meldung ab. Pflichtfelder je Szenario: `id`, `title`, `path` (Bereich, Feature, Szenario),
 `text` (Markdown-Datei im Paket, üblich unter `texts/`), optional `tags`.
 
+Das Testpaket braucht ein `package.json` mit `"type": "module"` im Paketverzeichnis. Ohne es lädt Playwright das Paket als CommonJS, und der ESM-Reporter der Runtime bricht den Lauf mit `SyntaxError: Unexpected token 'export'` (Fehlerklasse `tool`) ab. Beispiel: `dev-package/package.json`.
+
+Lokal starten (Dev-Modus, `cd backend && mkdir -p target/dev-data && mvn quarkus:dev`): Das Profil `%dev` nutzt `target/dev-data` als Datenverzeichnis, die Test-Konfiguration samt Secrets aus `backend/src/test/resources/config/`, das Paket `dev-package/` und die gebaute Runtime in `runtime/dist` (vorher `npm ci && npm run build` in `runtime/`). Das Paket findet `@basis/runtime` über den Symlink `dev-package/node_modules/@basis/runtime` (`mkdir -p dev-package/node_modules/@basis && ln -sfn ../../../runtime dev-package/node_modules/@basis/runtime`). Die Läufe brauchen Chromium (`./node_modules/.bin/playwright install chromium` in `runtime/`).
+
 Paketverwaltung und Update-Sicherheit (`docs/betrieb.md`, Abschnitt "Image-Update"):
 - `runtime` (Pflicht, SemVer-Spanne wie `>=0.1.0 <1.0.0`, `^0.1.0`, `~1.2.3`): Passt die Runtime der Basis nicht hinein, startet das Tool nicht.
   Die Runtime-Version liest das Backend aus `package.json` der Runtime (`basis.runtime.package-json`, im Image `/opt/basis/runtime/package.json`).
