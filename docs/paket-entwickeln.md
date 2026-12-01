@@ -138,7 +138,22 @@ mkdir -p node_modules/@basis && ln -sfn <basis>/runtime node_modules/@basis/runt
 Das `tsconfig.json` des Pakets: `{"compilerOptions":{"module":"nodenext","moduleResolution":"nodenext","target":"es2022","strict":true,"noEmit":true,"skipLibCheck":true},"include":["specs","undo","shared"]}`.
 Specs, die `runConfig()`, `personas()` oder `registerUndo()` aufrufen, brauchen die Umgebung des Backends und scheitern in Stufe 1 mit "Das Szenario läuft nicht unter der Basis". Das ist erwartet, sie gehören in Stufe 2.
 
-**Stufe 2, mit Backend, Personas und App** (Login, Daten-Modus, Undo): Dev-Modus des Backends, siehe `README.md`, "Lokal starten", mit dem Paketverzeichnis als `basis.package.directory`. Voraussetzungen der App: `docs/betrieb.md`, "Voraussetzungen der App under test". Ein Mensch gibt die Instanzkonfiguration (URLs, Personas) vor.
+**Stufe 2, mit Backend, Personas und App** (Login, Daten-Modus, Undo): Das gebaute Backend (`<basis>/backend/target/quarkus-app/quarkus-run.jar`, `mvn package`) läuft mit dem Paket und der Instanzkonfiguration (`docs/konfiguration.md`). Ein Mensch gibt URLs und Personas vor, Voraussetzungen der App: `docs/betrieb.md`, "Voraussetzungen der App under test".
+
+```sh
+BASIS_CONFIG_PATH=<config.yaml> BASIS_SECRETS_PATH=<secrets-dir> BASIS_DATA_PATH=<leeres-dir> \
+BASIS_PACKAGE_DIRECTORY=<paket> BASIS_RUNTIME_PACKAGE_JSON=<basis>/runtime/package.json \
+BASIS_UNDO_CONFIG=<basis>/runtime/dist/undo.config.js QUARKUS_HTTP_PORT=18081 \
+BASIS_RUNNER_COMMAND="node <basis>/runtime/node_modules/@playwright/test/cli.js test --config=<basis>/runtime/dist/playwright.config.js --reporter=<basis>/runtime/dist/reporter.js" \
+java -jar <basis>/backend/target/quarkus-app/quarkus-run.jar
+```
+
+Danach per API (Basic-Auth aus der Konfiguration), jeweils auf `status` in `GET /api/runs/<id>` (Feld `run.status`) warten:
+1. `POST /api/runs` mit `{"scenarioId":"<id>","confirmed":true}`: erwartet `passed`.
+2. `POST /api/runs` mit `"dataMode": true`: erwartet `passed`, `results` gefüllt, `GET /api/runs/<id>/run-log` zeigt die Einträge `open`.
+3. `POST /api/runs/<id>/undo` für den Daten-Lauf: erwartet `passed`, Einträge `reverted`.
+
+Bei `failed` steht die Ursache in `errorClass` und `errorMessage` (`assertion`: App-Verhalten, `environment`: Login, Voraussetzung oder Erreichbarkeit, `tool`: Selektor oder Code im Szenario).
 
 ## Regeln, die der Code nicht verrät
 
