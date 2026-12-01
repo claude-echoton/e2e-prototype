@@ -12,6 +12,8 @@ Monorepo der Basis (siehe `docs/requirements.md`, `GLOSSARY.md`, `docs/adr/`).
 
 Die Runtime-Tests brauchen Docker (Keycloak als Testcontainer) und Chromium (`./node_modules/.bin/playwright install chromium`).
 
+Konfiguration einer Instanz: `docs/konfiguration.md`.
+
 Basis-Image: `docker build -t basis:dev .`
 
 ## Test-Konventionen (TDD)
