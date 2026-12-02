@@ -144,13 +144,45 @@ public class RunRepository {
                 time.toString(), id);
     }
 
-    public void finish(String id, RunStatus status, ErrorClass errorClass, String message, Instant time) {
-        execute("UPDATE run SET status = ?, error_class = ?, error_message = ?, finished_at = ? WHERE id = ?",
-                status.value(), errorClass == null ? null : errorClass.value(), message, time.toString(), id);
+    /**
+     * Writes the final status of the run and its status event in one transaction. Does nothing and returns
+     * {@code false} if the run is already finished. {@link RunOutcomes} decides what is written.
+     */
+    boolean finish(String id, RunStatus status, ErrorClass errorClass, String message, Instant time) {
+        synchronized (SEQUENCE_LOCK) {
+            try (Connection c = dataSource.getConnection()) {
+                c.setAutoCommit(false);
+                try {
+                    try (PreparedStatement s = c.prepareStatement("UPDATE run SET status = ?, error_class = ?, "
+                            + "error_message = ?, finished_at = ? WHERE id = ? AND status IN (?, ?)")) {
+                        s.setString(1, status.value());
+                        s.setString(2, errorClass == null ? null : errorClass.value());
+                        s.setString(3, message);
+                        s.setString(4, time.toString());
+                        s.setString(5, id);
+                        s.setString(6, RunStatus.WAITING.value());
+                        s.setString(7, RunStatus.RUNNING.value());
+                        if (s.executeUpdate() == 0) {
+                            c.rollback();
+                            return false;
+                        }
+                    }
+                    insertEvent(c, id, time, EventType.STATUS.value(),
+                            RunEvents.statusData(status, errorClass, message));
+                    c.commit();
+                    return true;
+                } catch (SQLException | RuntimeException e) {
+                    c.rollback();
+                    throw e;
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Run outcome not storable: " + e.getMessage(), e);
+            }
+        }
     }
 
-    /** Runs interrupted by a restart or crash count as failed. Returns their IDs. */
-    public List<String> failInterrupted(String message, Instant time) {
+    /** IDs of the waiting and running runs. */
+    public List<String> unfinished() {
         List<String> ids = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
                 PreparedStatement s = c.prepareStatement("SELECT id FROM run WHERE status IN (?, ?)")) {
@@ -163,9 +195,6 @@ public class RunRepository {
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Runs not readable: " + e.getMessage(), e);
-        }
-        for (String id : ids) {
-            finish(id, RunStatus.FAILED, ErrorClass.TOOL, message, time);
         }
         return ids;
     }

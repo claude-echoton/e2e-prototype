@@ -40,7 +40,7 @@ import org.jboss.logging.Logger;
 
 /**
  * Executes runs one after another: only one run per instance at a time, further starts wait in order of arrival. Each
- * run is a child process with Playwright Test whose events (ADR 0001) are evaluated here.
+ * run is a child process with Playwright Test whose events (ADR 0001) are collected here.
  */
 @ApplicationScoped
 public class RunOrchestrator {
@@ -63,6 +63,8 @@ public class RunOrchestrator {
     RunLogRepository runLog;
     @Inject
     RunEvents events;
+    @Inject
+    RunOutcomes outcomes;
 
     @ConfigProperty(name = "basis.runner.command")
     String runnerCommand;
@@ -110,8 +112,7 @@ public class RunOrchestrator {
     public enum AbortOutcome { ABORTED, UNKNOWN }
 
     void onStart(@Observes StartupEvent event) {
-        for (String id : repository.failInterrupted("Backend wurde während des Laufs beendet", Instant.now())) {
-            events.appendStatus(id, RunStatus.FAILED, ErrorClass.TOOL, "Backend wurde während des Laufs beendet");
+        for (String id : outcomes.concludeAfterRestart()) {
             LOG.warnf("Interrupted run %s marked as failed", id);
         }
     }
@@ -202,7 +203,7 @@ public class RunOrchestrator {
             e.aborted = true;
             if (!e.started) {
                 activeRuns.remove(runId);
-                finish(runId, ABORT_OUTCOME);
+                outcomes.conclude(runId, new RunOutcomes.Cause.AbortedWhileWaiting(), true);
             } else if (e.process != null) {
                 terminate(e.process);
             }
@@ -229,13 +230,14 @@ public class RunOrchestrator {
         String token = newToken();
         tokens.put(id, token);
         Process process = null;
+        OutputReader outputReader = null;
+        boolean timedOut = false;
         try {
             repository.markRunning(id, Instant.now());
             events.appendStatus(id, RunStatus.RUNNING, null, null);
             List<String> missing = scenario == null ? List.of() : prerequisiteCheck.missing(scenario);
             if (!missing.isEmpty()) {
-                finish(id, new EventEvaluation.Outcome(RunStatus.FAILED, ErrorClass.ENVIRONMENT,
-                        "Voraussetzung nicht erfüllt: " + String.join("; ", missing)));
+                outcomes.conclude(id, new RunOutcomes.Cause.MissingPrerequisites(missing), queueEntry.aborted);
                 return;
             }
             Duration limit = timeLimit(timeoutSeconds, scenario == null ? null : scenario.timeLimitMinutes(),
@@ -247,7 +249,7 @@ public class RunOrchestrator {
             if (scenario == null) {
                 List<UndoEntry> openEntries = runLog.openEntries(run.undoOf());
                 if (openEntries.isEmpty()) {
-                    finish(id, new EventEvaluation.Outcome(RunStatus.PASSED, null, null));
+                    outcomes.conclude(id, new RunOutcomes.Cause.NothingToUndo(), queueEntry.aborted);
                     return;
                 }
                 undoRunLog = runPath.resolve("undo-run-log.json");
@@ -270,28 +272,30 @@ public class RunOrchestrator {
                     terminate(process);
                 }
             }
-            OutputReader outputReader = new OutputReader(id, process);
+            outputReader = new OutputReader(id, process);
             outputReader.start();
 
             boolean done = process.waitFor(limit.toSeconds() + graceSeconds, TimeUnit.SECONDS);
-            if (!done) {
+            timedOut = !done;
+            if (timedOut) {
                 terminate(process);
             }
             outputReader.awaitCompletion();
             Integer exit = done ? process.exitValue() : null;
-            finish(id, queueEntry.aborted && outputReader.end == null ? ABORT_OUTCOME
-                    : EventEvaluation.evaluate(outputReader.end, exit, !done, outputReader.protocolViolation));
+            outcomes.conclude(id, new RunOutcomes.Cause.ProcessEnded(observed(outputReader, timedOut), exit),
+                    queueEntry.aborted);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             if (process != null) {
                 terminate(process);
             }
-            finish(id, queueEntry.aborted ? ABORT_OUTCOME : new EventEvaluation.Outcome(RunStatus.FAILED,
-                    ErrorClass.TOOL, "Lauf wurde unterbrochen"));
+            outcomes.conclude(id, new RunOutcomes.Cause.Interrupted(observed(outputReader, timedOut)),
+                    queueEntry.aborted);
         } catch (IOException | RuntimeException e) {
             LOG.errorf(e, "Run %s not executable", id);
-            finish(id, queueEntry.aborted ? ABORT_OUTCOME : new EventEvaluation.Outcome(RunStatus.FAILED,
-                    ErrorClass.TOOL, "Testprozess nicht ausführbar: " + e.getMessage()));
+            outcomes.conclude(id,
+                    new RunOutcomes.Cause.NotExecutable(observed(outputReader, timedOut), e.getMessage()),
+                    queueEntry.aborted);
         } finally {
             if (process != null) {
                 terminate(process);
@@ -303,6 +307,11 @@ public class RunOrchestrator {
             tokens.remove(id);
             events.release(id);
         }
+    }
+
+    private static RunOutcomes.Observed observed(OutputReader reader, boolean timedOut) {
+        return reader == null ? RunOutcomes.Observed.NOTHING
+                : new RunOutcomes.Observed(reader.end, reader.protocolViolation, timedOut);
     }
 
     /** Order: technical override (tests), time limit of the scenario from the manifest, default of the instance. */
@@ -381,17 +390,9 @@ public class RunOrchestrator {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private static final EventEvaluation.Outcome ABORT_OUTCOME = new EventEvaluation.Outcome(
-            RunStatus.FAILED, ErrorClass.ABORT, "Vom Nutzer abgebrochen");
-
     private static void terminate(Process p) {
         p.descendants().forEach(ProcessHandle::destroyForcibly);
         p.destroyForcibly();
-    }
-
-    private void finish(String id, EventEvaluation.Outcome outcome) {
-        repository.finish(id, outcome.status(), outcome.errorClass(), outcome.message(), Instant.now());
-        events.appendStatus(id, outcome.status(), outcome.errorClass(), outcome.message());
     }
 
     /** Reads stdout (events) and stderr (log lines) of the child process. */

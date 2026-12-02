@@ -89,6 +89,12 @@ public class RunEvents {
 
     /** Appends a status event of the run (waiting, running, passed, failed). */
     public void appendStatus(String runId, RunStatus status, ErrorClass errorClass, String message) {
+        repository.appendEvent(runId, Instant.now(), EventType.STATUS.value(),
+                statusData(status, errorClass, message));
+    }
+
+    /** Stored JSON of a status event. */
+    static String statusData(RunStatus status, ErrorClass errorClass, String message) {
         ObjectNode node = JSON.createObjectNode();
         node.put("basis", RuntimeEvent.VERSION).put("type", EventType.STATUS.value()).put("status", status.value());
         if (errorClass != null) {
@@ -97,7 +103,7 @@ public class RunEvents {
         if (message != null) {
             node.put("errorMessage", message);
         }
-        repository.appendEvent(runId, Instant.now(), EventType.STATUS.value(), node.toString());
+        return node.toString();
     }
 
     /** Releases the limit counters of a run once it is over. */
