@@ -96,7 +96,7 @@ public class RunOrchestrator {
         /** Absent for an undo run: it does not need the scenario, only the run log. */
         final Scenario scenario;
         boolean started;
-        volatile boolean aborted;
+        boolean aborted;
         Process process;
 
         QueueEntry(Run run, Scenario scenario) {
@@ -237,7 +237,7 @@ public class RunOrchestrator {
             events.appendStatus(id, RunStatus.RUNNING, null, null);
             List<String> missing = scenario == null ? List.of() : prerequisiteCheck.missing(scenario);
             if (!missing.isEmpty()) {
-                outcomes.conclude(id, new RunOutcomes.Cause.MissingPrerequisites(missing), queueEntry.aborted);
+                conclude(queueEntry, new RunOutcomes.Cause.MissingPrerequisites(missing));
                 return;
             }
             Duration limit = timeLimit(timeoutSeconds, scenario == null ? null : scenario.timeLimitMinutes(),
@@ -249,7 +249,7 @@ public class RunOrchestrator {
             if (scenario == null) {
                 List<UndoEntry> openEntries = runLog.openEntries(run.undoOf());
                 if (openEntries.isEmpty()) {
-                    outcomes.conclude(id, new RunOutcomes.Cause.NothingToUndo(), queueEntry.aborted);
+                    conclude(queueEntry, new RunOutcomes.Cause.NothingToUndo());
                     return;
                 }
                 undoRunLog = runPath.resolve("undo-run-log.json");
@@ -282,20 +282,17 @@ public class RunOrchestrator {
             }
             outputReader.awaitCompletion();
             Integer exit = done ? process.exitValue() : null;
-            outcomes.conclude(id, new RunOutcomes.Cause.ProcessEnded(observed(outputReader, timedOut), exit),
-                    queueEntry.aborted);
+            conclude(queueEntry, new RunOutcomes.Cause.ProcessEnded(observed(outputReader, timedOut), exit));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             if (process != null) {
                 terminate(process);
             }
-            outcomes.conclude(id, new RunOutcomes.Cause.Interrupted(observed(outputReader, timedOut)),
-                    queueEntry.aborted);
+            conclude(queueEntry, new RunOutcomes.Cause.Interrupted(observed(outputReader, timedOut)));
         } catch (IOException | RuntimeException e) {
             LOG.errorf(e, "Run %s not executable", id);
-            outcomes.conclude(id,
-                    new RunOutcomes.Cause.NotExecutable(observed(outputReader, timedOut), e.getMessage()),
-                    queueEntry.aborted);
+            conclude(queueEntry,
+                    new RunOutcomes.Cause.NotExecutable(observed(outputReader, timedOut), e.getMessage()));
         } finally {
             if (process != null) {
                 terminate(process);
@@ -306,6 +303,17 @@ public class RunOrchestrator {
             }
             tokens.remove(id);
             events.release(id);
+        }
+    }
+
+    /**
+     * Commits the outcome and removes the run from the queue in one step under {@link #lock}: an abort acknowledged
+     * before is part of the outcome, a later one finds no run.
+     */
+    private void conclude(QueueEntry queueEntry, RunOutcomes.Cause cause) {
+        synchronized (lock) {
+            outcomes.conclude(queueEntry.run.id(), cause, queueEntry.aborted);
+            activeRuns.remove(queueEntry.run.id());
         }
     }
 

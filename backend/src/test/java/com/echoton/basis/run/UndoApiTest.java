@@ -90,8 +90,9 @@ class UndoApiTest {
             runLog.append(id, "antrag", "A" + (i + 1), "undo/antrag.ts",
                     json.createObjectNode().put("behavior", behavior[i]), Instant.now());
         }
-        runs.finish(id, status, null, status == RunStatus.PASSED ? null : "Vom Nutzer abgebrochen",
-                Instant.now());
+        String message = status == RunStatus.PASSED ? null : "Vom Nutzer abgebrochen";
+        runs.finish(id, new RunOutcomes.Outcome(status, null, message),
+                RunEvents.statusEvent(status, null, message), Instant.now());
         return id;
     }
 

@@ -68,7 +68,8 @@ public class RunOutcomes {
     }
 
     private void write(String runId, Outcome outcome) {
-        repository.finish(runId, outcome.status(), outcome.errorClass(), outcome.message(), Instant.now());
+        repository.finish(runId, outcome,
+                RunEvents.statusEvent(outcome.status(), outcome.errorClass(), outcome.message()), Instant.now());
     }
 
     static Outcome derive(Cause cause, boolean abortRequested) {

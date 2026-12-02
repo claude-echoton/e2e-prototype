@@ -19,6 +19,9 @@ public class RunRepository {
     private static final String COLUMNS = "id, scenario_id, scenario_version, package_version, name, data_mode, "
             + "status, error_class, error_message, created_at, started_at, finished_at, mode, undo_of";
 
+    private static final String UNFINISHED = "status IN ('" + RunStatus.WAITING.value() + "', '"
+            + RunStatus.RUNNING.value() + "')";
+
     @Inject
     DataSource dataSource;
 
@@ -73,42 +76,30 @@ public class RunRepository {
      * open undo entry. Returns whether it was deleted.
      */
     public boolean delete(String id) {
-        synchronized (SEQUENCE_LOCK) {
-            try (Connection c = dataSource.getConnection()) {
-                c.setAutoCommit(false);
-                try {
-                    try (PreparedStatement s = c.prepareStatement(
-                            "SELECT 1 FROM run_log WHERE run_id = ? AND status IN ('open', 'failed') LIMIT 1")) {
-                        s.setString(1, id);
-                        try (ResultSet r = s.executeQuery()) {
-                            if (r.next()) {
-                                c.rollback();
-                                return false;
-                            }
-                        }
+        return inTransaction("Run not deletable", c -> {
+            try (PreparedStatement s = c.prepareStatement(
+                    "SELECT 1 FROM run_log WHERE run_id = ? AND status IN ('open', 'failed') LIMIT 1")) {
+                s.setString(1, id);
+                try (ResultSet r = s.executeQuery()) {
+                    if (r.next()) {
+                        return false;
                     }
-                    try (PreparedStatement s = c.prepareStatement("DELETE FROM run_log WHERE run_id = ?")) {
-                        s.setString(1, id);
-                        s.executeUpdate();
-                    }
-                    try (PreparedStatement s = c.prepareStatement("DELETE FROM run_event WHERE run_id = ?")) {
-                        s.setString(1, id);
-                        s.executeUpdate();
-                    }
-                    try (PreparedStatement s = c.prepareStatement("DELETE FROM run WHERE id = ?")) {
-                        s.setString(1, id);
-                        s.executeUpdate();
-                    }
-                    c.commit();
-                    return true;
-                } catch (SQLException | RuntimeException e) {
-                    c.rollback();
-                    throw e;
                 }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Run not deletable: " + e.getMessage(), e);
             }
-        }
+            try (PreparedStatement s = c.prepareStatement("DELETE FROM run_log WHERE run_id = ?")) {
+                s.setString(1, id);
+                s.executeUpdate();
+            }
+            try (PreparedStatement s = c.prepareStatement("DELETE FROM run_event WHERE run_id = ?")) {
+                s.setString(1, id);
+                s.executeUpdate();
+            }
+            try (PreparedStatement s = c.prepareStatement("DELETE FROM run WHERE id = ?")) {
+                s.setString(1, id);
+                s.executeUpdate();
+            }
+            return true;
+        });
     }
 
     public Optional<Run> load(String id) {
@@ -144,54 +135,40 @@ public class RunRepository {
                 time.toString(), id);
     }
 
+    /** @param data stored JSON of the event */
+    record NewEvent(EventType type, String data) {
+    }
+
     /**
-     * Writes the final status of the run and its status event in one transaction. Does nothing and returns
-     * {@code false} if the run is already finished. {@link RunOutcomes} decides what is written.
+     * Writes the final status of the run and its status event in one transaction. Does nothing if the run is already
+     * finished. {@link RunOutcomes} decides what is written.
      */
-    boolean finish(String id, RunStatus status, ErrorClass errorClass, String message, Instant time) {
-        synchronized (SEQUENCE_LOCK) {
-            try (Connection c = dataSource.getConnection()) {
-                c.setAutoCommit(false);
-                try {
-                    try (PreparedStatement s = c.prepareStatement("UPDATE run SET status = ?, error_class = ?, "
-                            + "error_message = ?, finished_at = ? WHERE id = ? AND status IN (?, ?)")) {
-                        s.setString(1, status.value());
-                        s.setString(2, errorClass == null ? null : errorClass.value());
-                        s.setString(3, message);
-                        s.setString(4, time.toString());
-                        s.setString(5, id);
-                        s.setString(6, RunStatus.WAITING.value());
-                        s.setString(7, RunStatus.RUNNING.value());
-                        if (s.executeUpdate() == 0) {
-                            c.rollback();
-                            return false;
-                        }
-                    }
-                    insertEvent(c, id, time, EventType.STATUS.value(),
-                            RunEvents.statusData(status, errorClass, message));
-                    c.commit();
-                    return true;
-                } catch (SQLException | RuntimeException e) {
-                    c.rollback();
-                    throw e;
+    void finish(String id, RunOutcomes.Outcome outcome, NewEvent statusEvent, Instant time) {
+        inTransaction("Run outcome not storable", c -> {
+            try (PreparedStatement s = c.prepareStatement("UPDATE run SET status = ?, error_class = ?, "
+                    + "error_message = ?, finished_at = ? WHERE id = ? AND " + UNFINISHED)) {
+                s.setString(1, outcome.status().value());
+                s.setString(2, outcome.errorClass() == null ? null : outcome.errorClass().value());
+                s.setString(3, outcome.message());
+                s.setString(4, time.toString());
+                s.setString(5, id);
+                if (s.executeUpdate() == 0) {
+                    return null;
                 }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Run outcome not storable: " + e.getMessage(), e);
             }
-        }
+            insertEvent(c, id, time, statusEvent.type().value(), statusEvent.data());
+            return null;
+        });
     }
 
     /** IDs of the waiting and running runs. */
     public List<String> unfinished() {
         List<String> ids = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-                PreparedStatement s = c.prepareStatement("SELECT id FROM run WHERE status IN (?, ?)")) {
-            s.setString(1, RunStatus.WAITING.value());
-            s.setString(2, RunStatus.RUNNING.value());
-            try (ResultSet r = s.executeQuery()) {
-                while (r.next()) {
-                    ids.add(r.getString(1));
-                }
+                PreparedStatement s = c.prepareStatement("SELECT id FROM run WHERE " + UNFINISHED);
+                ResultSet r = s.executeQuery()) {
+            while (r.next()) {
+                ids.add(r.getString(1));
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Runs not readable: " + e.getMessage(), e);
@@ -254,6 +231,30 @@ public class RunRepository {
             throw new IllegalStateException("Events not readable: " + e.getMessage(), e);
         }
         return list;
+    }
+
+    private interface Transaction<T> {
+
+        T run(Connection c) throws SQLException;
+    }
+
+    /** Commits the work as a whole under {@link #SEQUENCE_LOCK} or rolls it back if it throws. */
+    private <T> T inTransaction(String failure, Transaction<T> work) {
+        synchronized (SEQUENCE_LOCK) {
+            try (Connection c = dataSource.getConnection()) {
+                c.setAutoCommit(false);
+                try {
+                    T result = work.run(c);
+                    c.commit();
+                    return result;
+                } catch (SQLException | RuntimeException e) {
+                    c.rollback();
+                    throw e;
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException(failure + ": " + e.getMessage(), e);
+            }
+        }
     }
 
     private void execute(String sql, Object... parameters) {

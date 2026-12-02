@@ -40,7 +40,8 @@ class RetentionTest {
                 end.minusSeconds(5), null, null));
         runs.appendEvent(id, end, "status", "{}");
         if (status.finished()) {
-            runs.finish(id, status, null, null, end);
+            runs.finish(id, new RunOutcomes.Outcome(status, null, null),
+                    RunEvents.statusEvent(status, null, null), end);
         }
         Path dir = Path.of(dataPath, "runs", id);
         Files.createDirectories(dir.resolve("trace"));
