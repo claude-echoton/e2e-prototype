@@ -58,9 +58,14 @@ _Avoid_: Anwender, Endnutzer
 ### Ausführung
 
 **Lauf**:
-Eine einzelne Ausführung eines Szenarios mit Ergebnis.
+Eine einzelne Ausführung eines Szenarios mit Lauf-Ausgang.
 _Code_: `run` (Status `waiting`, `running`, `passed`, `failed`; Modus `run` oder `undo`)
 _Avoid_: Run, Durchlauf, Testlauf
+
+**Lauf-Ausgang**:
+Wie ein Lauf geendet hat: bestanden oder fehlgeschlagen, bei Fehlschlag mit Fehlerklasse und Meldung. Nicht zu verwechseln mit den Ergebnissen, die ein Szenario während des Laufs meldet (Lauf-Ereignis `result`).
+_Code_: `outcome`
+_Avoid_: Lauf-Ergebnis, Resultat
 
 **Daten-Modus**:
 Ein Lauf, der nur die Testdaten eines Szenarios anlegt und danach erfolgreich endet.
