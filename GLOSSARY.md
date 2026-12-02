@@ -69,7 +69,7 @@ _Avoid_: Seed-Modus, Setup-Modus
 
 **Lauf-Ereignis**:
 Eine einzelne Meldung der Runtime oder des Tools zu einem Lauf (Schritt, Ergebnis, Log-Zeile, Status, Ende, Undo-Ergebnis), in Reihenfolge am Lauf gespeichert.
-_Code_: `runEvent` (Typen `step`, `result`, `log`, `status`, `end`, `undo`, `undo-result`)
+_Code_: `runEvent` (Typen `start`, `step`, `result`, `log`, `status`, `end`, `undo`, `undo-result`)
 _Avoid_: Nachricht, Meldung, Event-Log
 
 **Fehlerklasse**:

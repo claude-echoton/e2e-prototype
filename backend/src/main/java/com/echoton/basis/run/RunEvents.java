@@ -65,7 +65,7 @@ public class RunEvents {
         return switch (source) {
             case LOOPBACK -> {
                 RuntimeEvent event = EventParser.readStrict(input);
-                if (event.type().equals("end")) {
+                if (event.type() == EventType.END) {
                     throw new InvalidEventException("Das Ende eines Laufs meldet nur der Reporter über stdout");
                 }
                 store(runId, event);
@@ -90,14 +90,14 @@ public class RunEvents {
     /** Appends a status event of the run (waiting, running, passed, failed). */
     public void appendStatus(String runId, RunStatus status, ErrorClass errorClass, String message) {
         ObjectNode node = JSON.createObjectNode();
-        node.put("basis", RuntimeEvent.VERSION).put("type", "status").put("status", status.value());
+        node.put("basis", RuntimeEvent.VERSION).put("type", EventType.STATUS.value()).put("status", status.value());
         if (errorClass != null) {
             node.put("errorClass", errorClass.value());
         }
         if (message != null) {
             node.put("errorMessage", message);
         }
-        repository.appendEvent(runId, Instant.now(), "status", node.toString());
+        repository.appendEvent(runId, Instant.now(), EventType.STATUS.value(), node.toString());
     }
 
     /** Releases the limit counters of a run once it is over. */
@@ -113,39 +113,29 @@ public class RunEvents {
 
     /** Whether the event reports a final status, so that nothing follows for the run. */
     public static boolean isFinalStatus(RunEvent event) {
-        return event.type().equals("status") && RunStatus.from(parse(event).path("status").asText()).finished();
+        return event.is(EventType.STATUS) && RunStatus.from(parse(event).path("status").asText()).finished();
     }
 
-    public List<Step> steps(String runId) {
+    public record Projection(List<Step> steps, List<Result> results, List<LogLine> logs) {
+    }
+
+    /** Steps, results and log lines of a run, derived from a single read of its events. */
+    public Projection project(String runId) {
         List<Step> steps = new ArrayList<>();
-        for (RunEvent e : after(runId, 0)) {
-            if (e.type().equals("step")) {
-                steps.add(toStep(e));
-            }
-        }
-        return steps;
-    }
-
-    public List<Result> results(String runId) {
         List<Result> results = new ArrayList<>();
-        for (RunEvent e : after(runId, 0)) {
-            if (e.type().equals("result")) {
-                JsonNode k = parse(e);
-                results.add(new Result(k.path("kind").asText(), k.path("name").asText(), k.path("value").asText()));
-            }
-        }
-        return results;
-    }
-
-    public List<LogLine> logs(String runId) {
         List<LogLine> logs = new ArrayList<>();
         for (RunEvent e : after(runId, 0)) {
-            if (e.type().equals("log")) {
+            if (e.is(EventType.STEP)) {
+                steps.add(toStep(e));
+            } else if (e.is(EventType.RESULT)) {
+                JsonNode k = parse(e);
+                results.add(new Result(k.path("kind").asText(), k.path("name").asText(), k.path("value").asText()));
+            } else if (e.is(EventType.LOG)) {
                 JsonNode k = parse(e);
                 logs.add(new LogLine(e.time().toString(), k.path("source").asText("stdout"), k.path("text").asText()));
             }
         }
-        return logs;
+        return new Projection(steps, results, logs);
     }
 
     private static Step toStep(RunEvent e) {
@@ -163,17 +153,17 @@ public class RunEvents {
     }
 
     private void store(String runId, RuntimeEvent event) {
-        if (event.type().equals("undo-result")) {
+        if (event.type() == EventType.UNDO_RESULT) {
             recordUndoResult(runId, event);
         }
-        if (event.type().equals("log") && logLimitReached(runId)) {
+        if (event.type() == EventType.LOG && logLimitReached(runId)) {
             return;
         }
-        if (event.type().equals("result")
+        if (event.type() == EventType.RESULT
                 && resultCounter.computeIfAbsent(runId, k -> new AtomicInteger()).incrementAndGet() > MAX_RESULTS) {
             throw new InvalidEventException("Zu viele Ergebnisse (höchstens " + MAX_RESULTS + " je Lauf)");
         }
-        repository.appendEvent(runId, Instant.now(), event.type(), event.json().toString());
+        repository.appendEvent(runId, Instant.now(), event.type().value(), event.json().toString());
     }
 
     private void storeFreeLine(String runId, Source source, String line) {
@@ -181,9 +171,9 @@ public class RunEvents {
             return;
         }
         ObjectNode log = JSON.createObjectNode();
-        log.put("basis", RuntimeEvent.VERSION).put("type", "log")
+        log.put("basis", RuntimeEvent.VERSION).put("type", EventType.LOG.value())
                 .put("source", source == Source.STDERR ? "stderr" : "stdout").put("text", line);
-        repository.appendEvent(runId, Instant.now(), "log", log.toString());
+        repository.appendEvent(runId, Instant.now(), EventType.LOG.value(), log.toString());
     }
 
     /** Counts a log event of any source; beyond the limit it is discarded silently. */

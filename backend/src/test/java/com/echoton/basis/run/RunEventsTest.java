@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -55,8 +56,8 @@ class RunEventsTest {
             events.accept(id, RunEvents.Source.LOOPBACK, Files.readString(Path.of(CONTRACT + fixture)));
         }
 
-        assertEquals("Antrag anlegen", events.steps(id).get(0).name());
-        assertEquals("https://app.example/antraege/4711", events.results(id).get(0).value());
+        assertEquals("Antrag anlegen", events.project(id).steps().get(0).name());
+        assertEquals("https://app.example/antraege/4711", events.project(id).results().get(0).value());
     }
 
     @Test
@@ -66,7 +67,7 @@ class RunEventsTest {
 
         assertThrows(InvalidEventException.class, () -> events.accept(id, RunEvents.Source.LOOPBACK, end));
         assertEquals(0, count(id, "end"));
-        assertEquals("end", events.accept(id, RunEvents.Source.STDOUT, end).orElseThrow().type());
+        assertEquals(EventType.END, events.accept(id, RunEvents.Source.STDOUT, end).orElseThrow().type());
         assertEquals(1, count(id, "end"));
     }
 
@@ -98,7 +99,7 @@ class RunEventsTest {
                 () -> events.accept(id, RunEvents.Source.STDOUT, "{\"basis\":1,\"type\":\"end\",\"status\":\"failed\"}"));
 
         assertEquals(List.of("Hallo Welt", "{\"anderes\":true}", "{kaputt"),
-                events.logs(id).stream().map(RunEvents.LogLine::text).toList());
+                events.project(id).logs().stream().map(RunEvents.LogLine::text).toList());
     }
 
     @Test
@@ -109,7 +110,7 @@ class RunEventsTest {
                 .isEmpty());
 
         assertEquals(0, count(id, "end"));
-        assertEquals("stderr", events.logs(id).get(0).source());
+        assertEquals("stderr", events.project(id).logs().get(0).source());
     }
 
     @Test
@@ -131,7 +132,7 @@ class RunEventsTest {
             events.accept(id, RunEvents.Source.LOOPBACK, "{\"basis\":1,\"type\":\"result\",\"kind\":\"" + kind
                     + "\",\"name\":\"a\",\"value\":\"b\"}");
         }
-        assertEquals(2, events.results(id).size());
+        assertEquals(2, events.project(id).results().size());
     }
 
     @Test
@@ -174,13 +175,13 @@ class RunEventsTest {
 
         assertThrows(InvalidEventException.class, () -> events.accept(id, RunEvents.Source.LOOPBACK, RESULT));
 
-        assertEquals(RunEvents.MAX_RESULTS, events.results(id).size());
+        assertEquals(RunEvents.MAX_RESULTS, events.project(id).results().size());
     }
 
     @Test
     void undoResultsAreAcceptedOnlyFromUndoRunForOpenEntries() {
         String original = newRun();
-        runLog.append(original, "antrag", "4711", "undo/antrag.ts", new com.fasterxml.jackson.databind.ObjectMapper()
+        runLog.append(original, "antrag", "4711", "undo/antrag.ts", new ObjectMapper()
                 .createObjectNode(), Instant.now());
         String result = "{\"basis\":1,\"type\":\"undo-result\",\"nr\":1,\"status\":\"reverted\"}";
         assertThrows(InvalidEventException.class, () -> events.accept(original, RunEvents.Source.LOOPBACK, result));
@@ -205,12 +206,12 @@ class RunEventsTest {
         events.accept(id, RunEvents.Source.STDERR, "boom");
         events.accept(id, RunEvents.Source.STDOUT, "hello");
 
-        List<RunEvents.Step> steps = events.steps(id);
+        List<RunEvents.Step> steps = events.project(id).steps();
         assertEquals(List.of("started", "error"), steps.stream().map(RunEvents.Step::status).toList());
         assertNull(steps.get(0).durationMs());
         assertEquals(42L, steps.get(1).durationMs());
-        assertEquals(new RunEvents.Result("id", "a", "b"), events.results(id).get(0));
-        assertEquals(List.of("stderr", "stdout"), events.logs(id).stream().map(RunEvents.LogLine::source).toList());
+        assertEquals(new RunEvents.Result("id", "a", "b"), events.project(id).results().get(0));
+        assertEquals(List.of("stderr", "stdout"), events.project(id).logs().stream().map(RunEvents.LogLine::source).toList());
     }
 
     @Test
@@ -226,5 +227,38 @@ class RunEventsTest {
         assertFalse(RunEvents.isFinalStatus(all.get(1)));
         assertTrue(RunEvents.isFinalStatus(all.get(2)));
         assertTrue(all.get(2).data().contains("\"errorMessage\":\"kaputt\""));
+    }
+
+    @Test
+    void eventTypeKnowsWireValues() {
+        assertEquals(EventType.UNDO_RESULT, EventType.from("undo-result"));
+        assertEquals("undo-result", EventType.UNDO_RESULT.value());
+        assertEquals(EventType.START, EventType.from("start"));
+        assertThrows(IllegalArgumentException.class, () -> EventType.from("Step"));
+        assertThrows(IllegalArgumentException.class, () -> EventType.from("unknown"));
+    }
+
+    @Test
+    void projectionBundlesStepsResultsAndLogsOfOneRead() throws Exception {
+        String id = newRun();
+        events.accept(id, RunEvents.Source.STDOUT, String.format(STEP, "passed", ""));
+        events.accept(id, RunEvents.Source.STDOUT, RESULT);
+        events.accept(id, RunEvents.Source.STDOUT, LOG);
+
+        RunEvents.Projection projection = events.project(id);
+
+        assertEquals(1, projection.steps().size());
+        assertEquals(new RunEvents.Result("id", "a", "b"), projection.results().get(0));
+        assertEquals(1, projection.logs().size());
+    }
+
+    @Test
+    void backendOnlyTypesAreRejectedFromRuntime() {
+        String id = newRun();
+        for (String type : List.of("status", "undo")) {
+            String body = "{\"basis\":1,\"type\":\"" + type + "\",\"status\":\"passed\"}";
+            assertThrows(InvalidEventException.class, () -> events.accept(id, RunEvents.Source.LOOPBACK, body));
+            assertThrows(InvalidEventException.class, () -> events.accept(id, RunEvents.Source.STDOUT, body));
+        }
     }
 }

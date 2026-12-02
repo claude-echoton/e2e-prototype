@@ -434,7 +434,7 @@ public class RunOrchestrator {
         private void handleLine(String line, String source) {
             try {
                 RunEvents.Source origin = source.equals("stdout") ? RunEvents.Source.STDOUT : RunEvents.Source.STDERR;
-                events.accept(id, origin, line).filter(e -> e.type().equals("end")).ifPresent(e -> end = e);
+                events.accept(id, origin, line).filter(e -> e.type() == EventType.END).ifPresent(e -> end = e);
             } catch (InvalidEventException e) {
                 if (protocolViolation == null) {
                     protocolViolation = e.getMessage();

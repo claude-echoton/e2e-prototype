@@ -35,12 +35,13 @@ public class ReportService {
     public void write(Run run, OutputStream target) throws IOException {
         Scenario scenario = packageHolder.testPackage().scenarios().stream()
                 .filter(s -> s.id().equals(run.scenarioId())).findFirst().orElse(null);
+        RunEvents.Projection projection = events.project(run.id());
         new ReportBuilder().build(new ReportBuilder.Input(run,
                 scenario == null ? null : scenario.title(),
                 run.scenarioVersion() != null ? run.scenarioVersion()
                         : scenario == null ? null : TextVersion.shortHash(scenario.text()),
-                events.steps(run.id()),
-                events.logs(run.id()),
+                projection.steps(),
+                projection.logs(),
                 Path.of(dataPath, "runs", run.id()),
                 environment(),
                 secrets()), target);

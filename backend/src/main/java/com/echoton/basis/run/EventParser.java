@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 /** Reads and validates events in the interface format (ADR 0001). */
 final class EventParser {
 
-    static final Set<String> TYPES = Set.of("start", "step", "log", "result", "end", "undo-result");
     private static final Set<String> UNDO_RESULTS = Set.of("reverted", "skipped", "failed");
 
     private static final Set<String> RESULT_KINDS = Set.of("id", "login", "link");
@@ -62,21 +61,27 @@ final class EventParser {
             throw new InvalidEventException("Ereignis-Version nicht unterstützt: " + json.path("basis")
                     + " (erwartet " + RuntimeEvent.VERSION + ")");
         }
-        String type = json.path("type").asText("");
-        if (!TYPES.contains(type)) {
-            throw new InvalidEventException("Unbekannter Ereignistyp: '" + type + "'");
+        String text = json.path("type").asText("");
+        EventType type;
+        try {
+            type = EventType.from(text);
+        } catch (IllegalArgumentException e) {
+            type = null;
         }
-        if (type.equals("step") && (json.path("name").asText("").isBlank() || json.path("status").asText("").isBlank())) {
+        if (type == null || !type.reportedByRuntime()) {
+            throw new InvalidEventException("Unbekannter Ereignistyp: '" + text + "'");
+        }
+        if (type == EventType.STEP && (json.path("name").asText("").isBlank() || json.path("status").asText("").isBlank())) {
             throw new InvalidEventException("Schritt-Ereignis braucht 'name' und 'status'");
         }
-        if (type.equals("undo-result")
+        if (type == EventType.UNDO_RESULT
                 && (!json.path("nr").isInt() || !UNDO_RESULTS.contains(json.path("status").asText("")))) {
             throw new InvalidEventException("Undo-Ergebnis braucht 'nr' und Status reverted, skipped oder failed");
         }
-        if (type.equals("result")) {
+        if (type == EventType.RESULT) {
             validateResult(json);
         }
-        if (type.equals("end")) {
+        if (type == EventType.END) {
             String status = json.path("status").asText("");
             if (!status.equals("passed") && !status.equals("failed")) {
                 throw new InvalidEventException("Ende-Ereignis braucht Status 'passed' oder 'failed'");
@@ -89,7 +94,7 @@ final class EventParser {
                 }
             }
         }
-        return new RuntimeEvent(json.get("type").asText(), json);
+        return new RuntimeEvent(type, json);
     }
 
     private static void validateResult(JsonNode json) {

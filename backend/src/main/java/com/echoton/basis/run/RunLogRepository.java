@@ -54,7 +54,7 @@ public class RunLogRepository {
                         s.setString(7, params.toString());
                         s.executeUpdate();
                     }
-                    RunRepository.insertEvent(c, runId, time, "undo", event(entry).toString());
+                    RunRepository.insertEvent(c, runId, time, EventType.UNDO.value(), event(entry).toString());
                     c.commit();
                     return entry;
                 } catch (SQLException | RuntimeException e) {
@@ -157,7 +157,7 @@ public class RunLogRepository {
 
     private ObjectNode event(UndoEntry e) {
         ObjectNode node = json.createObjectNode();
-        node.put("basis", RuntimeEvent.VERSION).put("type", "undo").put("nr", e.nr());
+        node.put("basis", RuntimeEvent.VERSION).put("type", EventType.UNDO.value()).put("nr", e.nr());
         node.put("objectType", e.objectType()).put("id", e.id()).put("handler", e.handler());
         node.set("params", e.params());
         return node;

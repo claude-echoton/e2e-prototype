@@ -30,8 +30,8 @@ class EventEvaluationTest {
 
         List<RuntimeEvent> events = lines.stream().map(EventEvaluationTest::event).toList();
 
-        assertEquals("start", events.get(0).type());
-        assertEquals("step", events.get(1).type());
+        assertEquals(EventType.START, events.get(0).type());
+        assertEquals(EventType.STEP, events.get(1).type());
         EventEvaluation.Outcome outcome = EventEvaluation.evaluate(
                 events.get(events.size() - 1), 1, false, null);
         assertEquals(RunStatus.FAILED, outcome.status());

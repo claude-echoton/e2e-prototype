@@ -129,7 +129,8 @@ public class RunResource {
     @Produces(MediaType.APPLICATION_JSON)
     public RunView read(@PathParam("id") String id) {
         Run run = repository.load(id).orElseThrow(NotFoundException::new);
-        return new RunView(run, events.steps(id), events.results(id));
+        RunEvents.Projection projection = events.project(id);
+        return new RunView(run, projection.steps(), projection.results());
     }
 
     /** Runs with open undo entries for the hint in the UI. */
